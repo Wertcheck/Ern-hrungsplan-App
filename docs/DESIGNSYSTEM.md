@@ -47,6 +47,7 @@ Kein Darstellungsfehler. Der Planer (`src/domain/planner.ts`) begrenzt Portionsf
 - Keine echten Fotos (keine lizenzierten Bilder); Rezeptkacheln zeigen Symbole der Hauptzutaten, keine Gerichtsfotos.
 - Kühlschrank: nur manuelle Erfassung; keine Kamera-/Bilderkennung.
 - Sechs statt höchstens fünf Navigationspunkte (bewusste Abweichung, Berater als eigener Tab).
-- Kühlschrank-Abgleich „Fehlendes auf die Einkaufsliste“ prüft nur manuelle Einträge, nicht die aus dem Plan berechneten Mengen (mögliche Doppelung).
+- Kühlschrank-Abgleich „Fehlendes auf die Einkaufsliste“ überspringt Zutaten, die schon auf der Liste stehen (manuell oder aus dem Plan); Mengen werden nicht verrechnet.
+- Dialoge (`Sheet`): Fokus-Trap und Fokus-Rückgabe (e2e geprüft). Kontraste rechnerisch geprüft (WCAG AA ≥ 4,5:1); Warn- und Mutedfarbe dafür abgedunkelt.
 - Nicht auf dem echten S23 Ultra getestet; echte OpenAI/Anthropic-Aufrufe nicht ausgeführt (nur Test-Anbieter).
 - Pantry-Inhalt geht an die KI nur mit Freigabe „Einkaufsliste und Kühlschrank-Inhalt“.

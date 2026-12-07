@@ -29,7 +29,7 @@ export function RecipeHero({ r, className = '' }: { r: Recipe; className?: strin
   return (
     <div aria-hidden className={`flex flex-col items-center justify-end gap-0.5 pb-2.5 bg-gradient-to-br ${TINT[v.cat] ?? TINT.sonstige} ${className}`}>
       <span className="flex gap-2 text-4xl leading-none drop-shadow-sm">{v.emoji.map(e => <span key={e}>{e}</span>)}</span>
-      <span className="text-[11px] text-forest-dark/70 px-3 text-center leading-tight line-clamp-1">{v.names.slice(0, 2).join(' · ')}</span>
+      <span className="text-[11px] font-medium text-forest-dark px-3 text-center leading-tight line-clamp-1">{v.names.slice(0, 2).join(' · ')}</span>
     </div>
   )
 }

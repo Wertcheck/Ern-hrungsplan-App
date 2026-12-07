@@ -35,3 +35,8 @@ export function buildShoppingList(plan: Plan | null, recipes: Map<string, Recipe
   })).filter(g => g.items.length)
   return { groups, total: items.length }
 }
+
+/** Alle Artikelnamen der aktuellen Einkaufsliste (aus dem Plan berechnet + manuell) – zum Vermeiden von Doppelungen. */
+export function shoppingNames(plan: Plan | null, recipes: Map<string, Recipe>, foods: Map<string, Food>, oils: OilChoice, persons: number, state: ShoppingState): string[] {
+  return buildShoppingList(plan, recipes, foods, oils, persons, state).groups.flatMap(g => g.items.map(i => i.name))
+}

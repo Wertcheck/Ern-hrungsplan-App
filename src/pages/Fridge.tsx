@@ -6,6 +6,7 @@ import { commit as engineCommit, undo as engineUndo } from '../ai/engine'
 import { matchRecipes, missingToShoppingActions } from '../domain/pantry'
 import { normalize } from '../domain/bls'
 import { todayISO } from '../ui/kit'
+import { shoppingNames } from '../domain/shopping'
 import { RecipeDetail, RecipeThumb } from './RecipeDetail'
 import type { Recipe } from '../domain/types'
 
@@ -41,11 +42,12 @@ export function FridgePage() {
   }, [q, state.foods, pantry])
 
   const matches = useMemo(() => matchRecipes(ctx.eligible, ctx.foods, pantry), [ctx, pantry])
-  const listed = new Set(state.shopping.manual.map(m => normalize(m.name)))
+  // schon gelistet = manuelle Einträge UND aus dem Plan berechnete Artikel (sonst entstünden Doppelungen)
+  const listed = useMemo(() => new Set(shoppingNames(state.plan, ctx.recipes, ctx.foods, ctx.oils, state.plan?.persons ?? state.profile.persons, state.shopping).map(normalize)), [state.plan, state.shopping, state.profile.persons, ctx])
 
   const toList = (m: (typeof matches)[number]) => {
     const acts = missingToShoppingActions(m, ctx.foods, state.profile.persons).filter(a => !listed.has(normalize(a.name)))
-    if (!acts.length) return setMsg({ level: 'info', text: 'Alle fehlenden Zutaten stehen schon auf der Einkaufsliste.' })
+    if (!acts.length) return setMsg({ level: 'info', text: 'Alle fehlenden Zutaten stehen schon auf der Einkaufsliste (manuell oder aus deinem Plan).' })
     run(acts, `${acts.length} Zutat(en) für „${m.recipe.name}“ auf die Einkaufsliste gesetzt.`)
   }
 

@@ -71,3 +71,19 @@ describe('KI-Kontext Kühlschrank (Datenminimierung)', () => {
     expect(none.payload.pantry).toBeUndefined()
   })
 })
+
+describe('Einkaufsliste: Namen für die Doppelungsprüfung', () => {
+  it('enthält Plan-Artikel und manuelle Einträge', async () => {
+    const { shoppingNames } = await import('./shopping')
+    const { generatePlan } = await import('./planner')
+    const s = defaultState()
+    s.plan = generatePlan({ profile: s.profile, foods: s.foods, recipes: s.recipes, prefs: s.prefs, startDate: '2026-11-16', days: 3, seed: 2 })
+    s.shopping.manual.push({ id: 'm1', name: 'Spülmittel', amount: '1', checked: false })
+    const ctx = buildContext(s.foods, s.recipes, s.prefs)
+    const names = shoppingNames(s.plan, ctx.recipes, ctx.foods, ctx.oils, 1, s.shopping)
+    expect(names).toContain('Spülmittel')
+    expect(names.length).toBeGreaterThan(5)
+    const planFood = ctx.recipes.get(s.plan.days[0].meals[0].recipeId)!.ingredients.map(i => ctx.foods.get(i.foodId)?.name).find(n => n && names.includes(n))
+    expect(planFood).toBeTruthy()
+  })
+})

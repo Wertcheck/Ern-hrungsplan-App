@@ -1,4 +1,4 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import type { Category } from '../domain/types'
 import { Icon, type IconName } from './Icon'
 
@@ -49,16 +49,27 @@ export function NumInput({ value, onChange, min, max, step = 1, ...rest }: { val
 }
 
 export function Sheet({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const opener = document.activeElement as HTMLElement | null
+    const focusable = () => [...(box.current?.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? [])].filter(e => e.offsetParent !== null)
+    box.current?.focus({ preventScroll: true })
+    const h = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onClose()
+      if (e.key !== 'Tab') return
+      const f = focusable(); if (!f.length) return e.preventDefault()
+      const first = f[0], last = f[f.length - 1], cur = document.activeElement
+      if (e.shiftKey && (cur === first || cur === box.current)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus() }
+    }
     window.addEventListener('keydown', h)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prev }
+    return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prev; opener?.isConnected && opener.focus({ preventScroll: true }) }
   }, [onClose])
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/40 backdrop-blur-[2px]" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
-      <div onClick={e => e.stopPropagation()} className={cx('sheet bg-cream w-full max-h-[92vh] overflow-y-auto rounded-t-[2rem] sm:rounded-[2rem] p-5 sm:p-6 safe-b', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
+      <div ref={box} tabIndex={-1} onClick={e => e.stopPropagation()} className={cx('outline-none sheet bg-cream w-full max-h-[92vh] overflow-y-auto rounded-t-[2rem] sm:rounded-[2rem] p-5 sm:p-6 safe-b', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-2xl">{title}</h2>
           <button onClick={onClose} aria-label="Schließen" className="h-10 w-10 rounded-full bg-moss text-forest-dark grid place-items-center"><Icon name="close" size={20} /></button>

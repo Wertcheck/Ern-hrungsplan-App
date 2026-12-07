@@ -40,7 +40,7 @@ Stufen: **I** implementiert · **A** automatisiert getestet (Vitest/pytest) · *
 
 
 ## Stand 2026-12-07 (Ergänzung, nach Android-Entwicklung)
-Tatsächlich ausgeführt: Vitest **389/389**, pytest **210/210**, Browser-Tests app **88/88**, redesign **51/51**, actions **15/15**, ai **20/20**, android **17/17**, `tsc` 0 Fehler, Android-Lint 0 Fehler (16 Warnungen). Details: `docs/TESTBERICHT.md`.
+Tatsächlich ausgeführt: Vitest **390/390**, pytest **210/210**, Browser-Tests app **88/88**, redesign **54/54**, actions **15/15**, ai **20/20**, android **17/17**, `tsc` 0 Fehler, Android-Lint 0 Fehler (16 Warnungen). Details: `docs/TESTBERICHT.md`.
 
 | Bereich | Stufe | Anmerkung |
 |---|---|---|
