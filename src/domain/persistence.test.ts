@@ -159,6 +159,6 @@ describe('Datenversion 4: neue Standardrezepte kommen hinzu, bestehende Profile 
     expect(r.state.dataVersion).toBe(BUILTIN_DATA_VERSION)
     expect(r.state.profile.kcalManual).toBe(2750)
     expect(JSON.stringify(r.state.plan)).toBe(before)
-    for (const id of ['r-powerhafer', 'r-nudelhaehnchen', 'r-forellekartoffel']) expect(r.state.recipes.some(x => x.id === id), id).toBe(true)
+    for (const id of ['r-powerhafer', 'r-nudelhaehnchen', 'r-forellekartoffel', 'r-linsenpasta', 'r-skyrmuesli']) expect(r.state.recipes.some(x => x.id === id), id).toBe(true)
   })
 })
