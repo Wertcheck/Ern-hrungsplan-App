@@ -13,6 +13,9 @@ Fertige, produktionsvorbereitende **Android-App** (Priorität 1, Samsung Galaxy 
 - Lokale KI (WebGPU/WebLLM) bleibt **eingestellt**; nichts in `src/ai/local/*`, `src/bench/*`, `llm-bench.html` ändern. FunctionGemma/LiteRT-LM nur als dokumentierte Option, keine native Integration ohne neue Freigabe.
 - Keine Gerätekompatibilität behaupten, die nicht auf dem echten S23 Ultra geprüft wurde.
 
+## Stop-Hooks / /goal
+Stop-Bedingungen nur mit in der Cloud belegbaren Kriterien formulieren; Geräteabnahme ist Nutzer-Meilenstein. Objektiver Nachweis: `npm run qa:gate`. Ursachenanalyse: `docs/AGENTIC.md` §5a. Hooks/Grenzen nicht ändern.
+
 ## Qualitätsstufen (immer ehrlich angeben)
 geplant → implementiert → statisch geprüft → automatisiert getestet (**tatsächlich ausgeführt**, Zahlen nennen) → auf realem Android-Gerät getestet → unabhängig geprüft → freigegeben. Keine Aussage „funktioniert“ ohne Nachweis; Fehlschläge nie verschweigen.
 

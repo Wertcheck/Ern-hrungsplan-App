@@ -9,6 +9,7 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "qa:gate": "bash scripts/qa-gate.sh",
     "backend": "backend/.venv/bin/python -m backend",
     "backend:test": "backend/.venv/bin/pytest backend/tests -q",
     "bls:test": "python -m pytest scripts/bls/test_bls_import.py -q",

@@ -44,6 +44,17 @@ Neue Rollen/Agenten **nur**, wenn wiederholt eine Aufgabe ohne sie scheitert ode
 ## 5. Git-, Sicherheits- und Freigabegrenzen (Stand 2026-12-07)
 Erlaubt: Commit/Push (Entwicklungsbranch), Tests, lokale/Entwicklungs-Builds, Emulator, Installation von Entwicklungswerkzeugen, technische Entscheidungen im Projekt. **Gesperrt ohne ausdrückliche Freigabe:** kostenpflichtige Dienste/Verträge, produktive Infrastruktur, produktive Daten migrieren/löschen, Play-Store-Veröffentlichung, öffentliche Releases, iOS. Hooks und Agenten ändern daran nichts (Hooks sind nicht die Quelle von Freigaben, aber auch kein Verbot für erlaubte Schritte). Aufräumbefehle (`git clean`, `git reset --hard`, `rm -r`) nur mit konkretem Grund und Prüfung des Ziels; fremde Änderungen werden nie überschrieben.
 
+### 5a. Stop-Hooks und /goal-Bedingungen (Ursachenanalyse „neun Blockaden“, 2026-12-07)
+**Befund.** In der Sitzung gab es zwei verschiedene Stop-Mechanismen:
+1. `~/.claude/stop-hook-git-check.sh` (verwaltete Umgebungskonfiguration, `/etc/claude-code/managed-settings.json`): blockiert nur bei uncommitteten/ungetrackten Änderungen oder unveröffentlichten Commits und meldet sich mit `stop_hook_active` höchstens einmal je Stopp. Er war **nicht** die Ursache; mit sauberem, gepushtem Baum beendet er mit Exit 0 (geprüft).
+2. Die **sitzungsgebundene `/goal`-Bedingung** (ein modellbewerteter Stop-Hook, dessen Text die Zielbeschreibung wiederholt): Sie prüft nach jedem Antwortende anhand des Transkripts, ob das Ziel „marktreife App auf dem Galaxy S23 Ultra“ belegt ist. Dieses Kriterium ist in der Cloud-Umgebung **prinzipiell nicht erfüllbar** (kein Gerät, kein Emulator/KVM); jede ehrliche Abschlussmeldung musste deshalb erneut blockiert werden. Das ergab die neun gleichlautenden Rückmeldungen. Die Bedingung löscht sich erst, wenn sie erfüllt ist.
+
+**Behebung (Ursache, nicht Grenzwert).**
+- Abnahmekriterien für `/goal` werden so formuliert, dass sie **in der Umgebung belegbar** sind (Tests mit Zahlen, Build-Artefakt mit SHA-256, Screenshots, Git-Zustand). Eine Geräteabnahme ist ein **Nutzer-Meilenstein** (`docs/ABNAHMETEST_S23.md`), keine Stop-Bedingung der Cloud-Sitzung.
+- Objektiver Nachweis in einem Lauf: `npm run qa:gate` (Git-Lage, `tsc`, Vitest, pytest; ausdrücklich ohne Geräteaussage).
+- Der Orchestrator wiederholt bei einer unerfüllbaren Bedingung nicht dieselbe Abschlussmeldung, sondern benennt einmal klar den fehlenden Nutzernachweis und arbeitet an allem Belegbaren weiter.
+- Nicht geändert: Hook-Konfiguration, Blockadegrenzen, Git-/Sicherheitsprüfungen. Eine laufende `/goal`-Bedingung kann nur der Nutzer mit `/goal clear` beenden oder durch eine belegbare Neufassung ersetzen.
+
 ## 6. Qualitätsstufen und Nachweise
 | Stufe | Nachweis, der verlangt wird |
 |---|---|
