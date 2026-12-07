@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_RECIPES } from './recipes'
 import { RECIPE_IMAGES } from './recipeImages'
@@ -38,5 +38,16 @@ describe('Rezeptfotos: Lizenznachweis und Dateien', () => {
       }
       expect(credits, id).toContain(`| ${id} |`)
     }
+  })
+  it('Urheber ist ein echter Name (keine Commons-Platzhalter), Lizenz-URL passt zur Lizenzversion, Namensnennungspflicht korrekt gesetzt', () => {
+    for (const [id, v] of entries) {
+      expect(v.author, id).not.toMatch(/unknown|miscellaneous|anonymous|various|unbekannt|^\W*$/i)
+      const m = v.license.match(/^CC (BY(?:-SA)?) (\d\.\d)$/)
+      if (m) { expect(v.licenseUrl, id).toBe(`https://creativecommons.org/licenses/${m[1].toLowerCase()}/${m[2]}/`); expect(v.attribution, id).toBe(true) }
+    }
+  })
+  it('keine verwaisten Bilddateien ohne Manifest-Eintrag; Bildnachweise nennen Urheber und Lizenz je Eintrag', () => {
+    for (const f of readdirSync('public/img/recipes')) expect(RECIPE_IMAGES[f.replace(/(-t)?\.webp$/, '')], f).toBeDefined()
+    for (const [id, v] of entries) { const row = credits.split('\n').find(l => l.startsWith(`| ${id} |`))!; expect(row, id).toContain(v.author); expect(row, id).toContain(v.license) }
   })
 })

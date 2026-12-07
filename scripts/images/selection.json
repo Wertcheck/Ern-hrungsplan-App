@@ -23,7 +23,7 @@
   "recipeId": "r-ruehrei",
   "title": "File:The Green Grid breakfast-Windermere Hotel (London).jpg",
   "match": "ähnlich",
-  "alt": "Rührei mit Spinat, Tomaten und Brot auf einem Teller",
+  "alt": "Rührei mit Spinat, Tomaten und Brot, dazu gegrillter Halloumi, auf einem Teller",
   "focus": [
    0.5,
    0.5
@@ -34,16 +34,6 @@
   "title": "File:Avocado toast with sesame seeds.jpg",
   "match": "ähnlich",
   "alt": "Avocado-Brot mit Sesam, von oben",
-  "focus": [
-   0.5,
-   0.5
-  ]
- },
- {
-  "recipeId": "r-smoothiebowl",
-  "title": "File:Green smoothie bowl with berries and seeds.jpg",
-  "match": "exakt",
-  "alt": "Grüne Smoothie-Bowl mit Heidelbeeren, Himbeeren und Kernen",
   "focus": [
    0.5,
    0.5
@@ -80,16 +70,6 @@
   ]
  },
  {
-  "recipeId": "r-haehnchenquinoa",
-  "title": "File:Liat Portal for Foodie Disorder - Quinoa, Schnitzel and Israeli Salad.jpg",
-  "match": "ähnlich",
-  "alt": "Gebratene Hähnchenstreifen mit gelber Getreidebeilage und kleinem Salat auf einem Teller",
-  "focus": [
-   0.5,
-   0.6
-  ]
- },
- {
   "recipeId": "r-linsencurry",
   "title": "File:Lal Masoor Dal and Palak.JPG",
   "match": "ähnlich",
@@ -102,8 +82,8 @@
  {
   "recipeId": "r-kichererbsensalat",
   "title": "File:Balela.jpg",
-  "match": "exakt",
-  "alt": "Kichererbsensalat mit Tomaten, Oliven und frischer Petersilie in einer Schüssel",
+  "match": "ähnlich",
+  "alt": "Kichererbsen-Bohnen-Salat mit Tomaten und frischer Petersilie in einer Schüssel",
   "focus": [
    0.5,
    0.5
@@ -150,16 +130,6 @@
   ]
  },
  {
-  "recipeId": "r-garnelenpfanne",
-  "title": "File:USMC-090804-M-2664B-064.jpg",
-  "match": "exakt",
-  "alt": "Garnelen-Gemüse-Pfanne mit Zucchini und Paprika, dazu Reis",
-  "focus": [
-   0.5,
-   0.5
-  ]
- },
- {
   "recipeId": "r-forelle",
   "title": "File:Forelle Sachsenbaude.jpg",
   "match": "exakt",
@@ -173,17 +143,7 @@
   "recipeId": "r-tofucurry",
   "title": "File:Tofu + Vegetables + Potato curry.jpg",
   "match": "ähnlich",
-  "alt": "Tofu, Pak Choi und Kartoffel-Curry in einer Schale",
-  "focus": [
-   0.5,
-   0.5
-  ]
- },
- {
-  "recipeId": "r-spargelei",
-  "title": "File:Asparagus NL.jpg",
-  "match": "ähnlich",
-  "alt": "Weißer Spargel mit Ei, Pellkartoffeln und Schnittlauch auf einem Teller",
+  "alt": "Tofu, Pak Choi und Kartoffel-Curry in einer Take-away-Box",
   "focus": [
    0.5,
    0.5

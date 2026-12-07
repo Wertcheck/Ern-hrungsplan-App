@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../store'
 import { RECIPE_IMAGES } from '../data/recipeImages'
+import { photoTitle } from '../ui/RecipePhoto'
 import { Card, MenuRow, PageTitle, fmt } from '../ui/kit'
 import { Icon, Logo } from '../ui/Icon'
 import { STYLE_LABEL } from '../domain/types'
@@ -55,7 +56,7 @@ export function MorePage({ go }: { go: (p: string) => void }) {
                 {imgs.map(([id, v]) => (
                   <li key={id} className="px-4 py-2.5">
                     <div className="font-medium">{state.recipes.find(r => r.id === id)?.name ?? id}{v.match === 'ähnlich' ? ' (ähnliches Gericht)' : ''}</div>
-                    <div className="text-muted">{v.author} · <a className="underline" href={v.licenseUrl} target="_blank" rel="noopener noreferrer">{v.license}</a> · <a className="underline" href={v.page} target="_blank" rel="noopener noreferrer">Quelle</a></div>
+                    <div className="text-muted">„{photoTitle(v)}“ von {v.author} · <a className="underline" href={v.licenseUrl} target="_blank" rel="noopener noreferrer">{v.license}</a> · <a className="underline" href={v.page} target="_blank" rel="noopener noreferrer">Quelle</a> · zugeschnitten und verkleinert</div>
                   </li>
                 ))}
               </ul>

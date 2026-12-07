@@ -83,7 +83,7 @@ Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
 | K8 | Kühlschrank (Mehr → Kühlschrank) | Erfassen, Rezeptvorschläge, fehlende Zutaten → Einkaufsliste; Hinweis: keine Foto-Erkennung | |
 
 ## L Fotos und Planung 0.9.4
-| L1 | Rezepte → Liste scrollen | 19 Rezepte mit Foto (scharf, 16:10 zugeschnitten, ohne Springen beim Laden), übrige mit Zutaten-Symbolen; Fotos erscheinen auch ohne Netz (in der APK) | |
+| L1 | Rezepte → Liste scrollen | 15 Rezepte mit Foto (scharf, 16:10 zugeschnitten, ohne Springen beim Laden), übrige mit Zutaten-Symbolen; Fotos erscheinen auch ohne Netz (in der APK) | |
 | L2 | Rezept mit Foto öffnen | Foto passt zum Gericht; darunter „Foto: Urheber · Lizenz · Quelle“ (bei „ähnlichem Gericht“ so benannt); Links öffnen Lizenz/Commons | |
 | L3 | Mehr → Bildnachweise | Aufklappbare Liste aller Fotos mit Lizenz-Links | |
 | L4 | Profil → Kalorienziel 3.600 kcal manuell, 3 Mahlzeiten | Plan ergänzt Snacks (Tage mit 4–5 Mahlzeiten), Plan-Hinweis „mehr Mahlzeiten geplant als im Profil“ mit Erklärung; Kalorienabweichung ≤ ca. 3 % | |

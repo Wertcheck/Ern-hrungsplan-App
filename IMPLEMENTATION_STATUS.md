@@ -40,7 +40,9 @@ Stufen: **I** implementiert · **A** automatisiert getestet (Vitest/pytest) · *
 
 
 ## Stand 2026-12-07 (Ergänzung, nach Android-Entwicklung)
-Tatsächlich ausgeführt: Vitest **390/390**, pytest **210/210**, Browser-Tests app **88/88**, redesign **54/54**, actions **15/15**, ai **20/20**, android **17/17**, `tsc` 0 Fehler, Android-Lint 0 Fehler (16 Warnungen). Details: `docs/TESTBERICHT.md`.
+Tatsächlich ausgeführt: Vitest **408/408**, pytest **210/210**, Browser-Tests app **88/88**, redesign **61/61**, actions **15/15**, ai **20/20**, android **17/17**, `tsc` 0 Fehler, Android-Lint 0 Fehler (16 Warnungen). Details: `docs/TESTBERICHT.md`.
+
+**0.9.4-test (Ergänzung):** Planer ergänzt bei hohem Kalorienziel Zwischenmahlzeiten (Option im Profil, abschaltbar; einmalige Tagesziele wie bisher), neue Plan-Hinweise `extra-meals`/`macro-dev`, Portions-/Makrogewichtung angepasst (Tests in `src/domain/planIssues.test.ts`, `engine.test.ts`); 15 lizenzgeprüfte Rezeptfotos (`docs/BILDKONZEPT_LIZENZEN.md`, manueller Commons-Abgleich offen); `npm run qa:gate`; Ursachenanalyse der Stop-Blockaden `docs/AGENTIC.md` §5a. Stufe: automatisiert getestet (Vitest 408/408, pytest 210/210, Browser app 88/88, redesign 61/61, actions 15/15, ai 20/20, android 17/17), unabhängig gelesen (Planer, Bildlizenzen); **nicht auf dem Gerät geprüft**.
 
 | Bereich | Stufe | Anmerkung |
 |---|---|---|

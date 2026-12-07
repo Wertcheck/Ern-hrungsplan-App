@@ -89,7 +89,7 @@ const KEY = 'ernaehrungsplan-state-v1'
   const clipped = await p.locator('main .font-semibold.break-words').evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === 'ellipsis').length)
   check('Plan: Rezeptnamen nicht abgeschnitten', clipped === 0)
   const planOverflow = await p.evaluate(() => document.documentElement.scrollWidth); check('Plan: kein horizontaler Überlauf', planOverflow <= 413)
-  const btnH = await p.locator('main button[aria-label="Mahlzeit austauschen"]').first().boundingBox(); check('Plan: Aktions-Buttons ≥ 44 px', btnH && btnH.width >= 44 && btnH.height >= 44)
+  await p.waitForTimeout(500); const btnH = await p.locator('main button[aria-label="Mahlzeit austauschen"]').first().boundingBox(); check('Plan: Aktions-Buttons ≥ 44 px', btnH && btnH.width >= 44 && btnH.height >= 44)
   check('Plan zeigt 2,00× Portion mit empfohlenem Bereich (fachliche Abweichung bleibt sichtbar)', /2,00× Portion/.test(await p.locator('main').innerText()) && /empfohlen 0,75–1,5×/.test(await p.locator('main').innerText()))
   // Rezepte: unterschiedliche, zur Zutat passende Symbole statt eines Platzhalters
   await p.goto(BASE + '/#/rezepte'); await p.waitForTimeout(300)

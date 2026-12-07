@@ -2,7 +2,8 @@
 """Baut die lizenzierten Rezeptfotos aus scripts/images/selection.json.
 
 Je Auswahl: Metadaten + Lizenz von Wikimedia Commons (API), Lizenz gegen Allowlist prüfen (nur kommerziell nutzbare Lizenzen),
-Bild laden, auf 720x450 (16:10) und 192x192 zuschneiden, als WebP speichern, SHA-256 des Originals festhalten.
+Bild laden (900-px-Vorschau), auf 720x450 (16:10) und 192x192 zuschneiden, als WebP speichern, SHA-256 der geladenen 900-px-Vorschau festhalten.
+Platzhalter-Urheber ("Unknown author", "Miscellaneous contributor" …) werden abgelehnt; verwaiste Bilddateien ohne Auswahl werden gelöscht.
 Schreibt: public/img/recipes/<id>.webp, <id>-t.webp, src/data/recipeImages.ts, docs/BILDNACHWEISE.md.
 Aufruf: python3 scripts/images/build_recipe_images.py   (braucht Netz zu commons.wikimedia.org / upload.wikimedia.org und Pillow)
 Keine Bilder ohne bestandene Lizenzprüfung: Einträge mit nicht erlaubter Lizenz brechen den Lauf ab.
@@ -28,6 +29,8 @@ LICENSES = {
     'cc by-sa 3.0': ('CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/', True),
     'cc by-sa 4.0': ('CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/', True),
 }
+
+PLACEHOLDER = re.compile(r'unknown|miscellaneous|anonymous|various|not specified|unbekannt|see source|^\W*$', re.I)
 
 def get(url, binary=False, tries=12):
     for i in range(tries):
@@ -68,7 +71,7 @@ def main():
             meta[norm.get(pg['title'], pg['title'])] = pg
             meta[pg['title']] = pg
         time.sleep(4)
-    out, rows = {r: prev[r] for r in keep}, []
+    out, rows = {r: {**prev[r], 'match': next(x['match'] for x in sel if x['recipeId'] == r), 'alt': next(x['alt'] for x in sel if x['recipeId'] == r)} for r in keep}, []
     outdir = ROOT / 'public/img/recipes'; outdir.mkdir(parents=True, exist_ok=True)
     for s in todo:
         pg = meta.get(s['title'])
@@ -79,7 +82,8 @@ def main():
         if m.get('Restrictions', {}).get('value'): raise SystemExit(f"Einschränkungen (Marken/Persönlichkeitsrechte o. Ä.) bei {s['title']}: {m['Restrictions']['value']}")
         name, url, attr = LICENSES[lic.lower()]
         artist = re.sub(r'\s+', ' ', re.sub('<[^>]+>', '', m.get('Artist', {}).get('value', ''))).strip()
-        if attr and not artist: raise SystemExit(f"Urheber fehlt (Namensnennung nötig): {s['title']}")
+        import html as _h; artist = _h.unescape(artist)
+        if PLACEHOLDER.search(artist): raise SystemExit(f"Urheber ist ein Platzhalter ({artist!r}) – nicht verwendbar: {s['title']}")
         raw = get(ii['thumburl'], binary=True)
         im = Image.open(io.BytesIO(raw)).convert('RGB')
         if im.width < 640: raise SystemExit(f"Bild zu klein: {s['title']}")
@@ -90,9 +94,11 @@ def main():
             hero.save(outdir / f'{rid}.webp', 'WEBP', quality=q, method=6)
             if (outdir / f'{rid}.webp').stat().st_size <= 85_000: break
         crop(im, 192, 192, fx, fy).save(outdir / f'{rid}-t.webp', 'WEBP', quality=76, method=6)
-        out[rid] = dict(title=s['title'], page=ii['descriptionurl'], source=ii['url'].split('?')[0], author=artist or 'unbekannt (gemeinfrei)', license=name, licenseUrl=url,
+        out[rid] = dict(title=s['title'], page=ii['descriptionurl'], source=ii['url'].split('?')[0], author=artist, license=name, licenseUrl=url,
                         attribution=attr, match=s['match'], alt=s['alt'], sha256=hashlib.sha256(raw).hexdigest()[:16], retrieved=datetime.date.today().isoformat())
         time.sleep(3)
+    for f in outdir.glob('*.webp'):
+        if re.sub(r'-t$', '', f.stem) not in out: f.unlink()
     ts = ['// GENERIERT von scripts/images/build_recipe_images.py – nicht von Hand ändern. Jede Zeile hat einen geprüften Lizenznachweis.',
           'export interface RecipeImage { title: string; page: string; source: string; author: string; license: string; licenseUrl: string; attribution: boolean; match: \'exakt\' | \'ähnlich\'; alt: string; sha256: string; retrieved: string }',
           'export const RECIPE_IMAGES: Record<string, RecipeImage> = ' + json.dumps(out, ensure_ascii=False, indent=1) + '\n']

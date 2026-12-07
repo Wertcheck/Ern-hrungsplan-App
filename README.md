@@ -9,7 +9,7 @@ Lokale, responsive PWA (React + TypeScript + Vite + Tailwind). Daten bleiben im 
 npm install
 npm run dev                 # http://localhost:5173
 npm run build && npm run preview   # http://localhost:4173 (PWA/Offline nur im Build)
-npm test                    # Vitest (Lauf 2026-12-07: 390 Tests, alle bestanden)
+npm test                    # Vitest (Lauf 2026-12-07: 408 Tests, alle bestanden)
 ```
 **KI-Backend (optional):**
 ```bash
