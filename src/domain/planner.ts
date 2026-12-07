@@ -377,7 +377,9 @@ export function alternativesFor(slot: MealSlot, targetKcal: number, ctx: PlanCon
 }
 
 // ---------------- Bewertung ----------------
-export interface PlanIssue { level: 'error' | 'warn' | 'info'; text: string }
+export type PlanIssueCode = 'kcal-dev' | 'portion-range' | 'slot-missing' | 'rejected' | 'oil' | 'keto' | 'repeat' | 'other'
+/** `detail`: Ursache mit gemessenen Werten (nur bei Kalorien-/Portionsabweichung), `code`: Art des Hinweises für die Oberfläche. */
+export interface PlanIssue { level: 'error' | 'warn' | 'info'; text: string; code?: PlanIssueCode; detail?: string }
 export interface PlanScore {
   total: number
   parts: { kalorien: number; makros: number; praeferenzen: number; vielfalt: number; wiederholungen: number; verfuegbarkeit: number }
@@ -387,6 +389,21 @@ export interface PlanAnalysis { score: PlanScore; issues: PlanIssue[]; days: Day
 
 export function dayTotals(day: PlanDay, ctx: PlanContext): Macros {
   return day.meals.reduce((s, m) => addMacros(s, mealMacros(m, ctx.recipes, ctx.foods, ctx.oils)), ZERO)
+}
+
+/** Ursache einer Kalorienabweichung bzw. extremer Portionen: Rezeptgrößen bei Normalportion gegen Ziel und Portionsobergrenze. */
+function portionCause(plan: Plan, ctx: PlanContext, days: DayTotals[]): string {
+  const rows = plan.days.map(d => ({ d, base: d.meals.reduce((s, m) => s + (m.factor > 0 ? mealMacros(m, ctx.recipes, ctx.foods, ctx.oils).kcal / m.factor : 0), 0) })).filter(x => x.base > 0)
+  if (!rows.length) return ''
+  const avgBase = rows.reduce((s, x) => s + x.base, 0) / rows.length
+  const avgTarget = rows.reduce((s, x) => s + targetFor(plan, x.d.date), 0) / rows.length
+  const need = avgTarget / avgBase
+  const maxF = Math.max(...plan.days.flatMap(d => d.meals.map(m => m.factor)))
+  const nf = (n: number, dd = 0) => n.toLocaleString('de-DE', { maximumFractionDigits: dd, minimumFractionDigits: dd })
+  const reach = need > FACTOR_MAX + 1e-9
+    ? `Dafür wären im Schnitt ${nf(need, 2)}× Portionen nötig. Der Planer begrenzt Portionen auf höchstens ${nf(FACTOR_MAX, 1)}× (und je Zutat auf plausible Höchstmengen), damit keine unrealistischen Mengen entstehen – deshalb bleibt das Ziel unerreicht.`
+    : `Dafür sind im Schnitt ${nf(need, 2)}× Portionen nötig (empfohlen: ${nf(PREF_MIN, 2)}×–${nf(PREF_MAX, 1)}×, erlaubt bis ${nf(FACTOR_MAX, 1)}×).`
+  return `Dein Ziel liegt bei Ø ${nf(avgTarget)} kcal pro Tag. Die gewählten Rezepte liefern bei normaler Portion (1×) zusammen nur ≈ ${nf(avgBase)} kcal pro Tag. ${reach} Größte geplante Portion: ${nf(maxF, 2)}×. Über alle Tage gemessen: max. Abweichung ${nf(Math.max(...days.map(d => Math.abs(d.devPct))), 0)} %.`
 }
 
 export function analyzePlan(plan: Plan, ctx: PlanContext, mealCount: 3 | 4 | 5 = 3): PlanAnalysis {
@@ -444,28 +461,28 @@ export function analyzePlan(plan: Plan, ctx: PlanContext, mealCount: 3 | 4 | 5 =
   const slotsNeeded = new Set(plan.days.flatMap(d => d.meals.map(m => m.slot)))
   for (const s of ['fruehstueck', 'mittag', 'abend'] as MealSlot[]) {
     if (!ctx.eligible.some(r => r.slots.includes(s)))
-      issues.push({ level: 'error', text: `Für „${SLOT_LABEL[s]}“ gibt es mit deinen Einstellungen kein passendes Rezept. Der Plan ist unvollständig.` })
+      issues.push({ level: 'error', text: `Für „${SLOT_LABEL[s]}“ gibt es mit deinen Einstellungen kein passendes Rezept. Der Plan ist unvollständig.`, code: 'slot-missing' })
   }
   if (mealCount >= 4 && !slotsNeeded.has('snack') && !ctx.eligible.some(r => r.slots.includes('snack')))
-    issues.push({ level: 'error', text: 'Für Zwischenmahlzeiten gibt es mit deinen Einstellungen kein passendes Rezept.' })
+    issues.push({ level: 'error', text: 'Für Zwischenmahlzeiten gibt es mit deinen Einstellungen kein passendes Rezept.', code: 'slot-missing' })
   const off = days.filter(d => Math.abs(d.devPct) > TOL_WARN)
   if (off.length) {
     const worst = off.reduce((a, b) => (Math.abs(b.devPct) > Math.abs(a.devPct) ? b : a))
-    issues.push({ level: off.some(d => Math.abs(d.devPct) > TOL_ERROR) ? 'error' : 'warn', text: `An ${off.length} von ${days.length} Tagen weicht die Kalorienzufuhr um mehr als ${TOL_WARN} % vom Ziel ab (max. ${worst.devPct > 0 ? '+' : ''}${worst.devPct.toFixed(0)} %). Mit den verfügbaren Rezepten und plausiblen Portionen ist das Ziel nicht exakter erreichbar. Mehr Mahlzeiten pro Tag oder zusätzliche Rezepte helfen.` })
+    issues.push({ level: off.some(d => Math.abs(d.devPct) > TOL_ERROR) ? 'error' : 'warn', text: `An ${off.length} von ${days.length} Tagen weicht die Kalorienzufuhr um mehr als ${TOL_WARN} % vom Ziel ab (max. ${worst.devPct > 0 ? '+' : ''}${worst.devPct.toFixed(0)} %). Mit den verfügbaren Rezepten und plausiblen Portionen ist das Ziel nicht exakter erreichbar. Mehr Mahlzeiten pro Tag oder zusätzliche Rezepte helfen.`, code: 'kcal-dev', detail: portionCause(plan, ctx, days) })
   } else if (days.some(d => Math.abs(d.devPct) > TOL_OK)) {
-    issues.push({ level: 'info', text: `An einzelnen Tagen liegt die Abweichung zwischen ${TOL_OK} % und ${TOL_WARN} %.` })
+    issues.push({ level: 'info', text: `An einzelnen Tagen liegt die Abweichung zwischen ${TOL_OK} % und ${TOL_WARN} %.`, code: 'kcal-dev' })
   }
   const outside = meals.filter(m => m.factor < PREF_MIN - 1e-9 || m.factor > PREF_MAX + 1e-9).length
   if (meals.length && outside / meals.length > 0.2)
-    issues.push({ level: 'warn', text: `${outside} von ${meals.length} Mahlzeiten liegen außerhalb des empfohlenen Portionsbereichs (${PREF_MIN}×–${PREF_MAX}×). Das Kalorienziel passt nur eingeschränkt zu den vorhandenen Rezepten.` })
+    issues.push({ level: 'warn', text: `${outside} von ${meals.length} Mahlzeiten liegen außerhalb des empfohlenen Portionsbereichs (${PREF_MIN.toLocaleString("de-DE")}×–${PREF_MAX.toLocaleString("de-DE")}×). Das Kalorienziel passt nur eingeschränkt zu den vorhandenen Rezepten.`, code: 'portion-range', detail: portionCause(plan, ctx, days) })
   const bad = new Set<string>()
   for (const m of meals) { const v = ctx.rejected.get(m.recipeId); if (v) bad.add(`${ctx.recipes.get(m.recipeId)?.name}: ${v}`) }
-  for (const b of bad) issues.push({ level: 'error', text: `Plan verletzt aktuelle Einstellungen – ${b}. Bitte Mahlzeit austauschen oder Plan neu generieren.` })
-  for (const n of ctx.oilNotes) issues.push({ level: 'warn', text: n })
+  for (const b of bad) issues.push({ level: 'error', text: `Plan verletzt aktuelle Einstellungen – ${b}. Bitte Mahlzeit austauschen oder Plan neu generieren.`, code: 'rejected' })
+  for (const n of ctx.oilNotes) issues.push({ level: 'warn', text: n, code: 'oil' })
   if (ctx.prefs.styles.includes('keto') && nonEmpty.length) {
     const avg = nonEmpty.reduce((s, d) => s + (d.macros.carbs * 4 * 100) / d.macros.kcal, 0) / nonEmpty.length
-    if (avg > 10) issues.push({ level: 'warn', text: `Keto: Netto-Kohlenhydrate im Durchschnitt ${avg.toFixed(0)} % der Energie (Orientierung ≤ 10 %).` })
+    if (avg > 10) issues.push({ level: 'warn', text: `Keto: Netto-Kohlenhydrate im Durchschnitt ${avg.toFixed(0)} % der Energie (Orientierung ≤ 10 %).`, code: 'keto' })
   }
-  if (repScore < 70) issues.push({ level: 'info', text: 'Wegen weniger passender Rezepte kommt es zu häufigen Wiederholungen. Mehr Lebensmittel zu erlauben oder eigene Rezepte zu ergänzen erhöht die Vielfalt.' })
+  if (repScore < 70) issues.push({ level: 'info', text: 'Wegen weniger passender Rezepte kommt es zu häufigen Wiederholungen. Mehr Lebensmittel zu erlauben oder eigene Rezepte zu ergänzen erhöht die Vielfalt.', code: 'repeat' })
   return { score: { total, parts }, issues, days }
 }

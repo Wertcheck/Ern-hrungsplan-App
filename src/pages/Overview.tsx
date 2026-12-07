@@ -1,15 +1,17 @@
+import { useState } from 'react'
 import { useStore } from '../store'
+import { PlanStatusButton } from '../ui/PlanStatus'
 import { Btn, Card, Notice, Ring, SectionHead, Tile, fmt, todayISO, WEEKDAYS_LONG, parseISO, dateLabel } from '../ui/kit'
 import { Icon, Logo } from '../ui/Icon'
 import { useAi } from '../ai/AiProvider'
 import { dayTotals } from '../domain/planner'
 import { mealMacros } from '../domain/nutrition'
-import { SLOT_LABEL, STYLE_LABEL } from '../domain/types'
+import { ALLERGEN_LABEL, SLOT_LABEL, STYLE_LABEL } from '../domain/types'
 import { RecipeThumb } from './RecipeDetail'
 import { macroTarget } from '../domain/rules'
 
 export function OverviewPage({ go }: { go: (p: string) => void }) {
-  const { state, update, ctx, target, analysis } = useStore()
+  const { state, update, ctx, target } = useStore()
   const ai = useAi()
   const plan = state.plan
   const day = plan?.days.find(d => d.date === todayISO())
@@ -17,7 +19,8 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
   const eaten = day ? day.meals.filter(m => state.eaten[m.id]).reduce((s, m) => { const x = mealMacros(m, ctx.recipes, ctx.foods, ctx.oils); return { k: s.k + x.kcal, p: s.p + x.protein, c: s.c + x.carbs, f: s.f + x.fat } }, { k: 0, p: 0, c: 0, f: 0 }) : null
   const mt = macroTarget(state.prefs.styles)
   const pT = (target * mt.protein) / 100 / 4, cT = (target * mt.carbs) / 100 / 4, fT = (target * mt.fat) / 100 / 9
-  const errors = analysis?.issues.filter(i => i.level === 'error') ?? []
+  const [restrOpen, setRestrOpen] = useState(false)
+  const restr = state.prefs.restrictions
   const nextDay = plan?.days.find(d => d.date > todayISO())
   const pct = (v: number, t: number) => (t ? Math.round((v / t) * 100) : 0)
   const hour = new Date().getHours(), greet = hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Guten Tag' : 'Guten Abend'
@@ -26,7 +29,8 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0"><Logo size={40} />
           <div className="min-w-0"><div className="font-serif font-bold text-[1.35rem] text-forest-dark leading-tight">James Nutrition</div><div className="text-sm text-muted leading-tight">Der smarte Ernährungscoach</div></div></div>
-        <button onClick={() => go('einstellungen/profil')} aria-label="Profil öffnen" className="h-11 w-11 rounded-full bg-paper border border-line shadow-(--shadow-card) grid place-items-center text-forest shrink-0"><Icon name="user" size={22} /></button>
+        <div className="flex items-center gap-2 shrink-0"><PlanStatusButton go={go} />
+          <button onClick={() => go('einstellungen/profil')} aria-label="Profil öffnen" className="h-11 w-11 rounded-full bg-paper border border-line shadow-(--shadow-card) grid place-items-center text-forest"><Icon name="user" size={22} /></button></div>
       </header>
       <div><h1 className="text-[1.75rem] leading-tight">{greet}!</h1>
         <p className="text-muted">{plan && day ? 'So läuft dein Tag bisher.' : 'Dein Ernährungsplan wartet auf dich.'}</p></div>
@@ -38,14 +42,13 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
           <Btn onClick={() => go('plan')}>Plan erstellen</Btn>
         </Card>
       )}
-      {errors.map((e, i) => <Notice key={i} level="error">{e.text}</Notice>)}
       {plan && !day && <Notice level="info">Heute liegt außerhalb des Plans (Planzeitraum {dateLabel(plan.days[0].date)} – {dateLabel(plan.days.at(-1)!.date)}). <button className="underline" onClick={() => go('plan')}>Zum Plan</button></Notice>}
       {day && planned && eaten && (
         <Card className="!p-5">
           <div className="flex justify-between items-baseline mb-3"><h2 className="text-xl">Tagesfortschritt</h2><span className="text-sm text-muted">{WEEKDAYS_LONG[parseISO(day.date).getDay()]}, {dateLabel(day.date)}</span></div>
-          <div className="flex flex-wrap gap-x-5 gap-y-4 items-center">
+          <div className="flex flex-wrap justify-center gap-x-5 gap-y-4 items-center">
             <Ring value={eaten.k} max={target} label={fmt(eaten.k)} sub={`von ${fmt(target)} kcal`} />
-            <ul className="flex-1 min-w-52 space-y-3.5">
+            <ul className="flex-1 basis-full space-y-3.5">
               {([['Eiweiß', eaten.p, pT, '#2f5d2a', 'leaf'], ['Kohlenhydrate', eaten.c, cT, '#d18a1c', 'food'], ['Fett', eaten.f, fT, '#7d52b8', 'flame']] as const).map(([l, v, t, col]) => (
                 <li key={l}>
                   <div className="flex justify-between text-sm"><span className="font-semibold">{l}</span><span className="tnum text-muted">{fmt(v)} / {fmt(t)} g · {pct(v, t)} %</span></div>
@@ -59,11 +62,11 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
       )}
       <section aria-label="Schnellaktionen">
         <SectionHead title="Schnellaktionen" />
-        <div className="grid grid-cols-2 gap-3">
-          <Tile tone="accent" icon="bot" label="Berater fragen" sub="Plan, Rezepte, Nährwerte" onClick={() => ai.setOpen(true)} />
-          <Tile icon="fridge" label="Kühlschrank" sub={`${(state.pantry ?? []).length} Lebensmittel`} onClick={() => go('kuehlschrank')} />
-          <Tile icon="cart" label="Einkaufsliste" sub="Aus deinem Plan" onClick={() => go('einkauf')} />
-          <Tile icon="chart" label="Fortschritt" sub="Gewicht & Verlauf" onClick={() => go('fortschritt')} />
+        <div className="grid grid-cols-2 gap-2.5">
+          <Tile tone="accent" icon="bot" label="Berater fragen" sub="Plan & Rezepte" onClick={() => ai.setOpen(true)} />
+          <Tile icon="fridge" label="Kühlschrank" sub={`${(state.pantry ?? []).length} Zutaten`} onClick={() => go('kuehlschrank')} />
+          <Tile icon="cart" label="Einkaufsliste" sub="Aus dem Plan" onClick={() => go('einkauf')} />
+          <Tile icon="chart" label="Fortschritt" sub="Gewicht, Verlauf" onClick={() => go('fortschritt')} />
         </div>
       </section>
       {day && (
@@ -73,7 +76,7 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
             {day.meals.map(m => { const r = ctx.recipes.get(m.recipeId); if (!r) return null; const mm = mealMacros(m, ctx.recipes, ctx.foods, ctx.oils); return (
               <div key={m.id} className="flex items-center gap-3 p-3">
                 <RecipeThumb r={r} size={56} />
-                <div className="flex-1 min-w-0"><div className="text-xs font-semibold text-forest">{SLOT_LABEL[m.slot]}</div><div className="truncate font-semibold">{r.name}</div>
+                <div className="flex-1 min-w-0"><div className="text-xs font-semibold text-forest">{SLOT_LABEL[m.slot]}</div><div className="font-semibold leading-snug line-clamp-2">{r.name}</div>
                   <div className="text-xs text-muted tnum">{fmt(mm.kcal)} kcal · {fmt(mm.protein)} g Eiweiß</div></div>
                 <button aria-pressed={!!state.eaten[m.id]} aria-label={`${r.name} als gegessen markieren`} onClick={() => update(st => ({ ...st, eaten: { ...st.eaten, [m.id]: !st.eaten[m.id] } }))}
                   className={`h-11 w-11 rounded-full border grid place-items-center shrink-0 transition ${state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'bg-paper border-sand text-forest'}`}><Icon name="check" size={20} /></button>
@@ -86,8 +89,23 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
       <section>
         <SectionHead title="Meine Ernährung" action={{ label: 'Ändern', onClick: () => go('einstellungen/ernaehrung') }} />
         <Card className="!p-0 divide-y divide-line overflow-hidden text-sm">
+          <div>
+            <button onClick={() => setRestrOpen(o => !o)} aria-expanded={restrOpen} aria-controls="restr-list" className="w-full flex justify-between gap-3 px-4 min-h-12 items-center text-left active:bg-moss/50">
+              <span className="font-medium">Unverträglichkeiten</span>
+              <span className="flex items-center gap-2 text-muted">{restr.length ? <span className="rounded-full bg-moss text-forest-dark px-2.5 py-0.5 text-xs font-semibold tnum">{restr.length}</span> : 'keine'}
+                {restr.length > 0 && <Icon name="chevronDown" size={18} className={restrOpen ? 'rotate-180 transition' : 'transition'} />}</span>
+            </button>
+            {restrOpen && restr.length > 0 && (
+              <ul id="restr-list" className="px-4 pb-3 space-y-1.5">
+                {restr.map(r => (
+                  <li key={r.allergen} className="flex justify-between items-center gap-3 rounded-xl bg-moss/40 px-3 min-h-10"><span>{ALLERGEN_LABEL[r.allergen as keyof typeof ALLERGEN_LABEL] ?? r.allergen}</span>
+                    <span className={`text-xs font-semibold rounded-full px-2.5 py-0.5 ${r.severity === 'allergy' ? 'bg-danger/10 text-danger' : 'bg-sand/60 text-forest-dark'}`}>{r.severity === 'allergy' ? 'Allergie' : 'Unverträglichkeit'}</span></li>
+                ))}
+                <li><button onClick={() => go('einstellungen/ernaehrung')} className="text-forest underline text-sm min-h-10">Bearbeiten</button></li>
+              </ul>
+            )}
+          </div>
           {[
-            ['Unverträglichkeiten', state.prefs.restrictions.map(r => `${r.allergen} (${r.severity === 'allergy' ? 'Allergie' : 'Unv.'})`).join(', ') || 'keine'],
             ['Ernährungsart', state.prefs.styles.map(x => STYLE_LABEL[x] ?? x).join(', ')],
             ['Bevorzugtes Öl', state.foods.find(f => f.id === state.prefs.oils.main)?.name ?? 'kein Hauptöl'],
             ['Kalorienziel', `${fmt(target)} kcal (${state.profile.kcalMode === 'auto' ? 'geschätzt' : 'manuell'})`],

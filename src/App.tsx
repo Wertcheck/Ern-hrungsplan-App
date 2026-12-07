@@ -81,15 +81,15 @@ export default function App() {
           className="hidden lg:grid fixed z-40 right-6 bottom-6 h-14 w-14 rounded-full bg-forest text-white shadow-(--shadow-lift) place-items-center hover:bg-forest-dark"><Icon name="bot" size={26} /></button>
       )}
       <nav aria-label="Hauptnavigation" className="bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-40 bg-paper/95 backdrop-blur border-t border-line safe-b pb-[env(safe-area-inset-bottom)]">
-        <ul className="grid grid-cols-6 px-1">
+        <ul className="grid grid-cols-6">
           {TABS.map(t => {
             const active = activeTab === t.id
             const click = () => (t.id === 'berater' ? ai.setOpen(true) : go(t.id))
             return (
               <li key={t.id}>
                 <button onClick={click} aria-current={active ? 'page' : undefined} aria-label={t.id === 'berater' ? 'Ernährungsberater öffnen' : undefined}
-                  className={cx('w-full min-h-[4.25rem] pt-2 pb-1.5 flex flex-col items-center gap-0.5 text-[10.5px] leading-tight tracking-tight', active ? 'text-forest font-semibold' : 'text-muted')}>
-                  <span className={cx('h-8 w-12 grid place-items-center rounded-full transition', t.id === 'berater' ? (active ? 'bg-forest text-white shadow-(--shadow-lift)' : 'bg-moss text-forest') : active ? 'bg-moss/80' : '')}><Icon name={t.icon} size={22} /></span>
+                  className={cx('w-full min-h-[4.25rem] pt-2 pb-1.5 flex flex-col items-center gap-0.5 text-[10px] leading-tight tracking-tight', active ? 'text-forest font-semibold' : 'text-muted')}>
+                  <span className={cx('h-8 w-12 grid place-items-center rounded-full transition', active ? 'bg-moss' : '')}><Icon name={t.icon} size={22} /></span>
                   {t.label}
                 </button>
               </li>

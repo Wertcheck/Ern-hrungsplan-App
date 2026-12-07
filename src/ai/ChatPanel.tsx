@@ -89,6 +89,7 @@ export function ChatPanel() {
   useEffect(() => { if (state.ai.chat.length || ai.draft) end.current?.scrollIntoView({ block: 'end' }) }, [state.ai.chat.length, ai.draft?.content])
   const submit = () => { const t = input.trim(); if (!t) return; setInput(''); void ai.send(t) }
   const voice = useVoiceInput()
+  const [showStatus, setShowStatus] = useState(false)
   const cloud = ai.mode === 'cloud'
   const provider = ai.status?.provider
   const preview = showData ? ai.previewContext(input || 'Plan Mahlzeit tausch Rezept') : null
@@ -99,13 +100,27 @@ export function ChatPanel() {
         <span className="h-10 w-10 rounded-2xl bg-forest text-white grid place-items-center shrink-0" aria-hidden><Icon name="bot" size={22} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[1.05rem] leading-tight truncate">Ernährungsberater</h2>
-          <p className="text-[11px] text-muted truncate" data-testid="ai-mode">{cloud ? `${PROVIDER_LABEL[provider ?? ''] ?? provider} · ${ai.status?.model}` : `Lokaler Berater (ohne KI) – ${ai.modeReason}`}</p>
+          <button onClick={() => setShowStatus(v => !v)} aria-expanded={showStatus} aria-controls="ai-status" data-testid="ai-mode"
+            className="flex items-center gap-1.5 text-[11.5px] text-muted max-w-full min-h-6 -ml-0.5 rounded-full">
+            <span aria-hidden className={cloud ? 'h-2 w-2 rounded-full bg-forest shrink-0' : 'h-2 w-2 rounded-full bg-warn/80 shrink-0'} />
+            <span className="truncate">{cloud ? `${PROVIDER_LABEL[provider ?? ''] ?? provider}` : 'Lokaler Berater'}</span>
+            <Icon name="chevronDown" size={14} className={showStatus ? 'rotate-180 transition shrink-0' : 'transition shrink-0'} />
+          </button>
         </div>
         {ai.undoLabel && <button className="h-10 w-10 grid place-items-center rounded-full text-forest hover:bg-moss/60" data-testid="undo-btn" aria-label="Rückgängig" title={ai.undoLabel} onClick={() => ai.undoChange()}><Icon name="undo" size={20} /></button>}
         <button className="h-10 w-10 grid place-items-center rounded-full text-forest hover:bg-moss/60" aria-label="Daten" title="Welche Daten gesendet werden" onClick={() => setShowData(true)}><Icon name="info" size={20} /></button>
         <button className="h-10 w-10 grid place-items-center rounded-full text-forest hover:bg-moss/60" aria-label="Neu" title="Neue Unterhaltung" onClick={() => { if (!state.ai.chat.length || confirm('Unterhaltung löschen?')) ai.newConversation() }}><Icon name="plus" size={20} /></button>
         <button className="hidden lg:grid h-10 w-10 rounded-full bg-moss place-items-center" aria-label="Berater schließen" onClick={() => ai.setOpen(false)}><Icon name="close" size={20} /></button>
       </header>
+      {showStatus && (
+        <div id="ai-status" className="px-4 py-3 border-b border-line bg-paper text-sm space-y-1.5" data-testid="ai-status-detail">
+          {cloud
+            ? <p><b>Cloud-KI verfügbar:</b> {PROVIDER_LABEL[provider ?? ''] ?? provider} · {ai.status?.model}. Änderungen prüft immer die Engine, du bestätigst.</p>
+            : <><p><b>Lokaler Berater (ohne KI).</b> Cloud-KI ist gerade nicht aktiv{ai.modeReason ? `: ${ai.modeReason}` : ''}.</p>
+              <p className="text-muted">Einfache Fragen und Befehle beantwortet die App weiterhin lokal mit ihrer Ernährungs-Engine; Änderungen laufen wie immer über Vorschau und Bestätigung.</p></>}
+          <button className="text-forest underline min-h-10" onClick={() => { ai.setOpen(false); location.hash = '#/einstellungen/server' }}>KI &amp; Server einstellen</button>
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3" aria-live="polite">
         {!state.ai.consent && <Consent />}
         {state.ai.chat.length === 0 && !ai.draft && (
@@ -128,7 +143,6 @@ export function ChatPanel() {
         <div ref={end} />
       </div>
       <div className="border-t border-sand/70 bg-paper/90 p-3 safe-b">
-        {!cloud && state.ai.consent && ai.modeReason && <p className="text-[11px] text-muted mb-1.5">Antwort ohne Cloud-KI: {ai.modeReason}.</p>}
         {voice.available && <VoiceStatusLine v={voice} />}
         <div className="flex gap-2 items-end">
           {voice.available && <VoiceButton v={voice} disabled={ai.busy} />}

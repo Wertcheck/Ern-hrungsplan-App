@@ -50,7 +50,7 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
     check('Mahlzeit löschen verringert die Anzahl um genau 1', after === before - 1, `${before} → ${after}`)
     await p.getByRole('button', { name: /Mahlzeit ergänzen/ }).click(); await p.locator('div[role=dialog] button').filter({ hasText: 'kcal' }).first().click()
     check('Mahlzeit ergänzen erhöht die Anzahl um 1', (await total()) === after + 1)
-    await p.locator('div.rise button').filter({ hasText: /Portion/ }).first().click(); const f0 = await p.locator('div[role=dialog] span.font-semibold').first().textContent()
+    await p.locator('div.rise button.text-left').first().click(); const f0 = await p.locator('div[role=dialog] span.font-semibold').first().textContent()
     await p.getByRole('button', { name: 'Portion vergrößern' }).click(); const f1 = await p.locator('div[role=dialog] span.font-semibold').first().textContent()
     check('Portionsänderung aktualisiert die Anzeige', f0 !== f1, `${f0} → ${f1}`); await p.keyboard.press('Escape')
     await p.locator('button[aria-label="Als gegessen markieren"]').first().click(); check('„gegessen“ markierbar', Object.keys((await st(p)).eaten).length === 1)

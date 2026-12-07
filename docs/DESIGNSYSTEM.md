@@ -31,8 +31,20 @@ Es sind **keine Food-Fotos** eingebunden (keine lizenzierten Bilder vorhanden, k
 | pbakaus/impeccable | README | Nur der Detektor `npx impeccable detect` auf `src/pages`, `src/ui`, `App.tsx`, `ChatPanel.tsx` ausgeführt: 0 Befunde (reine Muster-Regeln für TSX; Regeln für Kontrast/Textgröße laufen nur gegen eine gerenderte Seite und wurden nicht ausgeführt). **Nicht installiert**: Der Installer richtet Hooks ein, die außerhalb der Modellfreigabe laufen, lädt Binärdateien nach und kann Telemetrie senden – das ist für diese Umgebung eine Sicherheitsentscheidung, die beim Nutzer liegt. |
 Es wurden keine Agenten, Skills, Hooks oder Commands hinzugefügt.
 
-## Offene Punkte und Grenzen (Stand 0.9.2-test)
-- Keine echten Fotos (keine lizenzierten Bilder); Lebensmittel-/Rezeptkacheln sind illustrative Farbflächen mit Symbol.
+## Verfeinerung 0.9.3 (nach Screenshots vom S23 Ultra)
+- **Planhinweise:** keine große rote Karte mehr. `src/ui/PlanStatus.tsx`: kleines Statussymbol (44 px, mit Anzahl) auf Übersicht und Plan; Antippen öffnet einen Dialog mit Hinweis, **Ursache** (gemessene Werte) und **Handlungsmöglichkeiten**. Alle `PlanIssue`s bleiben erhalten (Plan-Qualitätskarte unverändert).
+- **Schnellaktionen:** kompakte Zeilenkacheln (≈ 56 px, Icon 32 px, Kurzbeschreibung).
+- **Unverträglichkeiten:** Akkordeon-Zeile mit Anzahl; Einzelwerte mit Typ (Allergie/Unverträglichkeit) nach dem Öffnen.
+- **Navigation:** Ursache der Doppelmarkierung war ein dauerhaft gefüllter Hintergrund des Berater-Tabs im Ruhezustand. Jetzt nur der aktive Bereich.
+- **Rezeptbilder:** keine Fotos (keine lizenzierten Bilder, keine erfundenen Gerichtsbilder). `src/ui/foodVisual.ts` zeigt Symbole der **tatsächlichen mengenmäßig größten Zutaten** (bis zu 3) mit Zutatennamen als Beschriftung.
+- **Plan:** Rezeptnamen laufen über mehrere Zeilen (kein Abschneiden), Aktionen in eigener Zeile (44 px), Portionshinweis „empfohlen 0,75–1,5×“ bei Abweichung.
+- **Berater:** Verbindungsstatus als kleiner Chip mit Statuspunkt; Details (Modus, Cloud/lokal, Ursache, Fallback) beim Antippen.
+
+### Fachliche Ursache: „2,00× Portion“ und Kalorienabweichung
+Kein Darstellungsfehler. Der Planer (`src/domain/planner.ts`) begrenzt Portionsfaktoren hart auf 0,5–2,0× (`FACTOR_MAX`, zusätzlich Höchstmengen je Zutat in `plausibility.ts`); 0,75–1,5× ist nur der bevorzugte Bereich (weiche Strafe). Bei hohem Kalorienziel (Beispiel 4.000 kcal, 3 Mahlzeiten) liefern die Rezepte bei 1× nur ≈ 1.560 kcal/Tag; nötig wären ≈ 2,6×. Der Planer deckelt bei 2,0×, das Ziel bleibt unerreicht (Unterversorgung, hier −26 bis −32 %). Der Hinweis zeigt dies jetzt mit Zahlen (`PlanIssue.detail`) und Abhilfen (mehr Mahlzeiten, Ziel prüfen, eigene Rezepte). Test: `src/domain/planIssues.test.ts`. Die Planlogik selbst wurde **nicht** geändert.
+
+## Offene Punkte und Grenzen (Stand 0.9.3-test)
+- Keine echten Fotos (keine lizenzierten Bilder); Rezeptkacheln zeigen Symbole der Hauptzutaten, keine Gerichtsfotos.
 - Kühlschrank: nur manuelle Erfassung; keine Kamera-/Bilderkennung.
 - Sechs statt höchstens fünf Navigationspunkte (bewusste Abweichung, Berater als eigener Tab).
 - Kühlschrank-Abgleich „Fehlendes auf die Einkaufsliste“ prüft nur manuelle Einträge, nicht die aus dem Plan berechneten Mengen (mögliche Doppelung).

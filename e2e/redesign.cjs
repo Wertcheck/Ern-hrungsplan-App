@@ -56,6 +56,45 @@ const KEY = 'ernaehrungsplan-state-v1'
   check('unbekanntes Lebensmittel wird von der Engine abgelehnt, Zustand unverändert', (await st()).pantry.length === 2)
   await p.getByRole('button', { name: 'Zurück zur App' }).click(); check('Zurück schließt den Berater', (await p.locator('aside[aria-label=Berater]').count()) === 0)
 
+  // ---- Verfeinerung 0.9.3: Warn-Statussymbol, kompakte Kacheln, Accordion, Navigation, Plan, Berater-Status
+  await p.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); s.profile.kcalMode = 'manual'; s.profile.kcalManual = 4000; s.prefs.restrictions = ['laktose', 'gluten', 'histamin'].map(a => ({ allergen: a, severity: 'intolerance' })); localStorage.setItem(k, JSON.stringify(s)) }, KEY)
+  await p.goto(BASE + '/#/plan'); await p.reload(); await p.waitForSelector('[data-testid=day-kcal]')
+  await p.getByRole('button', { name: 'Neu generieren' }).click(); await p.getByRole('button', { name: 'Neu generieren' }).last().click(); await p.waitForTimeout(700)
+  await p.goto(BASE + '/#/uebersicht'); await p.waitForTimeout(300)
+  check('keine große Warnkarte mehr auf der Übersicht (role=alert)', (await p.locator('main [role=alert]').count()) === 0)
+  const stat = p.getByTestId('plan-status'); const sb = await stat.boundingBox()
+  check('Warn-Statussymbol klein (≤ 48 px) und ≥ 44 px Touch-Ziel', sb && sb.width <= 48 && sb.width >= 44 && sb.height >= 44, JSON.stringify(sb))
+  await stat.click(); const dlg = p.getByRole('dialog', { name: 'Hinweise zu deinem Plan' }); await dlg.waitFor()
+  const dt = await dlg.innerText()
+  check('Dialog nennt Hinweis, Ursache (Portionsgrenze 2,0×) und Handlungsmöglichkeiten', /Ursache/.test(dt) && /höchstens 2,0×/.test(dt) && /Das kannst du tun/.test(dt) && /Mahlzeiten pro Tag ändern/.test(dt))
+  await dlg.getByRole('button', { name: 'Mahlzeiten pro Tag ändern' }).first().click(); check('Handlungsmöglichkeit navigiert zu Profil', (await p.evaluate(() => location.hash)).startsWith('#/einstellungen/profil'))
+  await p.goto(BASE + '/#/uebersicht'); await p.waitForTimeout(300)
+  const tiles = await p.locator('section[aria-label=Schnellaktionen] button').evaluateAll(els => els.map(e => e.getBoundingClientRect().height))
+  check('Schnellaktionen kompakt (4 Kacheln, je ≤ 64 px hoch, ≥ 44 px)', tiles.length === 4 && tiles.every(h => h <= 64 && h >= 44), tiles.join(','))
+  const acc = p.getByRole('button', { name: /Unverträglichkeiten/ })
+  check('Unverträglichkeiten zugeklappt mit Anzahl', (await acc.getAttribute('aria-expanded')) === 'false' && /3/.test(await acc.innerText()) && (await p.locator('#restr-list').count()) === 0)
+  await acc.click(); check('Aufgeklappt: Einzelne Unverträglichkeiten mit Typ', (await p.locator('#restr-list li').count()) >= 3 && /Unverträglichkeit/.test(await p.locator('#restr-list').innerText()))
+  // Navigation: genau ein aktiver Tab, Berater optisch nicht zusätzlich hervorgehoben
+  const navState = () => p.locator('nav[aria-label=Hauptnavigation] button').evaluateAll(els => els.map(e => ({ cur: e.getAttribute('aria-current'), bg: getComputedStyle(e.querySelector('span')).backgroundColor })))
+  let ns = await navState(); const filled = ns.filter(x => x.bg !== 'rgba(0, 0, 0, 0)')
+  check('Navigation: nur der aktive Bereich ist markiert (1 aria-current, 1 gefüllter Hintergrund)', ns.filter(x => x.cur === 'page').length === 1 && filled.length === 1)
+  await p.goto(BASE + '/#/plan'); await p.waitForTimeout(250); ns = await navState(); check('Navigation auf Plan: weiterhin genau eine Markierung (Berater nicht mitmarkiert)', ns.filter(x => x.bg !== 'rgba(0, 0, 0, 0)').length === 1)
+  // Plan: Rezeptnamen nicht abgeschnitten
+  const clipped = await p.locator('main .font-semibold.break-words').evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === 'ellipsis').length)
+  check('Plan: Rezeptnamen nicht abgeschnitten', clipped === 0)
+  const planOverflow = await p.evaluate(() => document.documentElement.scrollWidth); check('Plan: kein horizontaler Überlauf', planOverflow <= 413)
+  const btnH = await p.locator('main button[aria-label="Mahlzeit austauschen"]').first().boundingBox(); check('Plan: Aktions-Buttons ≥ 44 px', btnH && btnH.width >= 44 && btnH.height >= 44)
+  check('Plan zeigt 2,00× Portion mit empfohlenem Bereich (fachliche Abweichung bleibt sichtbar)', /2,00× Portion/.test(await p.locator('main').innerText()) && /empfohlen 0,75–1,5×/.test(await p.locator('main').innerText()))
+  // Rezepte: unterschiedliche, zur Zutat passende Symbole statt eines Platzhalters
+  await p.goto(BASE + '/#/rezepte'); await p.waitForTimeout(300)
+  const emojiSets = await p.locator('main button:has(span.drop-shadow-sm)').evaluateAll(els => els.slice(0, 12).map(e => e.querySelector('span.drop-shadow-sm').innerText))
+  check('Rezeptbilder: Zutaten-Symbole variieren und sind beschriftet', new Set(emojiSets).size >= 4 && (await p.getByText(/Haferflocken|Skyr|Hähnchen|Naturjoghurt|Haferdrink/).count()) > 0, [...new Set(emojiSets)].join(' | '))
+  // Berater: dezenter Status mit Details
+  await p.locator('nav[aria-label=Hauptnavigation]').getByRole('button', { name: /Ernährungsberater/ }).click(); await p.waitForTimeout(300)
+  const am = p.getByTestId('ai-mode'); const amb = await am.boundingBox(); check('Berater-Status ist ein kleiner Chip (Höhe ≤ 32 px)', amb && amb.height <= 32, JSON.stringify(amb))
+  await am.click(); check('Status-Details nennen Modus/Ursache und Fallback', /Lokaler Berater|Cloud-KI/.test(await p.getByTestId('ai-status-detail').innerText()) && /Engine/.test(await p.getByTestId('ai-status-detail').innerText()))
+  await p.getByRole('button', { name: 'Zurück zur App' }).click()
+
   // Export/Import-Kompatibilität: Datei ohne pantry bleibt importierbar (Unit-Test deckt das ab) – hier: Export enthält pantry
   check('Export enthält den Kühlschrank', (await st()).pantry.length === 2)
   check('keine JavaScript-Fehler', errs.length === 0, errs.join(' | '))

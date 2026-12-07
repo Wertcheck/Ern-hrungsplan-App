@@ -43,7 +43,7 @@ export function FoodsPage() {
 
   return (
     <div>
-      <PageTitle title="Meine Lebensmittel" sub={`${state.foods.length} Lebensmittel · Richtwerte pro 100 g`} right={<Btn onClick={() => setEdit(blank())}>+ Neu</Btn>} />
+      <PageTitle title="Meine Lebensmittel" sub={`${state.foods.length} Lebensmittel · Richtwerte pro 100 g`} right={<Btn className="shrink-0 whitespace-nowrap" onClick={() => setEdit(blank())}>+ Neu</Btn>} />
       <div className="flex gap-2 mb-3" role="tablist" aria-label="Datenbestand">
         <Chip active={tab === 'meine'} onClick={() => setTab('meine')}>Meine Lebensmittel</Chip>
         <Chip active={tab === 'bls'} onClick={() => setTab('bls')}>BLS-Datenbank (7.140)</Chip>

@@ -1,41 +1,37 @@
 import { useStore } from '../store'
-import { Chip, fmt, CAT_EMOJI } from '../ui/kit'
+import { Chip, fmt } from '../ui/kit'
+import { recipeVisual } from '../ui/foodVisual'
 import { Icon } from '../ui/Icon'
 import { recipeMacros, resolveIngredients, macroShares } from '../domain/nutrition'
 import { allergenStatus } from '../domain/rules'
 import { ALLERGEN_LABEL, SLOT_LABEL, type Recipe } from '../domain/types'
 
-export function recipeEmoji(r: Recipe, foods: Map<string, { category: keyof typeof CAT_EMOJI; protein: number }>) {
-  let best = 'sonstige' as keyof typeof CAT_EMOJI, bp = -1
-  for (const i of r.ingredients) {
-    const f = foods.get(i.foodId)
-    if (f && f.category !== 'oele' && f.category !== 'gewuerze' && i.grams > bp) { bp = i.grams; best = f.category }
-  }
-  return CAT_EMOJI[best]
-}
-
-/** Farbwelt je Hauptzutat (illustrative Kachel statt Foto – es sind keine Fotos lizenziert/eingebunden). */
+/** Farbwelt je Hauptzutat (Zutaten-Symbole statt Foto – es sind keine Fotos lizenziert/eingebunden). */
 const TINT: Record<string, string> = {
   gemuese: 'from-[#dcebc3] to-[#b9d68f]', obst: 'from-[#fbe3c9] to-[#f2b98a]', fleisch: 'from-[#f6dcc8] to-[#e6b48f]', fisch: 'from-[#d9ebf0] to-[#a9d0dc]',
   milch: 'from-[#f6f1de] to-[#e6dcb4]', getreide: 'from-[#f1e6c5] to-[#dcc88f]', nuesse: 'from-[#ecdcc3] to-[#cfb088]', sonstige: 'from-moss to-sand', oele: 'from-moss to-sand', gewuerze: 'from-moss to-sand', getraenke: 'from-[#dcebf0] to-[#bcd6df]',
 }
-function mainCategory(r: Recipe, foods: Map<string, { category: keyof typeof CAT_EMOJI; protein: number }>) {
-  let best = 'sonstige' as keyof typeof CAT_EMOJI, bp = -1
-  for (const i of r.ingredients) { const f = foods.get(i.foodId); if (f && f.category !== 'oele' && f.category !== 'gewuerze' && i.grams > bp) { bp = i.grams; best = f.category } }
-  return best
-}
-
 export function RecipeThumb({ r, size = 56 }: { r: Recipe; size?: number }) {
   const { ctx } = useStore()
-  const c = mainCategory(r, ctx.foods)
-  return <div aria-hidden className={`shrink-0 grid place-items-center rounded-2xl bg-gradient-to-br ${TINT[c] ?? TINT.sonstige}`} style={{ width: size, height: size, fontSize: size * 0.52 }}><span className="drop-shadow-sm">{CAT_EMOJI[c]}</span></div>
+  const v = recipeVisual(r, ctx.foods)
+  return (
+    <div aria-hidden className={`relative shrink-0 grid place-items-center rounded-2xl bg-gradient-to-br ${TINT[v.cat] ?? TINT.sonstige}`} style={{ width: size, height: size }}>
+      <span className="drop-shadow-sm leading-none" style={{ fontSize: size * 0.5, transform: v.emoji[1] ? 'translate(-8%,-8%)' : undefined }}>{v.emoji[0]}</span>
+      {v.emoji[1] && <span className="absolute leading-none" style={{ fontSize: size * 0.3, right: size * 0.1, bottom: size * 0.08 }}>{v.emoji[1]}</span>}
+    </div>
+  )
 }
 
-/** Große Bildfläche für Rezeptkarten. */
+/** Bildfläche für Rezeptkarten: Symbole der tatsächlichen Hauptzutaten (keine Gerichtsfotos). */
 export function RecipeHero({ r, className = '' }: { r: Recipe; className?: string }) {
   const { ctx } = useStore()
-  const c = mainCategory(r, ctx.foods)
-  return <div aria-hidden className={`grid place-items-center bg-gradient-to-br ${TINT[c] ?? TINT.sonstige} text-6xl ${className}`}><span className="drop-shadow">{CAT_EMOJI[c]}</span></div>
+  const v = recipeVisual(r, ctx.foods)
+  return (
+    <div aria-hidden className={`flex flex-col items-center justify-end gap-0.5 pb-2.5 bg-gradient-to-br ${TINT[v.cat] ?? TINT.sonstige} ${className}`}>
+      <span className="flex gap-2 text-4xl leading-none drop-shadow-sm">{v.emoji.map(e => <span key={e}>{e}</span>)}</span>
+      <span className="text-[11px] text-forest-dark/70 px-3 text-center leading-tight line-clamp-1">{v.names.slice(0, 2).join(' · ')}</span>
+    </div>
+  )
 }
 
 export function RecipeDetail({ recipe, factor, onFactor }: { recipe: Recipe; factor: number; onFactor?: (f: number) => void }) {

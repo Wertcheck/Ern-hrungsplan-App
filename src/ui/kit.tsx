@@ -119,7 +119,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
     <div role="group" aria-label={label} className="inline-flex rounded-full bg-moss/70 p-1 gap-1">
       {options.map(o => (
         <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
-          className={cx('rounded-full px-4 min-h-10 text-sm font-semibold transition', value === o.id ? 'bg-forest text-white shadow-sm' : 'text-forest-dark')}>{o.label}</button>
+          className={cx('rounded-full px-3.5 min-h-11 text-sm font-semibold whitespace-nowrap transition', value === o.id ? 'bg-forest text-white shadow-sm' : 'text-forest-dark')}>{o.label}</button>
       ))}
     </div>
   )
@@ -128,10 +128,10 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
 /** Kachel mit Symbol (Schnellaktionen, Menüeinträge). */
 export function Tile({ icon, label, sub, onClick, tone = 'default' }: { icon: IconName; label: string; sub?: string; onClick: () => void; tone?: 'default' | 'accent' }) {
   return (
-    <button onClick={onClick} className={cx('flex flex-col items-start gap-2 rounded-[1.4rem] border p-4 text-left min-h-24 transition active:scale-[.98]', tone === 'accent' ? 'bg-forest text-white border-forest shadow-(--shadow-lift)' : 'bg-paper border-line shadow-(--shadow-card) hover:shadow-(--shadow-lift)')}>
-      <span className={cx('h-10 w-10 rounded-2xl grid place-items-center', tone === 'accent' ? 'bg-white/15' : 'bg-moss text-forest')}><Icon name={icon} size={22} /></span>
-      <span className="font-semibold leading-tight">{label}</span>
-      {sub && <span className={cx('text-xs -mt-1', tone === 'accent' ? 'text-white/80' : 'text-muted')}>{sub}</span>}
+    <button onClick={onClick} className={cx('flex items-center gap-2.5 rounded-2xl border px-3 py-2 text-left min-h-14 min-w-0 transition active:scale-[.98]', tone === 'accent' ? 'bg-forest text-white border-forest shadow-(--shadow-lift)' : 'bg-paper border-line shadow-(--shadow-card)')}>
+      <span className={cx('h-8 w-8 shrink-0 rounded-xl grid place-items-center', tone === 'accent' ? 'bg-white/15' : 'bg-moss text-forest')}><Icon name={icon} size={18} /></span>
+      <span className="min-w-0"><span className="block font-semibold text-[0.95rem] leading-tight truncate">{label}</span>
+        {sub && <span className={cx('block text-[11.5px] leading-tight truncate', tone === 'accent' ? 'text-white/80' : 'text-muted')}>{sub}</span>}</span>
     </button>
   )
 }

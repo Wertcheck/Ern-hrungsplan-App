@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store'
 import { Btn, Card, Chip, Notice, PageTitle, Segmented, Sheet, fmt, todayISO, WEEKDAYS, WEEKDAYS_LONG, dateLabel, parseISO, cx } from '../ui/kit'
+import { PlanStatusButton } from '../ui/PlanStatus'
 import { Icon } from '../ui/Icon'
-import { PERIODS, alternativesFor, dayTotals, generatePlan, targetFor } from '../domain/planner'
+import { PERIODS, PREF_MAX, PREF_MIN, alternativesFor, dayTotals, generatePlan, targetFor } from '../domain/planner'
 import { macroShares, mealMacros } from '../domain/nutrition'
 import { addMeal, removeMeal, setFactor, swapMeal } from '../domain/planops'
 import { SLOT_LABEL, STYLE_LABEL, type MealSlot, type PlanDay, type PlannedMeal } from '../domain/types'
@@ -64,8 +65,9 @@ export function PlanPage() {
 
   return (
     <div>
-      <PageTitle title="Dein Ernährungsplan" sub={`${plan.days.length} Tage · Ziel ${fmt(plan.kcalTarget)} kcal · ${plan.persons} Person(en)`}
-        right={<Btn variant="soft" className="shrink-0 !px-4" onClick={() => setConfirmNew(true)}><Icon name="refresh" size={18} />Neu generieren</Btn>} />
+      <PageTitle title="Ernährungsplan" sub={`${plan.days.length} Tage · Ziel ${fmt(plan.kcalTarget)} kcal · ${plan.persons} Person(en)`}
+        right={<div className="flex items-center gap-2 shrink-0 pb-1"><PlanStatusButton go={p => { location.hash = `#/${p}` }} />
+          <button onClick={() => setConfirmNew(true)} aria-label="Neu generieren" title="Neu generieren" className="h-11 w-11 rounded-full bg-moss text-forest-dark grid place-items-center"><Icon name="refresh" size={20} /></button></div>} />
 
       <div className="mb-4"><Segmented label="Ansicht" value={view} onChange={setView} options={[{ id: 'tag', label: 'Tag' }, { id: 'woche', label: 'Woche' }, { id: 'monat', label: 'Monat' }]} /></div>
 
@@ -95,22 +97,22 @@ export function PlanPage() {
                 if (!r) return null
                 const bad = ctx.rejected.get(r.id)
                 return (
-                  <Card key={m.id} className={cx('rise !p-3 flex gap-3 items-center', bad && 'border-danger/50')}>
-                    <button className="flex gap-3 items-center text-left flex-1 min-w-0" onClick={() => setOpen({ date: day.date, id: m.id })}>
-                      <RecipeThumb r={r} size={64} />
-                      <div className="min-w-0">
-                        <div className="text-xs text-forest font-medium">{SLOT_ICON[m.slot]} {SLOT_LABEL[m.slot]}</div>
-                        <div className="font-semibold truncate">{r.name}</div>
-                        <div className="text-xs text-muted">{fmt(m.factor, 2)}× Portion{bad ? ' · ⚠ verletzt Einstellungen' : ''}</div>
-                      </div>
-                    </button>
-                    <div className="text-right shrink-0">
-                      <div className="rounded-full bg-moss px-3 py-1 text-sm font-medium text-forest-dark">≈ {fmt(mealKcal(m))} kcal</div>
-                      <div className="flex gap-1 mt-2 justify-end">
-                        <button title="Gegessen" aria-label="Als gegessen markieren" aria-pressed={!!state.eaten[m.id]} onClick={() => update(s => ({ ...s, eaten: { ...s.eaten, [m.id]: !s.eaten[m.id] } }))} className={cx('h-10 w-10 rounded-full border grid place-items-center', state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'bg-paper border-sand text-forest')}><Icon name="check" size={19} /></button>
-                        <button title="Austauschen" aria-label="Mahlzeit austauschen" onClick={() => setSwap({ date: day.date, id: m.id })} className="h-10 w-10 rounded-full border border-sand bg-paper text-forest grid place-items-center"><Icon name="refresh" size={18} /></button>
-                        <button title="Löschen" aria-label="Mahlzeit löschen" onClick={() => patch(p => removeMeal(p, day.date, m.id))} className="h-10 w-10 rounded-full border border-sand bg-paper text-muted grid place-items-center"><Icon name="trash" size={18} /></button>
-                      </div>
+                  <Card key={m.id} className={cx('rise !p-3', bad && 'border-danger/50')}>
+                    <div className="flex gap-3 items-start">
+                      <button className="flex gap-3 items-start text-left flex-1 min-w-0" onClick={() => setOpen({ date: day.date, id: m.id })}>
+                        <RecipeThumb r={r} size={60} />
+                        <div className="min-w-0">
+                          <div className="text-xs text-forest font-medium">{SLOT_ICON[m.slot]} {SLOT_LABEL[m.slot]}</div>
+                          <div className="font-semibold leading-snug break-words">{r.name}</div>
+                        </div>
+                      </button>
+                      <div className="rounded-full bg-moss px-2.5 py-1 text-sm font-medium text-forest-dark whitespace-nowrap shrink-0 tnum">≈ {fmt(mealKcal(m))} kcal</div>
+                    </div>
+                    <div className="flex gap-2 mt-2 pt-2 border-t border-line items-center">
+                      <p className="flex-1 min-w-0 text-xs text-muted leading-snug">{fmt(m.factor, 2)}× Portion{(m.factor > PREF_MAX + 1e-9 || m.factor < PREF_MIN - 1e-9) && <span className="block whitespace-nowrap">empfohlen {fmt(PREF_MIN, 2)}–{fmt(PREF_MAX, 1)}×</span>}{bad && <span className="block text-danger">⚠ verletzt Einstellungen</span>}</p>
+                      <button title="Gegessen" aria-label="Als gegessen markieren" aria-pressed={!!state.eaten[m.id]} onClick={() => update(s => ({ ...s, eaten: { ...s.eaten, [m.id]: !s.eaten[m.id] } }))} className={cx('h-11 w-11 rounded-full border grid place-items-center', state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'border-sand bg-paper text-forest')}><Icon name="check" size={18} /></button>
+                      <button title="Austauschen" aria-label="Mahlzeit austauschen" onClick={() => setSwap({ date: day.date, id: m.id })} className="h-11 w-11 rounded-full border border-sand bg-paper text-forest grid place-items-center"><Icon name="refresh" size={18} /></button>
+                      <button title="Löschen" aria-label="Mahlzeit löschen" onClick={() => patch(p => removeMeal(p, day.date, m.id))} className="h-11 w-11 rounded-full border border-sand bg-paper text-muted grid place-items-center"><Icon name="trash" size={18} /></button>
                     </div>
                   </Card>
                 )
@@ -185,7 +187,7 @@ function Alternatives({ slot, targetKcal, exclude, onPick }: { slot: MealSlot; t
       {list.map(a => (
         <button key={a.recipe.id} onClick={() => onPick(a.recipe.id, a.factor)} className="w-full text-left flex gap-3 items-center rounded-2xl bg-paper border border-sand p-2.5 hover:border-forest">
           <RecipeThumb r={a.recipe} size={48} />
-          <div className="flex-1 min-w-0"><div className="font-medium truncate">{a.recipe.name}</div><div className="text-xs text-muted">{fmt(a.factor, 2)}× · {a.recipe.minutes} Min.</div></div>
+          <div className="flex-1 min-w-0"><div className="font-medium leading-snug">{a.recipe.name}</div><div className="text-xs text-muted">{fmt(a.factor, 2)}× · {a.recipe.minutes} Min.</div></div>
           <span className="rounded-full bg-moss px-3 py-1 text-sm">≈ {fmt(a.kcal)} kcal</span>
         </button>
       ))}
@@ -227,7 +229,7 @@ function WeekView({ days, sel, onPick, target }: { days: PlanDay[]; sel: string;
           return (
             <Card key={d.date} onClick={() => onPick(d.date)} className="!p-3">
               <div className="flex justify-between"><b>{WEEKDAYS[parseISO(d.date).getDay()]}, {dateLabel(d.date)}</b><span className={cx('text-sm', Math.abs(dev) > 5 ? 'text-warn' : 'text-muted')}>{fmt(t.kcal)} kcal ({dev >= 0 ? '+' : ''}{fmt(dev, 1)} %)</span></div>
-              <ul className="text-sm text-muted mt-1 lg:grid lg:grid-cols-4 lg:gap-2">{d.meals.map(m => <li key={m.id} className="truncate">{SLOT_LABEL[m.slot]}: {ctx.recipes.get(m.recipeId)?.name}</li>)}</ul>
+              <ul className="text-sm text-muted mt-1 lg:grid lg:grid-cols-4 lg:gap-2">{d.meals.map(m => <li key={m.id} className="break-words">{SLOT_LABEL[m.slot]}: {ctx.recipes.get(m.recipeId)?.name}</li>)}</ul>
             </Card>
           )
         })}

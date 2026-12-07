@@ -1,4 +1,4 @@
-# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.9.2-test)
+# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.9.3-test)
 
 Ausfüllen: Spalte „Ergebnis“ mit ✔ / ✘ / n.a. und kurzer Notiz (Screenshot bei ✘). **Vor dem Test:** APK installieren (`docs/ANDROID_INSTALLATION.md`). Für die Blöcke F–I wird ein eingerichtetes Backend benötigt (`docs/BACKEND_MOBIL_BETRIEB.md`). Gerät notieren: One UI-Version ____, Android ____, Akkustand ____ %.
 Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
@@ -71,6 +71,16 @@ Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
 | I2 | „Alle Daten löschen“ | Frage nennt Server-Kopie; danach Willkommen-Seite; Server-Verbindung entfernt | |
 | I3 | App-Info → Speicher → Daten löschen / Deinstallation | Keine Reste (Token im Keystore gelöscht mit Deinstallation) | |
 | I4 | Android-Einstellungen → Apps → Berechtigungen | Nur Mikrofon (und Netzwerk); Kamera/Standort/Kontakte **nicht** | |
+
+## K Oberfläche 0.9.3 (Redesign-Verfeinerung)
+| K1 | Übersicht bei Ziel 4.000 kcal | Kein roter Block; kleines Warnsymbol mit Zahl oben rechts; Antippen öffnet Dialog mit Hinweis, Ursache, Handlungsmöglichkeiten | |
+| K2 | Schnellaktionen | 4 kompakte Kacheln, Text nicht abgeschnitten | |
+| K3 | „Meine Ernährung“ → Unverträglichkeiten | Zeile mit Anzahl; Antippen zeigt Einzelwerte mit Typ | |
+| K4 | Untere Navigation (alle 6 Tabs durchtippen) | Immer genau **ein** Tab markiert; Berater nur im Beraterbild | |
+| K5 | Rezepte | Bildkachel zeigt Zutaten-Symbole + Zutatennamen passend zum Rezept (keine Gerichtsfotos) | |
+| K6 | Plan (Tag/Woche) | Rezeptnamen vollständig lesbar; Aktions-Tasten ≥ Daumenbreite; Portionshinweis „empfohlen 0,75–1,5×“ bei 2,00× | |
+| K7 | Berater-Kopfzeile antippen | Status (Cloud/Lokal) mit Ursache und Hinweis auf Fallback; ohne Server: „Lokaler Berater“ | |
+| K8 | Kühlschrank (Mehr → Kühlschrank) | Erfassen, Rezeptvorschläge, fehlende Zutaten → Einkaufsliste; Hinweis: keine Foto-Erkennung | |
 
 ## J Qualität
 | J1 | Kaltstart-Zeit | < 3 s bis bedienbar: ___ s | |
