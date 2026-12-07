@@ -48,7 +48,7 @@ Tatsächlich ausgeführt: Vitest **390/390**, pytest **210/210**, Browser-Tests 
 | Action Engine (Text/Regeln/Cloud/Formulare), Undo, Makroziele | automatisiert getestet + Desktop-Browser | |
 | Provider-Schnittstellen, Cloud-Aktionsfreigabe (17 Typen, KI ohne Nährwert-/Stammdatenrechte) | automatisiert getestet | echte Anbieter nie aufgerufen |
 | Backend: Bearer-Auth, CORS, Sync mit Backups/Revisionen, Transkription (`gpt-transcribe`, offiziell verifiziert) | automatisiert getestet (Fake/Mock) | Betrieb hinter HTTPS ungeprüft |
-| Android-App (Capacitor 8): Build, Signatur, Manifest, Keystore-Plugin, Zurück-Taste (Logik) | **gebaut, statisch + automatisiert geprüft; nicht auf Gerät** | `James-Nutrition-0.9.3-test.apk` |
+| Android-App (Capacitor 8): Build, Signatur, Manifest, Keystore-Plugin, Zurück-Taste (Logik) | **gebaut, statisch + automatisiert geprüft; nicht auf Gerät** | `James-Nutrition-0.9.4-test.apk` |
 | Sprachsteuerung (Push-to-talk, Einwilligung, Transkript) | automatisiert getestet (Fake-Mikrofon, Mock-Transkription) | echte Erkennungsqualität/Mikrofon auf Gerät ungeprüft |
 | Geräteabgleich (Konflikt, Sicherung, Löschkonzept) | automatisiert getestet | |
 | Unabhängiger Review | 2 Durchläufe (Agent), Befunde behoben/dokumentiert | kein menschlicher Review |

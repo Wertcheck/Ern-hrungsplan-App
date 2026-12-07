@@ -1,11 +1,15 @@
+import { useState } from 'react'
 import { useStore } from '../store'
+import { RECIPE_IMAGES } from '../data/recipeImages'
 import { Card, MenuRow, PageTitle, fmt } from '../ui/kit'
-import { Logo } from '../ui/Icon'
+import { Icon, Logo } from '../ui/Icon'
 import { STYLE_LABEL } from '../domain/types'
 
 /** „Mehr“: Profil, Ernährungseinstellungen, Lebensmittel, Datenschutz und Einstellungen. */
 export function MorePage({ go }: { go: (p: string) => void }) {
   const { state, target } = useStore()
+  const [credits, setCredits] = useState(false)
+  const imgs = Object.entries(RECIPE_IMAGES)
   const styles = state.prefs.styles.map(x => STYLE_LABEL[x] ?? x).join(', ')
   const restr = state.prefs.restrictions.length
   return (
@@ -39,7 +43,27 @@ export function MorePage({ go }: { go: (p: string) => void }) {
           <MenuRow icon="settings" label="Alle Einstellungen" onClick={() => go('einstellungen/profil')} />
         </Card>
       </section>
-      <p className="text-xs text-muted text-center pb-2">Version 0.9.3-test · Informations- und Planungshilfe, keine medizinische Beratung.</p>
+      {imgs.length > 0 && (
+        <section>
+          <Card className="!p-0 overflow-hidden">
+            <button onClick={() => setCredits(o => !o)} aria-expanded={credits} aria-controls="photo-credits" className="w-full flex items-center gap-3 px-4 min-h-14 text-left active:bg-moss/50">
+              <span className="flex-1 min-w-0"><span className="block font-semibold">Bildnachweise</span><span className="block text-sm text-muted">{imgs.length} Rezeptfotos · Wikimedia Commons</span></span>
+              <Icon name="chevronRight" size={20} className={`text-muted shrink-0 transition-transform ${credits ? 'rotate-90' : ''}`} />
+            </button>
+            {credits && (
+              <ul id="photo-credits" className="divide-y divide-line border-t border-line text-sm">
+                {imgs.map(([id, v]) => (
+                  <li key={id} className="px-4 py-2.5">
+                    <div className="font-medium">{state.recipes.find(r => r.id === id)?.name ?? id}{v.match === 'ähnlich' ? ' (ähnliches Gericht)' : ''}</div>
+                    <div className="text-muted">{v.author} · <a className="underline" href={v.licenseUrl} target="_blank" rel="noopener noreferrer">{v.license}</a> · <a className="underline" href={v.page} target="_blank" rel="noopener noreferrer">Quelle</a></div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </section>
+      )}
+      <p className="text-xs text-muted text-center pb-2">Version 0.9.4-test · Informations- und Planungshilfe, keine medizinische Beratung.</p>
     </div>
   )
 }

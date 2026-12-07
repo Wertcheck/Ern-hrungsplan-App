@@ -57,7 +57,7 @@ const KEY = 'ernaehrungsplan-state-v1'
   await p.getByRole('button', { name: 'Zurück zur App' }).click(); check('Zurück schließt den Berater', (await p.locator('aside[aria-label=Berater]').count()) === 0)
 
   // ---- Verfeinerung 0.9.3: Warn-Statussymbol, kompakte Kacheln, Accordion, Navigation, Plan, Berater-Status
-  await p.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); s.profile.kcalMode = 'manual'; s.profile.kcalManual = 4000; s.prefs.restrictions = ['laktose', 'gluten', 'histamin'].map(a => ({ allergen: a, severity: 'intolerance' })); localStorage.setItem(k, JSON.stringify(s)) }, KEY)
+  await p.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); s.profile.kcalMode = 'manual'; s.profile.kcalManual = 4000; s.profile.extraMeals = false; s.prefs.restrictions = ['laktose', 'gluten', 'histamin'].map(a => ({ allergen: a, severity: 'intolerance' })); localStorage.setItem(k, JSON.stringify(s)) }, KEY)
   await p.goto(BASE + '/#/plan'); await p.reload(); await p.waitForSelector('[data-testid=day-kcal]')
   await p.getByRole('button', { name: 'Neu generieren' }).click(); await p.getByRole('button', { name: 'Neu generieren' }).last().click(); await p.waitForTimeout(700)
   await p.goto(BASE + '/#/uebersicht'); await p.waitForTimeout(300)
@@ -103,6 +103,26 @@ const KEY = 'ernaehrungsplan-state-v1'
 
   // Export/Import-Kompatibilität: Datei ohne pantry bleibt importierbar (Unit-Test deckt das ab) – hier: Export enthält pantry
   check('Export enthält den Kühlschrank', (await st()).pantry.length === 2)
+  // Rezeptfotos: lizenzierte Bilder laden lazy, haben feste Größe, Namensnennung im Rezept, Bildnachweise unter „Mehr“
+  await p.goto(BASE + '/#/rezepte'); await p.waitForTimeout(600)
+  const photos = await p.$$eval('main img', is => is.map(i => ({ lazy: i.loading, dec: i.decoding, w: i.width, h: i.height, alt: i.alt })))
+  check('Rezeptliste zeigt Fotos (lazy, async, feste Größe)', photos.length >= 5 && photos.every(i => i.lazy === 'lazy' && i.dec === 'async' && i.w > 0 && i.h > 0), `${photos.length} Fotos`)
+  check('Rezepte ohne Foto behalten das Zutaten-Symbol (gemischte Liste)', (await p.locator('main [aria-hidden=true] .drop-shadow-sm').count()) > 0)
+  await p.getByText('Chia-Pudding mit Himbeeren').first().click(); await p.waitForTimeout(500)
+  check('Rezeptdetail: Namensnennung mit Urheber, Lizenz-Link und Quelle', /Foto.*CC BY/.test(await p.getByText(/^Foto/).first().innerText()) && (await p.locator('a[href*="creativecommons.org"]').count()) > 0 && (await p.locator('a[href*="commons.wikimedia.org/wiki/File:"]').count()) > 0)
+  await p.getByRole('button', { name: /Schließen|Zurück/ }).first().click().catch(() => {}); await p.goto(BASE + '/#/mehr'); await p.waitForTimeout(300)
+  const cr = p.getByRole('button', { name: /Bildnachweise/ })
+  check('Mehr: Bildnachweise als Accordion (geschlossen)', (await cr.getAttribute('aria-expanded')) === 'false')
+  await cr.click(); check('Bildnachweise geöffnet: Liste mit Lizenz-Links', (await p.locator('#photo-credits li').count()) >= 5 && (await p.locator('#photo-credits a[href*="creativecommons.org"]').count()) >= 5)
+  // Zwischenmahlzeiten-Option: bei 4.000 kcal und Standard (an) ergänzt der Planer Snacks, und der Plan-Hinweis erklärt es
+  await p.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); delete s.profile.extraMeals; localStorage.setItem(k, JSON.stringify(s)) }, KEY)
+  await p.goto(BASE + '/#/plan'); await p.reload(); await p.waitForSelector('[data-testid=day-kcal]')
+  await p.getByRole('button', { name: 'Neu generieren' }).click(); await p.getByRole('button', { name: 'Neu generieren' }).last().click(); await p.waitForTimeout(900)
+  await p.getByTestId('plan-status').click()
+  const dt2 = await p.getByRole('dialog', { name: 'Hinweise zu deinem Plan' }).innerText()
+  check('Plan-Hinweis erklärt zusätzliche Mahlzeiten (Option an)', /mehr Mahlzeiten geplant als im Profil/.test(dt2) && /Ausschalten: Profil/.test(dt2))
+  check('Plan hat Tage mit mehr als 3 Mahlzeiten', (await st()).plan.days.some(d => d.meals.length > 3))
+  await p.keyboard.press('Escape')
   check('keine JavaScript-Fehler', errs.length === 0, errs.join(' | '))
   await b.close()
   const ok = results.filter(Boolean).length; console.log(`\n${ok}/${results.length} Prüfungen bestanden`); process.exit(ok === results.length ? 0 : 1)

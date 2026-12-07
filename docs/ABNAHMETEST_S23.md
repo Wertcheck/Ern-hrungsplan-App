@@ -1,4 +1,4 @@
-# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.9.3-test)
+# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.9.4-test)
 
 Ausfüllen: Spalte „Ergebnis“ mit ✔ / ✘ / n.a. und kurzer Notiz (Screenshot bei ✘). **Vor dem Test:** APK installieren (`docs/ANDROID_INSTALLATION.md`). Für die Blöcke F–I wird ein eingerichtetes Backend benötigt (`docs/BACKEND_MOBIL_BETRIEB.md`). Gerät notieren: One UI-Version ____, Android ____, Akkustand ____ %.
 Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
@@ -81,6 +81,14 @@ Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
 | K6 | Plan (Tag/Woche) | Rezeptnamen vollständig lesbar; Aktions-Tasten ≥ Daumenbreite; Portionshinweis „empfohlen 0,75–1,5×“ bei 2,00× | |
 | K7 | Berater-Kopfzeile antippen | Status (Cloud/Lokal) mit Ursache und Hinweis auf Fallback; ohne Server: „Lokaler Berater“ | |
 | K8 | Kühlschrank (Mehr → Kühlschrank) | Erfassen, Rezeptvorschläge, fehlende Zutaten → Einkaufsliste; Hinweis: keine Foto-Erkennung | |
+
+## L Fotos und Planung 0.9.4
+| L1 | Rezepte → Liste scrollen | 19 Rezepte mit Foto (scharf, 16:10 zugeschnitten, ohne Springen beim Laden), übrige mit Zutaten-Symbolen; Fotos erscheinen auch ohne Netz (in der APK) | |
+| L2 | Rezept mit Foto öffnen | Foto passt zum Gericht; darunter „Foto: Urheber · Lizenz · Quelle“ (bei „ähnlichem Gericht“ so benannt); Links öffnen Lizenz/Commons | |
+| L3 | Mehr → Bildnachweise | Aufklappbare Liste aller Fotos mit Lizenz-Links | |
+| L4 | Profil → Kalorienziel 3.600 kcal manuell, 3 Mahlzeiten | Plan ergänzt Snacks (Tage mit 4–5 Mahlzeiten), Plan-Hinweis „mehr Mahlzeiten geplant als im Profil“ mit Erklärung; Kalorienabweichung ≤ ca. 3 % | |
+| L5 | Profil → Option „Zwischenmahlzeiten bei hohem Kalorienziel ergänzen“ ausschalten, Plan neu | Plan bleibt bei 3 Mahlzeiten, große Portionen und Abweichungs-/Portionshinweis bleiben sichtbar | |
+| L6 | Ziel 4.000 kcal | Auch mit Snacks liegen Portionen teils über 1,5×: Hinweis „empfohlen 0,75–1,5×“ sichtbar, keine künstlich exakte Zielerreichung | |
 
 ## J Qualität
 | J1 | Kaltstart-Zeit | < 3 s bis bedienbar: ___ s | |

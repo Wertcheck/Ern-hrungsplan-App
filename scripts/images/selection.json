@@ -148,5 +148,45 @@
    0.5,
    0.55
   ]
+ },
+ {
+  "recipeId": "r-garnelenpfanne",
+  "title": "File:USMC-090804-M-2664B-064.jpg",
+  "match": "exakt",
+  "alt": "Garnelen-Gemüse-Pfanne mit Zucchini und Paprika, dazu Reis",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-forelle",
+  "title": "File:Forelle Sachsenbaude.jpg",
+  "match": "exakt",
+  "alt": "Gebratene Forelle mit Rosmarinkartoffeln und Fenchelgemüse auf einem Teller",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-tofucurry",
+  "title": "File:Tofu + Vegetables + Potato curry.jpg",
+  "match": "ähnlich",
+  "alt": "Tofu, Pak Choi und Kartoffel-Curry in einer Schale",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-spargelei",
+  "title": "File:Asparagus NL.jpg",
+  "match": "ähnlich",
+  "alt": "Weißer Spargel mit Ei, Pellkartoffeln und Schnittlauch auf einem Teller",
+  "focus": [
+   0.5,
+   0.5
+  ]
  }
 ]

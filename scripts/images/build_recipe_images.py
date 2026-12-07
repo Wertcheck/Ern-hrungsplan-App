@@ -49,7 +49,15 @@ def crop(im, w, h, fx=0.5, fy=0.5):
 
 def main():
     sel = json.loads((ROOT / 'scripts/images/selection.json').read_text(encoding='utf-8'))
-    titles = sorted({s['title'] for s in sel})
+    # Inkrementell: bereits gebaute Einträge mit gleicher Datei bleiben unverändert (spart Abrufe bei Commons)
+    prev = {}
+    mp = ROOT / 'src/data/recipeImages.ts'
+    if mp.exists() and '= {' in mp.read_text(encoding='utf-8'):
+        txt = mp.read_text(encoding='utf-8'); body = txt[txt.index('RECIPE_IMAGES: Record<string, RecipeImage> = ') + len('RECIPE_IMAGES: Record<string, RecipeImage> = '):].strip()
+        prev = json.loads(body)
+    keep = {s['recipeId'] for s in sel if prev.get(s['recipeId'], {}).get('title') == s['title'] and (ROOT / f"public/img/recipes/{s['recipeId']}.webp").exists()}
+    todo = [s for s in sel if s['recipeId'] not in keep]
+    titles = sorted({s['title'] for s in todo})
     meta = {}
     for i in range(0, len(titles), 40):
         p = urllib.parse.urlencode({'action': 'query', 'format': 'json', 'titles': '|'.join(titles[i:i + 40]), 'prop': 'imageinfo', 'iiprop': 'url|size|mime|sha1|extmetadata', 'iiurlwidth': 900,
@@ -60,9 +68,9 @@ def main():
             meta[norm.get(pg['title'], pg['title'])] = pg
             meta[pg['title']] = pg
         time.sleep(4)
-    out, rows = {}, []
+    out, rows = {r: prev[r] for r in keep}, []
     outdir = ROOT / 'public/img/recipes'; outdir.mkdir(parents=True, exist_ok=True)
-    for s in sel:
+    for s in todo:
         pg = meta.get(s['title'])
         if not pg or 'imageinfo' not in pg: raise SystemExit(f"Datei nicht gefunden: {s['title']}")
         ii = pg['imageinfo'][0]; m = ii['extmetadata']

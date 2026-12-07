@@ -21,7 +21,7 @@ Sechs Ziele: Übersicht · Plan · **Berater** (mittig, hervorgehoben) · Rezept
 Abweichung von der Faustregel „Bottom-Navigation ≤ 5 Ziele“ (ui-ux-pro-max): bewusst sechs, wie auf der Einkaufs-Referenz; alle Ziele ≥ 44 px breit (≈ 68 px), Beschriftung 10,5 px.
 
 ## Bilder
-Es sind **keine Food-Fotos** eingebunden (keine lizenzierten Bilder vorhanden, keine Erzeugung möglich). Rezepte und Mahlzeiten zeigen illustrative Farbkacheln mit Emoji der Hauptzutat. Echte Fotos erfordern eine Lizenzentscheidung (siehe `DATENQUELLEN_LIZENZEN.md`) und gehören zu einem späteren Paket.
+**Rezeptfotos (0.9.4):** ausschließlich Fotos mit nachweisbarer kommerzieller Nutzungslizenz (CC0/gemeinfrei, CC BY, CC BY-SA) von Wikimedia Commons; Stand: **19 von 91 Rezepten**. Rezepte ohne geprüftes Foto zeigen weiter Farbkachel + Zutaten-Symbole (kein erfundenes Bild). Ablauf, Quellen, Lizenzprüfung und vollständige Zuordnung: `docs/BILDKONZEPT_LIZENZEN.md`, Nachweise je Bild: `docs/BILDNACHWEISE.md` (auch in der App unter Mehr → Bildnachweise).
 
 ## Geprüfte Design-Skills (Stand 2026-12-07)
 | Skill | Gelesen | Entscheidung |
@@ -36,7 +36,7 @@ Es wurden keine Agenten, Skills, Hooks oder Commands hinzugefügt.
 - **Schnellaktionen:** kompakte Zeilenkacheln (≈ 56 px, Icon 32 px, Kurzbeschreibung).
 - **Unverträglichkeiten:** Akkordeon-Zeile mit Anzahl; Einzelwerte mit Typ (Allergie/Unverträglichkeit) nach dem Öffnen.
 - **Navigation:** Ursache der Doppelmarkierung war ein dauerhaft gefüllter Hintergrund des Berater-Tabs im Ruhezustand. Jetzt nur der aktive Bereich.
-- **Rezeptbilder:** keine Fotos (keine lizenzierten Bilder, keine erfundenen Gerichtsbilder). `src/ui/foodVisual.ts` zeigt Symbole der **tatsächlichen mengenmäßig größten Zutaten** (bis zu 3) mit Zutatennamen als Beschriftung.
+- **Rezeptbilder:** lizenzierte Fotos, wo geprüft vorhanden (19/91, `src/data/recipeImages.ts`); sonst Fallback ohne erfundene Gerichtsbilder. `src/ui/foodVisual.ts` zeigt Symbole der **tatsächlichen mengenmäßig größten Zutaten** (bis zu 3) mit Zutatennamen als Beschriftung.
 - **Plan:** Rezeptnamen laufen über mehrere Zeilen (kein Abschneiden), Aktionen in eigener Zeile (44 px), Portionshinweis „empfohlen 0,75–1,5×“ bei Abweichung.
 - **Berater:** Verbindungsstatus als kleiner Chip mit Statuspunkt; Details (Modus, Cloud/lokal, Ursache, Fallback) beim Antippen.
 
@@ -44,7 +44,7 @@ Es wurden keine Agenten, Skills, Hooks oder Commands hinzugefügt.
 Kein Darstellungsfehler. Der Planer (`src/domain/planner.ts`) begrenzt Portionsfaktoren hart auf 0,5–2,0× (`FACTOR_MAX`, zusätzlich Höchstmengen je Zutat in `plausibility.ts`); 0,75–1,5× ist nur der bevorzugte Bereich (weiche Strafe). Bei hohem Kalorienziel (Beispiel 4.000 kcal, 3 Mahlzeiten) liefern die Rezepte bei 1× nur ≈ 1.560 kcal/Tag; nötig wären ≈ 2,6×. Der Planer deckelt bei 2,0×, das Ziel bleibt unerreicht (Unterversorgung, hier −26 bis −32 %). Der Hinweis zeigt dies jetzt mit Zahlen (`PlanIssue.detail`) und Abhilfen (mehr Mahlzeiten, Ziel prüfen, eigene Rezepte). Test: `src/domain/planIssues.test.ts`. Die Planlogik selbst wurde **nicht** geändert.
 
 ## Offene Punkte und Grenzen (Stand 0.9.3-test)
-- Keine echten Fotos (keine lizenzierten Bilder); Rezeptkacheln zeigen Symbole der Hauptzutaten, keine Gerichtsfotos.
+- Fotos nur für 19 von 91 Rezepten (Rest: Symbole der Hauptzutaten); gemischte Listen sind bewusst in Kauf genommen, bis weitere Fotos lizenziert geprüft sind.
 - Kühlschrank: nur manuelle Erfassung; keine Kamera-/Bilderkennung.
 - Sechs statt höchstens fünf Navigationspunkte (bewusste Abweichung, Berater als eigener Tab).
 - Kühlschrank-Abgleich „Fehlendes auf die Einkaufsliste“ überspringt Zutaten, die schon auf der Liste stehen (manuell oder aus dem Plan); Mengen werden nicht verrechnet.
