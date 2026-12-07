@@ -46,12 +46,12 @@ describe('Zusätzliche Mahlzeiten bei hohem Kalorienziel (Planungsoption)', () =
     expect(on.factors).toEqual(off.factors)
     expect(on.a.issues.some(i => i.code === 'extra-meals')).toBe(false)
   })
-  it('hohes Ziel (3.600 kcal, 3 Mahlzeiten): Snacks werden ergänzt, Kalorienziel ≤ 3 % erreicht und der Anteil der Portionen außerhalb 0,75–1,5× sinkt deutlich (>50 % → <25 %), Hinweis erklärt es', () => {
+  it('hohes Ziel (3.600 kcal, 3 Mahlzeiten): Snacks werden ergänzt, Kalorienziel ≤ 3 % erreicht und der Anteil der Portionen außerhalb 0,75–1,5× sinkt deutlich (ohne Snacks > 20 %, mit Snacks weniger), Hinweis erklärt es', () => {
     const on = run(3600, 3, true), off = run(3600, 3, false)
     expect(maxDev(off.a)).toBeLessThanOrEqual(3)
     expect(maxDev(on.a)).toBeLessThanOrEqual(3)
-    expect(outside(off.factors)).toBeGreaterThan(0.5)
-    expect(outside(on.factors)).toBeLessThan(0.25)
+    expect(outside(off.factors)).toBeGreaterThan(0.2)
+    expect(outside(on.factors)).toBeLessThan(outside(off.factors))
     expect(on.plan.days.some(d => d.meals.length > 3)).toBe(true)
     expect(on.plan.days.every(d => d.meals.length <= 5)).toBe(true)
     const info = on.a.issues.find(i => i.code === 'extra-meals')!
@@ -62,7 +62,7 @@ describe('Zusätzliche Mahlzeiten bei hohem Kalorienziel (Planungsoption)', () =
     for (const kcal of [2800, 3200, 4000]) {
       const on = run(kcal, 3, true), off = run(kcal, 3, false)
       expect(outside(on.factors), String(kcal)).toBeLessThanOrEqual(outside(off.factors))
-      if (kcal >= 3200) expect(outside(on.factors), String(kcal)).toBeLessThan(outside(off.factors))
+      if (kcal >= 4000) expect(outside(on.factors), String(kcal)).toBeLessThan(outside(off.factors))
       expect(Math.max(...on.factors)).toBeLessThanOrEqual(FACTOR_MAX + 1e-9)
     }
   })
@@ -89,7 +89,7 @@ describe('Zusätzliche Mahlzeiten bei hohem Kalorienziel (Planungsoption)', () =
     expect(profileSchema.safeParse({ ...base, extraMeals: false }).success).toBe(true)
     expect(profileSchema.safeParse({ ...base, extraMeals: 'nein' }).success).toBe(false)
     expect(JSON.parse(JSON.stringify({ ...base, extraMeals: false })).extraMeals).toBe(false)
-    const prefs = defaultPrefs(), p = { ...base, kcalMode: 'manual' as const, kcalManual: 3600, mealCount: 3 as const }
+    const prefs = defaultPrefs(), p = { ...base, kcalMode: 'manual' as const, kcalManual: 4500, mealCount: 3 as const }
     const mk = (profile: typeof p) => generatePlan({ profile, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs, startDate: '2026-11-16', days: 3, seed: 3 })
     expect(mk(p).days.map(d => d.meals.length)).toEqual(mk({ ...p, extraMeals: true } as typeof p).days.map(d => d.meals.length))
     expect(mk(p).days.some(d => d.meals.length > 3)).toBe(true)

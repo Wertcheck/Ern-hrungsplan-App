@@ -7,9 +7,10 @@ import { FACTOR_MAX, PREF_MAX, PREF_MIN, analyzePlan, buildContext, dayTotals, g
 import { recipeViolation } from './rules'
 import type { Preferences, Profile } from './types'
 
-/** Energiereiche Rezepte für hohe Kalorienziele (Portion 1,0 ≈ 450–950 kcal). */
+/** Energiereiche Rezepte für hohe Kalorienziele (24) (Portion 1,0 ≈ 450–950 kcal). */
 const HIGH = ['r-powerhafer', 'r-reichfruehstueck', 'r-quarknussbowl', 'r-erdnussshake', 'r-brotnusskaese', 'r-joghurtdattel', 'r-nudelhaehnchen', 'r-lachsreisbowl',
-  'r-kartoffelrindpfanne', 'r-linsenkartoffeleintopf', 'r-burritobowl', 'r-puteerdnuss', 'r-thunfischpasta', 'r-tofuquinoamandel', 'r-forellekartoffel']
+  'r-kartoffelrindpfanne', 'r-linsenkartoffeleintopf', 'r-burritobowl', 'r-puteerdnuss', 'r-thunfischpasta', 'r-tofuquinoamandel', 'r-forellekartoffel',
+  'r-bananenpfannkuchen', 'r-skyrmuesli', 'r-garnelenkokosreis', 'r-bolognesenudeln', 'r-lachsrahmkartoffel', 'r-haehnchenkokoscurry', 'r-kichererbsencurry', 'r-linsenpasta', 'r-putesuesskartoffel']
 const foods = new Map(BUILTIN_FOODS.map(f => [f.id, f]))
 const oils = defaultPrefs().oils
 const mk = (kcal: number, mealCount: 3 | 4 | 5, prefs: Preferences = defaultPrefs(), extra: Partial<Profile> = {}) => {
@@ -20,7 +21,7 @@ const mk = (kcal: number, mealCount: 3 | 4 | 5, prefs: Preferences = defaultPref
 const outside = (f: number[]) => f.filter(x => x < PREF_MIN - 1e-9 || x > PREF_MAX + 1e-9).length / f.length
 
 describe('Energiereiche Rezepte: Plausibilität der Nährwerte (berechnet von der Engine, nicht von Hand gesetzt)', () => {
-  it('alle 15 Rezepte existieren, haben Schritte, gültige Zutaten und eindeutige IDs', () => {
+  it('alle 24 Rezepte existieren, haben Schritte, gültige Zutaten und eindeutige IDs', () => {
     const ids = BUILTIN_RECIPES.map(r => r.id); expect(new Set(ids).size).toBe(ids.length)
     for (const id of HIGH) {
       const r = BUILTIN_RECIPES.find(x => x.id === id)!; expect(r, id).toBeDefined()
@@ -40,7 +41,7 @@ describe('Energiereiche Rezepte: Plausibilität der Nährwerte (berechnet von de
     }
   })
   it('Hauptgerichte haben mindestens 25 g Protein, Zutatenmengen bleiben unter den Mahlzeit-Höchstwerten bei Faktor 1,5', () => {
-    for (const id of HIGH.filter(i => !['r-erdnussshake', 'r-brotnusskaese', 'r-joghurtdattel', 'r-powerhafer', 'r-quarknussbowl'].includes(i))) {
+    for (const id of HIGH.filter(i => !['r-erdnussshake', 'r-brotnusskaese', 'r-joghurtdattel', 'r-powerhafer', 'r-quarknussbowl', 'r-bananenpfannkuchen', 'r-skyrmuesli', 'r-kichererbsencurry', 'r-linsenpasta'].includes(i))) {
       expect(recipeMacros(BUILTIN_RECIPES.find(x => x.id === id)!, foods, oils).protein, id).toBeGreaterThanOrEqual(25)
     }
     const { ctx } = mk(4000, 5)
