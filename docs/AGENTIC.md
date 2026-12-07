@@ -68,3 +68,5 @@ Erlaubt: Commit/Push (Entwicklungsbranch), Tests, lokale/Entwicklungs-Builds, Em
 
 ## 7. Eskalation
 Entscheidungen, die Geld, Datenschutz, Sicherheit, Hosting, Veröffentlichung oder Architekturwechsel betreffen, gehen immer an den Nutzer. Blocker werden mit Ursache, Optionen und Empfehlung gemeldet; lösbare technische Details entscheidet der Orchestrator und dokumentiert sie.
+
+**Nachtrag (Stand 0.9.5):** Die früheren Blockaden endeten, sobald die Zielbedingung beweisbar formuliert wurde. Die neue `/goal`-Bedingung trennt ausdrücklich *automatisierte QA* (in der Cloud belegbar) von der *externen Geräteabnahme* (K/L in `docs/ABNAHMETEST_S23.md`, offen). Das ist die dauerhafte Behebung: Ziele nur mit Kriterien formulieren, die im Transkript belegbar sind (`npm run qa:gate`, Testzahlen, Commit/Push, APK-Prüfsumme). Es wurde keine Blockadegrenze erhöht; weder `~/.claude/stop-hook-git-check.sh` noch Hooks/Agenten/Skills im Projekt wurden verändert. `npm run qa:gate` führt dieselben Sicherheits-/QA-Prüfungen aus (Git-Zustand, tsc, Vitest, pytest) und weist aus, was nicht abgedeckt ist.

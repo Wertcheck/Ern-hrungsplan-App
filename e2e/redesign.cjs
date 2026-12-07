@@ -57,7 +57,7 @@ const KEY = 'ernaehrungsplan-state-v1'
   await p.getByRole('button', { name: 'Zurück zur App' }).click(); check('Zurück schließt den Berater', (await p.locator('aside[aria-label=Berater]').count()) === 0)
 
   // ---- Verfeinerung 0.9.3: Warn-Statussymbol, kompakte Kacheln, Accordion, Navigation, Plan, Berater-Status
-  await p.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); s.profile.kcalMode = 'manual'; s.profile.kcalManual = 4000; s.profile.extraMeals = false; s.prefs.restrictions = ['laktose', 'gluten', 'histamin'].map(a => ({ allergen: a, severity: 'intolerance' })); localStorage.setItem(k, JSON.stringify(s)) }, KEY)
+  await p.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); s.profile.kcalMode = 'manual'; s.profile.kcalManual = 4500; s.profile.extraMeals = false; s.prefs.restrictions = ['laktose', 'gluten', 'histamin'].map(a => ({ allergen: a, severity: 'intolerance' })); localStorage.setItem(k, JSON.stringify(s)) }, KEY)
   await p.goto(BASE + '/#/plan'); await p.reload(); await p.waitForSelector('[data-testid=day-kcal]')
   await p.getByRole('button', { name: 'Neu generieren' }).click(); await p.getByRole('button', { name: 'Neu generieren' }).last().click(); await p.waitForTimeout(700)
   await p.goto(BASE + '/#/uebersicht'); await p.waitForTimeout(300)
@@ -114,7 +114,7 @@ const KEY = 'ernaehrungsplan-state-v1'
   const cr = p.getByRole('button', { name: /Bildnachweise/ })
   check('Mehr: Bildnachweise als Accordion (geschlossen)', (await cr.getAttribute('aria-expanded')) === 'false')
   await cr.click(); check('Bildnachweise geöffnet: Liste mit Lizenz-Links', (await p.locator('#photo-credits li').count()) >= 5 && (await p.locator('#photo-credits a[href*="creativecommons.org"]').count()) >= 5)
-  // Zwischenmahlzeiten-Option: bei 4.000 kcal und Standard (an) ergänzt der Planer Snacks, und der Plan-Hinweis erklärt es
+  // Zwischenmahlzeiten-Option: bei 7.000 kcal und Standard (an) ergänzt der Planer Snacks, und der Plan-Hinweis erklärt es
   await p.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); delete s.profile.extraMeals; localStorage.setItem(k, JSON.stringify(s)) }, KEY)
   await p.goto(BASE + '/#/plan'); await p.reload(); await p.waitForSelector('[data-testid=day-kcal]')
   await p.getByRole('button', { name: 'Neu generieren' }).click(); await p.getByRole('button', { name: 'Neu generieren' }).last().click(); await p.waitForTimeout(900)

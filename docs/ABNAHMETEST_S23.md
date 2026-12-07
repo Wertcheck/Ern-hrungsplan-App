@@ -1,4 +1,4 @@
-# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.9.4-test)
+# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.9.5-test)
 
 Ausfüllen: Spalte „Ergebnis“ mit ✔ / ✘ / n.a. und kurzer Notiz (Screenshot bei ✘). **Vor dem Test:** APK installieren (`docs/ANDROID_INSTALLATION.md`). Für die Blöcke F–I wird ein eingerichtetes Backend benötigt (`docs/BACKEND_MOBIL_BETRIEB.md`). Gerät notieren: One UI-Version ____, Android ____, Akkustand ____ %.
 Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
@@ -82,13 +82,16 @@ Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
 | K7 | Berater-Kopfzeile antippen | Status (Cloud/Lokal) mit Ursache und Hinweis auf Fallback; ohne Server: „Lokaler Berater“ | |
 | K8 | Kühlschrank (Mehr → Kühlschrank) | Erfassen, Rezeptvorschläge, fehlende Zutaten → Einkaufsliste; Hinweis: keine Foto-Erkennung | |
 
-## L Fotos und Planung 0.9.4
+## L Fotos und Planung 0.9.4/0.9.5 (externe Geräteabnahme – offen, nicht in der Cloud prüfbar)
 | L1 | Rezepte → Liste scrollen | 15 Rezepte mit Foto (scharf, 16:10 zugeschnitten, ohne Springen beim Laden), übrige mit Zutaten-Symbolen; Fotos erscheinen auch ohne Netz (in der APK) | |
 | L2 | Rezept mit Foto öffnen | Foto passt zum Gericht; darunter „Foto: Urheber · Lizenz · Quelle“ (bei „ähnlichem Gericht“ so benannt); Links öffnen Lizenz/Commons | |
 | L3 | Mehr → Bildnachweise | Aufklappbare Liste aller Fotos mit Lizenz-Links | |
 | L4 | Profil → Kalorienziel 3.600 kcal manuell, 3 Mahlzeiten | Plan ergänzt Snacks (Tage mit 4–5 Mahlzeiten), Plan-Hinweis „mehr Mahlzeiten geplant als im Profil“ mit Erklärung; Kalorienabweichung ≤ ca. 3 % | |
 | L5 | Profil → Option „Zwischenmahlzeiten bei hohem Kalorienziel ergänzen“ ausschalten, Plan neu | Plan bleibt bei 3 Mahlzeiten, große Portionen und Abweichungs-/Portionshinweis bleiben sichtbar | |
-| L6 | Ziel 4.000 kcal | Auch mit Snacks liegen Portionen teils über 1,5×: Hinweis „empfohlen 0,75–1,5×“ sichtbar, keine künstlich exakte Zielerreichung | |
+| L6 | Ziel 4.000 kcal (3 Mahlzeiten, Option an) | Plan erreicht ±3 % mit Snacks; Portionen überwiegend ≤ 1,5×, restliche (> 10 % → Hinweis „empfohlen 0,75–1,5×“) gekennzeichnet; Rezepte realistisch (Burrito-Bowl, Lachs-Reis-Bowl, Pasta …) | |
+| L7 | Ziel 4.000 kcal, 5 Mahlzeiten | Mind. 70 % der Portionen im Bereich 0,75–1,5×; neue energiereiche Rezepte sichtbar (Mehr/Rezepte) | |
+| L8 | Ziel 7.000 kcal | Nicht erreichbar: Fehlerhinweis mit Ursache, Portionen höchstens 2,0×, keine künstlich exakte Zielerreichung | |
+| L9 | App-Update über bestehende Installation | Profil, Plan, Favoriten, Kühlschrank bleiben; neue Rezepte (r-powerhafer … r-forellekartoffel) erscheinen | |
 
 ## J Qualität
 | J1 | Kaltstart-Zeit | < 3 s bis bedienbar: ___ s | |
