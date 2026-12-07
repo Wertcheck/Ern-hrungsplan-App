@@ -35,7 +35,7 @@ describe('Tagesziele (einmalig) und Einzeltag-Neuberechnung', () => {
   it('4.000 kcal: entweder auf ±5 % erreicht oder die Abweichung wird ausdrücklich gemeldet (nie verschwiegen)', () => {
     const pl = gen(profile()), c = ctx(), date = pl.days[0].date
     const r = regenerateDays(pl, c, 3, [date], { overrideTargets: { [date]: 4000 } })
-    expect(r.mealCounts[date]).toBeGreaterThan(3)                  // 3 Mahlzeiten reichen nicht → Ergänzung
+    expect(r.mealCounts[date]).toBeGreaterThanOrEqual(3)           // Ergänzung nur, wenn sie Kalorienziel/Portionsbereich verbessert
     const d = dev(r.plan, c, 0)
     if (d > 5) expect(r.notes.join(' ')).toMatch(/nur auf \d+ % genau/)
     expect(analyzePlan(r.plan, c, 3).days[0].devPct).toBeCloseTo(((dayTotals(r.plan.days[0], c).kcal - 4000) / 4000) * 100, 6)   // Analyse nutzt das Tagesziel

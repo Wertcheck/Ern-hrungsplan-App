@@ -191,8 +191,8 @@ describe('Planerstellung', () => {
     const ctx = ctxFor()
     for (const d of plan.days) expect(Math.abs(dayTotals(d, ctx).kcal - 3000) / 3000).toBeLessThan(0.03)
   })
-  it('4000 kcal: physikalisch nicht erreichbar → Abweichung wird gemeldet statt verschwiegen', () => {
-    const plan = gen({ kcalMode: 'manual', kcalManual: 4000, mealCount: 3 }, {}, 7)
+  it('7000 kcal: auch mit den energiereichen Rezepten nicht erreichbar (ohne Zusatzmahlzeiten) → Abweichung wird gemeldet statt verschwiegen', () => {
+    const plan = gen({ kcalMode: 'manual', kcalManual: 7000, mealCount: 3, extraMeals: false }, {}, 7)
     const a = analyzePlan(plan, ctxFor(), 3)
     expect(Math.max(...a.days.map(d => Math.abs(d.devPct)))).toBeGreaterThan(5)
     expect(a.issues.some(i => i.level === 'error' && i.text.includes('5 %'))).toBe(true)

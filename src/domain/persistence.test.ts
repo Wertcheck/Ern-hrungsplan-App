@@ -148,3 +148,17 @@ describe('Vollständige Datenlöschung', () => {
     expect(loadFromStorage(kv).state.onboarded).toBe(false)
   })
 })
+
+describe('Datenversion 4: neue Standardrezepte kommen hinzu, bestehende Profile und Pläne bleiben unverändert', () => {
+  it('Zustand mit dataVersion 3: Profil, Plan, Favoriten und eigene Rezepte bleiben, die 15 energiereichen Rezepte werden ergänzt', () => {
+    const s = withPlan() as unknown as Record<string, unknown>
+    s.dataVersion = 3; s.profile = { ...(s.profile as object), kcalManual: 2750 }
+    const before = JSON.stringify((s as { plan: unknown }).plan)
+    const r = parseState(JSON.parse(JSON.stringify(s)), 'load')
+    expect(r.ok).toBe(true); if (!r.ok) return
+    expect(r.state.dataVersion).toBe(BUILTIN_DATA_VERSION)
+    expect(r.state.profile.kcalManual).toBe(2750)
+    expect(JSON.stringify(r.state.plan)).toBe(before)
+    for (const id of ['r-powerhafer', 'r-nudelhaehnchen', 'r-forellekartoffel']) expect(r.state.recipes.some(x => x.id === id), id).toBe(true)
+  })
+})

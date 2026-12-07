@@ -2,7 +2,7 @@ import blsMapped from './bls/mapped.json'
 import type { Allergen, AnimalOrigin, Category, Food, FoodGroup, OilProps, Prep } from '../domain/types'
 
 /** Bei jeder Änderung der eingebauten Daten erhöhen – frischt gespeicherte Standarddaten auf. */
-export const BUILTIN_DATA_VERSION = 3
+export const BUILTIN_DATA_VERSION = 4
 
 export const SOURCE_NOTE =
   'Gerundeter Richtwert in Anlehnung an USDA FoodData Central (Public Domain / CC0). Nicht einzeln gegen die Quelle geprüft.'

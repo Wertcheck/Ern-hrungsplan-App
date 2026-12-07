@@ -19,19 +19,19 @@ describe('Ursache von Kalorienabweichung und Portionen 2,00×', () => {
     expect(Math.max(...factors)).toBeLessThan(FACTOR_MAX)
     expect(a.issues.some(i => i.code === 'kcal-dev' || i.code === 'portion-range')).toBe(false)
   })
-  it('sehr hohes Ziel (4.000 kcal, 3 Mahlzeiten): Portionen werden hart bei 2,0× gedeckelt, die Abweichung bleibt ehrlich sichtbar', () => {
-    const { a, factors } = run(4000, 3)
+  it('unerreichbar hohes Ziel (7.000 kcal, 3 Mahlzeiten, ohne Zusatzmahlzeiten): Portionen werden hart bei 2,0× gedeckelt, die Abweichung bleibt ehrlich sichtbar', () => {
+    const { a, factors } = run(7000, 3)
     expect(Math.max(...factors)).toBeLessThanOrEqual(FACTOR_MAX + 1e-9)
     expect(Math.max(...factors)).toBe(FACTOR_MAX)
     const dev = a.issues.find(i => i.code === 'kcal-dev')!
     expect(dev.level).toBe('error')
-    expect(dev.detail).toMatch(/Ziel liegt bei Ø 4\.000 kcal/)
+    expect(dev.detail).toMatch(/Ziel liegt bei Ø 7\.000 kcal/)
     expect(dev.detail).toMatch(/höchstens 2,0×/)
     expect(a.days.every(d => d.devPct < -5)).toBe(true) // Unterversorgung, nicht Überschreitung
     expect(a.issues.find(i => i.code === 'portion-range')?.detail).toBeTruthy()
   })
   it('mehr Mahlzeiten verringern die Abweichung (die im Hinweis genannte Abhilfe wirkt)', () => {
-    const three = run(4000, 3).a, five = run(4000, 5).a
+    const three = run(7000, 3).a, five = run(7000, 5).a
     const worst = (x: typeof three) => Math.max(...x.days.map(d => Math.abs(d.devPct)))
     expect(worst(five)).toBeLessThan(worst(three))
   })
@@ -46,10 +46,12 @@ describe('Zusätzliche Mahlzeiten bei hohem Kalorienziel (Planungsoption)', () =
     expect(on.factors).toEqual(off.factors)
     expect(on.a.issues.some(i => i.code === 'extra-meals')).toBe(false)
   })
-  it('hohes Ziel (3.600 kcal, 3 Mahlzeiten): Snacks werden ergänzt, Abweichung sinkt von >15 % auf ≤ 3 %, Hinweis erklärt es', () => {
+  it('hohes Ziel (3.600 kcal, 3 Mahlzeiten): Snacks werden ergänzt, Kalorienziel ≤ 3 % erreicht und der Anteil der Portionen außerhalb 0,75–1,5× sinkt deutlich (>50 % → <25 %), Hinweis erklärt es', () => {
     const on = run(3600, 3, true), off = run(3600, 3, false)
-    expect(maxDev(off.a)).toBeGreaterThan(15)
+    expect(maxDev(off.a)).toBeLessThanOrEqual(3)
     expect(maxDev(on.a)).toBeLessThanOrEqual(3)
+    expect(outside(off.factors)).toBeGreaterThan(0.5)
+    expect(outside(on.factors)).toBeLessThan(0.25)
     expect(on.plan.days.some(d => d.meals.length > 3)).toBe(true)
     expect(on.plan.days.every(d => d.meals.length <= 5)).toBe(true)
     const info = on.a.issues.find(i => i.code === 'extra-meals')!
@@ -59,15 +61,23 @@ describe('Zusätzliche Mahlzeiten bei hohem Kalorienziel (Planungsoption)', () =
   it('Portionen verlassen den empfohlenen Bereich seltener als ohne Option und werden nie über die harte Grenze 2,0× hinaus gedehnt', () => {
     for (const kcal of [2800, 3200, 4000]) {
       const on = run(kcal, 3, true), off = run(kcal, 3, false)
-      expect(outside(on.factors), String(kcal)).toBeLessThan(outside(off.factors))
+      expect(outside(on.factors), String(kcal)).toBeLessThanOrEqual(outside(off.factors))
+      if (kcal >= 3200) expect(outside(on.factors), String(kcal)).toBeLessThan(outside(off.factors))
       expect(Math.max(...on.factors)).toBeLessThanOrEqual(FACTOR_MAX + 1e-9)
     }
   })
-  it('4.000 kcal bleibt ein ehrlich gekennzeichneter Zielkonflikt: Portionen außerhalb des Bereichs werden gemeldet, keine künstlich exakte Zielerreichung', () => {
-    const on = run(4000, 3, true)
-    expect(on.a.issues.some(i => i.code === 'portion-range')).toBe(true)
+  it('4.000 kcal ist mit den energiereichen Rezepten erreichbar (≤ 3 %), Portionen außerhalb des Bereichs bleiben aber gekennzeichnet und die harte Grenze 2,0× gilt', () => {
+    const on = run(4000, 3, true), five = run(4000, 5, false)
+    expect(maxDev(on.a)).toBeLessThanOrEqual(3); expect(maxDev(five.a)).toBeLessThanOrEqual(3)
     expect(on.a.issues.find(i => i.code === 'portion-range')!.detail).toMatch(/Größte geplante Portion/)
-    expect(maxDev(on.a)).toBeLessThan(maxDev(run(4000, 3, false).a))
+    expect(outside(five.factors)).toBeLessThan(0.3)          // mit 5 Mahlzeiten liegen mind. 70 % der Portionen im empfohlenen Bereich
+    expect(Math.max(...on.factors, ...five.factors)).toBeLessThanOrEqual(FACTOR_MAX + 1e-9)
+  })
+  it('unerreichbares Ziel (7.000 kcal): Zusatzmahlzeiten senken die Abweichung, der Rest bleibt als Fehler sichtbar – keine künstlich exakte Zielerreichung', () => {
+    const on = run(7000, 3, true)
+    expect(on.a.issues.find(i => i.code === 'kcal-dev')?.level).toBe('error')
+    expect(on.a.issues.some(i => i.code === 'portion-range')).toBe(true)
+    expect(maxDev(on.a)).toBeLessThan(maxDev(run(7000, 3, false).a))
   })
   it('Option „aus“ erhält die gewählte Mahlzeitenzahl exakt (Schutz bestehender Einstellungen)', () => {
     expect(run(3600, 3, false).plan.days.every(d => d.meals.length === 3)).toBe(true)
@@ -99,7 +109,7 @@ describe('Zusätzliche Mahlzeiten bei hohem Kalorienziel (Planungsoption)', () =
   })
   it('einmaliges Tagesziel eskaliert weiterhin (bisheriges Verhalten), auch wenn die Profil-Option aus ist', () => {
     const prefs = defaultPrefs()
-    const plan = generatePlan({ profile: { ...defaultProfile(), kcalMode: 'manual', kcalManual: 2000, mealCount: 3, extraMeals: false }, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs, startDate: '2026-11-16', days: 2, seed: 3, dayTargets: { '2026-11-16': 4000 } })
+    const plan = generatePlan({ profile: { ...defaultProfile(), kcalMode: 'manual', kcalManual: 2000, mealCount: 3, extraMeals: false }, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs, startDate: '2026-11-16', days: 2, seed: 3, dayTargets: { '2026-11-16': 5000 } })
     expect(plan.days[0].meals.length).toBeGreaterThan(3)
     expect(plan.days[1].meals.length).toBe(3)
   })
