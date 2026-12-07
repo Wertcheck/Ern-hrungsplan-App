@@ -42,6 +42,7 @@ export const newSchemas = [
   z.object({ type: z.literal('regenerate_plan'), scope: z.enum(['day', 'week', 'month']), date: date.optional(), reason }),
   z.object({ type: z.literal('update_recipe'), recipe_name: z.string().min(1).max(120), name: z.string().min(1).max(80).optional(), slots: z.array(slot).min(1).max(4).optional(), ingredients: z.array(ing).min(1).max(30).optional(), steps: z.array(z.string().max(300)).max(15).optional(), reason }),
   z.object({ type: z.literal('set_calorie_mode'), mode: z.enum(['auto', 'manual']), reason }),
+  z.object({ type: z.literal('update_pantry'), op: z.enum(['add', 'remove', 'clear']), food_name: z.string().min(1).max(200).optional(), reason }),
   z.object({ type: z.literal('update_shopping_list'), op: z.enum(['add', 'remove', 'check', 'uncheck']), name: z.string().min(1).max(200), amount: z.string().max(60).optional(), reason }),
 ] as const
 const newSchema = z.discriminatedUnion('type', [...newSchemas])
@@ -70,7 +71,7 @@ export function normalizeRaw(raw: unknown): unknown {
 }
 
 export const classOf = (p: { type: string; preference?: string }): ActionClass =>
-  ['set_portion', 'add_shopping_item', 'update_shopping_list', 'update_weight', 'update_target_weight', 'exclude_food'].includes(p.type) || (p.type === 'update_food_preferences' && p.preference !== 'allowed') ? 'A' : 'B'
+  ['set_portion', 'add_shopping_item', 'update_shopping_list', 'update_pantry', 'update_weight', 'update_target_weight', 'exclude_food'].includes(p.type) || (p.type === 'update_food_preferences' && p.preference !== 'allowed') ? 'A' : 'B'
 
 // -------------------------------------------------------------------- Hilfen
 const shoppingDiff = (before: AppState, after: AppState): string | null => {
@@ -220,7 +221,7 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       if (inPlan) return no(`${food.name} wird in Mahlzeiten deines Plans verwendet – tausche diese zuerst aus oder berechne den Plan neu`)
       const used = state.recipes.filter(r => r.ingredients.some(i => i.foodId === food.id))
       const rm = (a: string[]) => a.filter(x => x !== food.id)
-      const next: AppState = { ...state, foods: state.foods.filter(f => f.id !== food.id), prefs: { ...state.prefs, favoriteFoods: rm(state.prefs.favoriteFoods), preferredFoods: rm(state.prefs.preferredFoods), excludedFoods: rm(state.prefs.excludedFoods) } }
+      const next: AppState = { ...state, foods: state.foods.filter(f => f.id !== food.id), prefs: { ...state.prefs, favoriteFoods: rm(state.prefs.favoriteFoods), preferredFoods: rm(state.prefs.preferredFoods), excludedFoods: rm(state.prefs.excludedFoods) }, pantry: rm(state.pantry ?? []) }
       return { ok: true, cls: 'B', next, preview: { title: 'Lebensmittel entfernen', lines: [`${food.name} wird entfernt`], warnings: used.length ? [`${used.length} Rezept(e) verwenden dieses Lebensmittel und werden unbenutzbar: ${used.slice(0, 3).map(r => r.name).join(', ')}`] : [] } }
     }
     case 'update_food_preferences': {
@@ -289,6 +290,21 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       const used = plan?.days.some(d => d.meals.some(m => m.recipeId === r0.id))
       const m0 = ingredientsMacros(r0.ingredients, ctx.foods), m1 = ingredientsMacros(ingredients, ctx.foods)
       return { ok: true, cls: 'B', next, preview: { title: 'Rezept ändern', lines: [`${r0.name}${updated.name !== r0.name ? ` → ${updated.name}` : ''}`, `Pro Portion (Engine): ${kcal(m0.kcal)} → ${kcal(m1.kcal)}`], warnings: used ? ['Das Rezept ist im Plan eingeplant – die Kalorien dieser Tage ändern sich'] : [] } }
+    }
+    case 'update_pantry': {
+      const pantry = state.pantry ?? []
+      if (p.op === 'clear') {
+        if (!pantry.length) return no('Der Kühlschrank ist bereits leer')
+        return { ok: true, cls: 'A', next: { ...state, pantry: [] }, preview: { title: 'Kühlschrank leeren', lines: [`${pantry.length} Lebensmittel werden aus dem Kühlschrank entfernt`], warnings: [] } }
+      }
+      if (!p.food_name) return no('Lebensmittel fehlt')
+      const { food, error } = findFood(state.foods, p.food_name); if (!food) return no(error!)
+      if (p.op === 'add') {
+        if (pantry.includes(food.id)) return no(`${food.name} ist schon im Kühlschrank`)
+        return { ok: true, cls: 'A', next: { ...state, pantry: [...pantry, food.id] }, preview: { title: 'In den Kühlschrank', lines: [food.name], warnings: [] } }
+      }
+      if (!pantry.includes(food.id)) return no(`${food.name} ist nicht im Kühlschrank`)
+      return { ok: true, cls: 'A', next: { ...state, pantry: pantry.filter(x => x !== food.id) }, preview: { title: 'Aus dem Kühlschrank', lines: [food.name], warnings: [] } }
     }
     case 'update_shopping_list': {
       const name = validateName(p.name, 80), nn = normalize(name)

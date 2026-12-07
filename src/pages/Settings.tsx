@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useStore } from '../store'
 import { parseJsonText } from '../domain/persistence'
-import { Btn, Card, Notice, PageTitle } from '../ui/kit'
+import { Btn, Card, Notice, PageTitle, Segmented } from '../ui/kit'
 import { OilForm, ProfileForm, RestrictionForm, RulesForm, StyleForm } from './forms'
 import { ServerConnectionCard } from './ServerConnection'
 import { SyncCard } from './SyncCard'
@@ -9,7 +9,12 @@ import { saveConnection } from '../connection'
 import { defaultState } from '../domain/defaults'
 import { AiSettingsCard } from '../ai/AiSettings'
 
-export function SettingsPage() {
+type Section = 'profil' | 'ernaehrung' | 'server' | 'daten'
+const SECTIONS: { id: Section; label: string }[] = [{ id: 'profil', label: 'Profil' }, { id: 'ernaehrung', label: 'Ernährung' }, { id: 'server', label: 'KI & Server' }, { id: 'daten', label: 'Daten' }]
+
+export function SettingsPage({ section, go }: { section?: string; go?: (p: string) => void }) {
+  const sec: Section = SECTIONS.some(x => x.id === section) ? (section as Section) : 'profil'
+  const setSec = (x: Section) => go?.(`einstellungen/${x}`)
   const { state, replace, reset, update, saveError } = useStore()
   const file = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<{ level: 'info' | 'error'; text: string } | null>(null)
@@ -41,17 +46,25 @@ export function SettingsPage() {
   }
   return (
     <div className="space-y-5">
-      <PageTitle title="Einstellungen" sub="Profil, Ernährungsweise, Unverträglichkeiten, Öle und Daten" />
+      <PageTitle title="Einstellungen" sub="Profil, Ernährungsweise, KI & Server, Daten und Datenschutz" />
+      <div className="overflow-x-auto no-scrollbar -mx-1 px-1"><Segmented label="Bereich" value={sec} onChange={setSec} options={SECTIONS} /></div>
       {saveError && <Notice level="error">Speichern im Browser fehlgeschlagen (Speicher voll oder blockiert). Bitte exportiere deine Daten.</Notice>}
+      {sec === 'profil' && <>
       <Card><h2 className="text-2xl mb-3">Persönliches Profil</h2><ProfileForm /></Card>
+      <Notice level="info">Profiländerungen (Kalorienziel, Makroziele, Gewicht, Mahlzeiten …) übernimmst du nach einer Vorschau; der Plan wird dann ab heute neu berechnet und die Änderung lässt sich rückgängig machen. Änderungen gelten für neu erzeugte Pläne. Ein bestehender Plan wird auf Regelverstöße geprüft und bei Bedarf markiert – er wird nicht automatisch verändert. Zum Anwenden im Plan „Neu generieren“.</Notice>
+      </>}
+      {sec === 'ernaehrung' && <>
       <Card><h2 className="text-2xl mb-3">Ernährungsweise</h2><StyleForm /></Card>
       <Card><h2 className="text-2xl mb-3">Eigene Regeln</h2><RulesForm /></Card>
       <Card><h2 className="text-2xl mb-3">Allergien &amp; Unverträglichkeiten</h2><RestrictionForm /></Card>
       <Card><h2 className="text-2xl mb-3">Öle &amp; Fette</h2><OilForm /></Card>
-      <Notice level="info">Profiländerungen (Kalorienziel, Makroziele, Gewicht, Mahlzeiten …) übernimmst du nach einer Vorschau; der Plan wird dann ab heute neu berechnet und die Änderung lässt sich rückgängig machen. Änderungen gelten für neu erzeugte Pläne. Ein bestehender Plan wird auf Regelverstöße geprüft und bei Bedarf markiert – er wird nicht automatisch verändert. Zum Anwenden im Plan „Neu generieren“.</Notice>
+      </>}
+      {sec === 'server' && <>
       <ServerConnectionCard />
       <SyncCard />
       <AiSettingsCard />
+      </>}
+      {sec === 'daten' && <>
       <Card>
         <h2 className="text-2xl mb-1">Daten &amp; Datenschutz</h2>
         <p className="text-sm text-muted mb-3">Alle Daten liegen standardmäßig nur auf diesem Gerät. Nur wenn du oben einen eigenen Server einrichtest, gehen Chat-Anfragen (mit Minimal-Kontext), Sprachaufnahmen (nur mit deiner Einwilligung) und – falls du den Abgleich nutzt – dein Datenstand an diesen Server und die dort eingestellten KI-Anbieter. Keine Konten bei uns, kein Tracking.</p>
@@ -68,6 +81,7 @@ export function SettingsPage() {
         <h2 className="text-xl text-ink mb-1">Hinweise</h2>
         <p>Nährwerte der meisten Standard-Lebensmittel stammen aus dem Bundeslebensmittelschlüssel (BLS 4.0, Max Rubner-Institut, CC BY 4.0; DOI 10.25826/Data20251217-134202-0). Lebensmittel ohne BLS-Zuordnung sind als „Richtwert (nicht verifiziert)“ gekennzeichnet, eigene Angaben als „Eigene Angabe“. Kalorienziele sind grobe Schätzungen. Diese App ersetzt keine ärztliche oder ernährungsmedizinische Beratung; bei Allergien immer Produktetiketten prüfen.</p>
       </Card>
+      </>}
     </div>
   )
 }

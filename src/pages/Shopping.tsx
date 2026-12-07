@@ -4,6 +4,7 @@ import { Btn, Card, PageTitle, fmt, inputCls, cx } from '../ui/kit'
 import { buildShoppingList } from '../domain/shopping'
 import { CATEGORY_LABEL } from '../domain/types'
 import { CAT_EMOJI } from '../ui/kit'
+import { Icon } from '../ui/Icon'
 
 export function ShoppingPage() {
   const { state, update, ctx } = useStore()
@@ -23,11 +24,20 @@ export function ShoppingPage() {
     update(s => ({ ...s, shopping: { ...s.shopping, manual: [...s.shopping.manual, { id: `man-${Date.now().toString(36)}`, name: n, amount: amount.trim(), checked: false }] } }))
     setName(''); setAmount('')
   }
+  const [shared, setShared] = useState('')
+  const shareList = async () => {
+    const text = list.groups.map(g => `${CATEGORY_LABEL[g.category]}\n` + g.items.filter(i => !i.checked).map(i => `- ${i.name} ${i.manual ? i.amount : `${fmt(i.grams)} g`}`.trim()).join('\n')).filter(t => t.includes('- ')).join('\n\n')
+    try {
+      if (navigator.share) await navigator.share({ title: 'Einkaufsliste', text })
+      else { await navigator.clipboard.writeText(text); setShared('Liste in die Zwischenablage kopiert.') }
+    } catch { /* abgebrochen */ }
+  }
   const done = list.groups.flatMap(g => g.items).filter(i => i.checked).length
   return (
     <div>
       <PageTitle title="Einkaufsliste" sub={state.plan ? `Für ${state.plan.days.length} Tage · ${state.plan.persons} Person(en) · ${done}/${list.total} erledigt` : 'Erstelle zuerst einen Ernährungsplan.'}
         right={sh.removed.length > 0 ? <Btn variant="ghost" onClick={() => update(s => ({ ...s, shopping: { ...s.shopping, removed: [] } }))}>Entfernte wiederherstellen</Btn> : undefined} />
+      {list.total > 0 && <div className="h-2.5 rounded-full bg-sand/60 mb-4 overflow-hidden" role="img" aria-label={`${done} von ${list.total} erledigt`}><div className="h-full rounded-full bg-forest transition-all" style={{ width: `${(done / list.total) * 100}%` }} /></div>}
       <Card className="mb-4">
         <div className="flex gap-2 flex-wrap">
           <input className={cx(inputCls, 'flex-1 min-w-40')} placeholder="Eigenes Produkt…" value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addManual()} aria-label="Produkt" />
@@ -37,11 +47,11 @@ export function ShoppingPage() {
       </Card>
       {list.groups.map(g => (
         <section key={g.category} className="mb-4 rise">
-          <h2 className="text-xl mb-2">{CAT_EMOJI[g.category]} {CATEGORY_LABEL[g.category]}</h2>
-          <ul className="rounded-3xl bg-paper/90 border border-sand/70 divide-y divide-sand/60 overflow-hidden">
+          <h2 className="text-xl mb-2 flex items-center gap-2"><span className="h-8 w-8 rounded-xl bg-moss grid place-items-center text-base" aria-hidden>{CAT_EMOJI[g.category]}</span>{CATEGORY_LABEL[g.category]}</h2>
+          <ul className="rounded-[1.5rem] bg-paper border border-line shadow-(--shadow-card) divide-y divide-line overflow-hidden">
             {g.items.map(i => (
               <li key={i.key} className="flex items-center gap-3 px-4 py-2.5">
-                <input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={i.checked} onChange={() => toggle(i.key, i.manual)} aria-label={`${i.name} erledigt`} />
+                <input type="checkbox" className="h-6 w-6 accent-[#2f5d2a]" checked={i.checked} onChange={() => toggle(i.key, i.manual)} aria-label={`${i.name} erledigt`} />
                 <span className={cx('flex-1', i.checked && 'line-through text-muted')}>{i.name}{i.manual && <span className="text-xs text-muted"> (manuell)</span>}</span>
                 <span className="text-sm text-muted">{i.manual ? i.amount : <>{fmt(i.grams)} g{i.hint ? ` (${i.hint})` : ''}</>}</span>
                 <button className="text-muted hover:text-danger px-2 h-9" aria-label={`${i.name} entfernen`} onClick={() => remove(i.key, i.manual)}>×</button>
@@ -51,6 +61,8 @@ export function ShoppingPage() {
         </section>
       ))}
       {list.total === 0 && <p className="text-center text-muted py-10">Die Liste ist leer.</p>}
+      {list.total > 0 && <Btn className="w-full mb-3" onClick={shareList}><Icon name="share" size={19} />Liste teilen</Btn>}
+      {shared && <p className="text-sm text-forest-dark mb-2" role="status">{shared}</p>}
       <p className="text-xs text-muted">Mengen sind Rohgewichte laut Rezepten und aktualisieren sich automatisch, wenn der Plan geändert wird.</p>
     </div>
   )

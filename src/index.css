@@ -1,3 +1,4 @@
+@import "@fontsource-variable/source-serif-4/wght.css";
 @import "tailwindcss";
 
 @theme {
@@ -13,7 +14,11 @@
   --color-muted: #6b705f;
   --color-warn: #b3641c;
   --color-danger: #a13a2e;
-  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-serif: "Source Serif 4 Variable", "Iowan Old Style", Georgia, serif;
+  --color-leaf: #3f7a34;
+  --color-line: #ece4cf;
+  --shadow-card: 0 1px 2px rgba(31,63,28,.06), 0 8px 24px -10px rgba(31,63,28,.18);
+  --shadow-lift: 0 2px 4px rgba(31,63,28,.08), 0 14px 30px -12px rgba(31,63,28,.28);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -24,7 +29,11 @@ body {
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
 }
-h1, h2, h3 { font-family: var(--font-serif); letter-spacing: -0.01em; }
+h1, h2, h3 { font-family: var(--font-serif); letter-spacing: -0.015em; font-weight: 650; }
+.tnum { font-variant-numeric: tabular-nums; }
+/* Tastatur offen im Berater: untere Navigation ausblenden, damit das Eingabefeld Platz hat */
+body[data-typing] .bottom-nav { display: none; }
+.no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 button, input, select, textarea { font: inherit; }
 .safe-b { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
 /* Android (Edge-to-Edge ab Ziel-SDK 35): Statusleiste/Notch/seitliche Ränder – im Browser ohne Wirkung */

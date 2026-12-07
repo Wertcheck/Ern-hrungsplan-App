@@ -16,14 +16,14 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
   // ---------- A) Viewports und Seiten ----------
   for (const [w, h, label] of [[390, 844, 'phone'], [768, 1024, 'tablet'], [1366, 800, 'desktop']]) await sec('viewport ' + label, async () => {
     const [ctx, p] = await newPage(b, { viewport: { width: w, height: h }, deviceScaleFactor: 1 }); await onboard(p)
-    for (const r of ['uebersicht', 'lebensmittel', 'plan', 'rezepte', 'einkauf', 'fortschritt', 'einstellungen']) {
+    for (const r of ['uebersicht', 'lebensmittel', 'plan', 'rezepte', 'einkauf', 'fortschritt', 'kuehlschrank', 'mehr', 'einstellungen']) {
       await p.goto(BASE + '/#/' + r); await p.waitForTimeout(250)
       const sw = await p.evaluate(() => document.documentElement.scrollWidth); check(`${label}/${r}: kein horizontaler Überlauf`, sw <= w + 1, `scrollWidth ${sw}`)
       if (['uebersicht', 'plan', 'einstellungen'].includes(r)) await p.screenshot({ path: `${OUT}/${label}-${r}.png`, fullPage: r !== 'plan' })
     }
     if (label === 'phone') {
       const nav = await p.locator('nav[aria-label=Hauptnavigation] button').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return [r.width, r.height] }))
-      check('phone: Touch-Ziele der Navigation ≥ 44 px', nav.length === 5 && nav.every(([ww, hh]) => ww >= 44 && hh >= 44), JSON.stringify(nav))
+      check('phone: Touch-Ziele der Navigation ≥ 44 px', nav.length === 6 && nav.every(([ww, hh]) => ww >= 44 && hh >= 44), JSON.stringify(nav))
     } else if (label === 'desktop') check('desktop: Seitenleiste mit allen 7 Bereichen', (await p.locator('aside button').count()) >= 7)
     else check('tablet: Navigation sichtbar', (await p.locator('nav[aria-label=Hauptnavigation] button, aside button').count()) >= 5)
     await ctx.close()
@@ -75,7 +75,7 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
     const kc = async () => Number((await p.locator('div[role=dialog] .font-serif').first().textContent()).replace(/\D/g, '')); const k1 = await kc()
     await p.getByRole('button', { name: 'Portion vergrößern' }).click(); await p.getByRole('button', { name: 'Portion vergrößern' }).click(); const k2 = await kc()
     check('Portionsänderung berechnet Nährwerte neu (1,5× ≈ +50 %)', Math.abs(k2 / k1 - 1.5) < 0.02, `${k1} → ${k2}`); await p.keyboard.press('Escape')
-    await p.getByRole('button', { name: '+ Neu' }).click(); await p.getByLabel('Name').fill('Testrezept'); await p.getByPlaceholder('Zutat suchen und hinzufügen…').fill('Apfel'); await p.getByRole('button', { name: /\+ Apfel/ }).first().click(); await p.getByRole('button', { name: 'Speichern' }).click()
+    await p.getByRole('button', { name: 'Neu', exact: true }).click(); await p.getByLabel('Name').fill('Testrezept'); await p.getByPlaceholder('Zutat suchen und hinzufügen…').fill('Apfel'); await p.getByRole('button', { name: /\+ Apfel/ }).first().click(); await p.getByRole('button', { name: 'Speichern' }).click()
     check('eigenes Rezept gespeichert', (await st(p)).recipes.some(r => r.name === 'Testrezept'))
     await p.getByLabel('Rezepte suchen').fill('Testrezept'); await p.locator('button:has-text("Testrezept")').first().click(); await p.getByRole('button', { name: 'Löschen' }).click()
     check('Rezept löschen', !(await st(p)).recipes.some(r => r.name === 'Testrezept'))
@@ -91,7 +91,7 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
   })
   await sec('Fortschritt: Gewicht eintragen', async () => { await p.goto(BASE + '/#/fortschritt'); await p.getByRole('button', { name: 'Eintragen' }).click(); check('Gewichtsverlauf + Diagramm', (await st(p)).weights.length === 1 && (await p.locator('svg[aria-label="Gewichtsverlauf"]').count()) === 1) })
   await sec('Einstellungen: Profil, Weisen-Konflikt, eigene Regel', async () => {
-    await p.goto(BASE + '/#/einstellungen'); await p.getByRole('button', { name: 'Manuell festlegen' }).click(); await p.getByLabel(/Tägliches Kalorienziel/).fill('1900')
+    await p.goto(BASE + '/#/einstellungen/profil'); await p.getByRole('button', { name: 'Manuell festlegen' }).click(); await p.getByLabel(/Tägliches Kalorienziel/).fill('1900')
     check('Profil: Entwurf ändert den Zustand noch nicht (Action-Engine-Weg)', (await st(p)).profile.kcalManual !== 1900)
     await p.getByRole('button', { name: 'Änderungen prüfen' }).click(); await p.getByRole('dialog', { name: 'Profiländerung prüfen' }).waitFor()
     check('Profil: Vorschau zeigt Engine-Ergebnis (Kalorienziel dauerhaft)', (await p.getByRole('dialog').innerText()).includes('Kalorienziel dauerhaft'))
@@ -102,10 +102,10 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
     check('Makroziel Eiweiß 150 g über die Engine gespeichert, Plan-Makroanteile gesetzt', (await st(p)).plan.macroShare !== undefined)
     await p.getByRole('button', { name: 'Rückgängig' }).first().click(); await p.waitForFunction(() => !JSON.parse(localStorage.getItem('ernaehrungsplan-state-v1')).profile.macroGoals)
     check('Makroziel-Änderung ist rückgängig machbar', (await st(p)).profile.macroGoals === undefined)
-    await p.getByRole('button', { name: 'Carnivore', exact: true }).click(); await p.getByRole('button', { name: 'Vegan', exact: true }).click()
+    await p.goto(BASE + '/#/einstellungen/ernaehrung'); await p.getByRole('button', { name: 'Carnivore', exact: true }).click(); await p.getByRole('button', { name: 'Vegan', exact: true }).click()
     check('Widerspruch Carnivore+Vegan wird angezeigt', (await p.getByText(/Widerspruch:.*schließen sich gegenseitig aus/).count()) > 0)
     await p.goto(BASE + '/#/plan'); await p.getByRole('button', { name: /Neu generieren/ }).click(); await p.getByRole('button', { name: 'Neu generieren' }).last().click().catch(() => {})
-    await p.goto(BASE + '/#/einstellungen'); await p.getByRole('button', { name: 'Vegan', exact: true }).click(); await p.getByRole('button', { name: 'Carnivore', exact: true }).click(); await p.getByRole('button', { name: 'Mediterran', exact: true }).click()
+    await p.goto(BASE + '/#/einstellungen/ernaehrung'); await p.getByRole('button', { name: 'Vegan', exact: true }).click(); await p.getByRole('button', { name: 'Carnivore', exact: true }).click(); await p.getByRole('button', { name: 'Mediterran', exact: true }).click()
     check('Ernährungsweise wechselbar', (await st(p)).prefs.styles.join() === 'mediterran', (await st(p)).prefs.styles.join())
     await p.getByRole('button', { name: 'Hinzufügen' }).first().click(); check('eigene Regel hinzugefügt', (await st(p)).prefs.customRules.length === 1)
     await p.locator('button[aria-label$="löschen"]').first().click(); check('eigene Regel gelöscht', (await st(p)).prefs.customRules.length === 0)
@@ -113,7 +113,7 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
   })
   // ---------- C) Export / Import / Persistenz / Löschen ----------
   await sec('Export und Import', async () => {
-    await p.goto(BASE + '/#/einstellungen'); const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Daten exportieren/ }).click()])
+    await p.goto(BASE + '/#/einstellungen/daten'); const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Daten exportieren/ }).click()])
     const file = path.join(OUT, 'export.json'); await dl.saveAs(file); const exp = JSON.parse(fs.readFileSync(file, 'utf8')); const cur = await st(p)
     check('Export vollständig (identisch mit gespeichertem Zustand)', JSON.stringify(exp) === JSON.stringify(cur), `${(fs.statSync(file).size / 1024) | 0} KB`)
     const imp = async (name, content) => { const f = path.join(OUT, name); fs.writeFileSync(f, content); await p.locator('input[type=file]').setInputFiles(f); await p.waitForTimeout(400) }
@@ -138,7 +138,7 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
     await p2.goto(BASE + '/#/plan'); check('Offline: gespeicherter Plan ist verfügbar', (await p2.getByTestId('day-kcal').count()) > 0)
     await p2.goto(BASE + '/#/lebensmittel'); await p2.getByRole('button', { name: /BLS-Datenbank/ }).click(); await p2.getByLabel('BLS durchsuchen').fill('Haferflocken'); await p2.getByText('C133000').first().waitFor({ timeout: 8000 }).catch(() => {})
     check('Offline: BLS-Datenbank nach erstem Laden nutzbar (Suche „Haferflocken“ → C133000)', (await p2.getByText('C133000').count()) > 0 && (await p2.getByText(/konnte nicht geladen/).count()) === 0)
-    await p2.goto(BASE + '/#/einstellungen'); check('Offline: Einstellungen/Seiten bleiben nutzbar; KI meldet Ausfall statt zu blockieren', (await p2.getByText('Alle Daten löschen').count()) > 0)
+    await p2.goto(BASE + '/#/einstellungen/daten'); check('Offline: Einstellungen/Seiten bleiben nutzbar; KI meldet Ausfall statt zu blockieren', (await p2.getByText('Alle Daten löschen').count()) > 0)
     await c2.setOffline(false)
     // Manifest / Icons
     const man = await (await p2.request.get(BASE + '/manifest.webmanifest')).json()
@@ -146,7 +146,7 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
     check('Manifest vollständig (name, start_url, scope, display, theme, Icons 192/512/maskable)', man.name && man.start_url && man.scope && man.display === 'standalone' && man.theme_color && man.icons.some(i => i.sizes === '192x192' && i.type === 'image/png') && man.icons.some(i => i.sizes === '512x512') && man.icons.some(i => i.purpose === 'maskable') && sizes.every(s => s.includes(':200:')), sizes.join(' '))
     check('lang, title, viewport, theme-color gesetzt', await p2.evaluate(() => document.documentElement.lang === 'de' && !!document.title && !!document.querySelector('meta[name=viewport]') && !!document.querySelector('meta[name=theme-color]')))
     // ---------- E) Datenlöschung ----------
-    await p2.goto(BASE + '/#/einstellungen'); await p2.getByRole('button', { name: 'Alle Daten löschen' }).click(); await p2.waitForTimeout(400)
+    await p2.goto(BASE + '/#/einstellungen/daten'); await p2.getByRole('button', { name: 'Alle Daten löschen' }).click(); await p2.waitForTimeout(400)
     const keysAfter = await p2.evaluate(() => Object.keys(localStorage)); check('Löschen entfernt ALLE App-Schlüssel (localStorage leer)', keysAfter.length === 0, JSON.stringify(keysAfter))
     await p2.reload(); await p2.waitForTimeout(500); check('nach Neuladen: Willkommen/Onboarding, weiterhin nichts gespeichert', (await p2.getByRole('heading', { name: 'Willkommen' }).count()) === 1 && (await p2.evaluate(() => Object.keys(localStorage).length)) === 0)
     // A11y-Kurzprüfung

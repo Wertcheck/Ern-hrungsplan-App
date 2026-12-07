@@ -98,7 +98,7 @@ export function AiSettingsCard() {
       <div className="mt-5 border-t border-sand/70 pt-4 space-y-2">
         <p className="font-medium">Datenfreigabe für die KI</p>
         <p className="text-xs text-muted">Immer gesendet, damit die KI keine unzulässigen Vorschläge macht: Ernährungsweisen, Allergien/Unverträglichkeiten, Ausschlüsse, Kalorien- und Makroziel. Alles Weitere nur, wenn freigegeben <i>und</i> für die Frage nötig. Im Chat zeigt „Daten“ den genauen Inhalt.</p>
-        {([['plan', 'Ernährungsplan-Ausschnitt und zulässige Rezepte'], ['foodPrefs', 'Lebensmittelpräferenzen und Öle'], ['body', 'Alter, Größe, Gewicht (nur bei Kalorien-/Gewichtsfragen)'], ['shopping', 'Einkaufsliste'], ['progress', 'Gewichtsverlauf']] as const).map(([k, l]) => (
+        {([['plan', 'Ernährungsplan-Ausschnitt und zulässige Rezepte'], ['foodPrefs', 'Lebensmittelpräferenzen und Öle'], ['body', 'Alter, Größe, Gewicht (nur bei Kalorien-/Gewichtsfragen)'], ['shopping', 'Einkaufsliste und Kühlschrank-Inhalt'], ['progress', 'Gewichtsverlauf']] as const).map(([k, l]) => (
           <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={share[k]} onChange={() => setShare(k)} /> {l}</label>
         ))}
         <label className="flex items-center gap-2 text-sm font-medium pt-1"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={state.ai.consent} onChange={e => update(x => ({ ...x, ai: { ...x.ai, consent: e.target.checked } }))} /> Ich bin mit der Übertragung an den gewählten Anbieter einverstanden</label>

@@ -1,14 +1,22 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStore } from '../store'
-import { Btn, Chip, Notice, Sheet, cx } from '../ui/kit'
+import { Btn, Notice, Sheet, cx } from '../ui/kit'
+import { Icon, type IconName } from '../ui/Icon'
 import { useAi } from './AiProvider'
 import { validateProposal } from './actions'
 import type { ChatAction, ChatMessage } from '../domain/types'
 import { useVoiceInput } from '../speech/useVoiceInput'
 import { TranscriptSheet, VoiceButton, VoiceConsentSheet, VoiceStatusLine } from '../speech/VoiceUi'
 
-const SUGGESTIONS = ['Ich möchte heute 4.000 kcal essen', 'Tausche das Mittagessen heute', 'Welche Nährstoffe fehlen im Plan?', 'Erkläre die Ernährungsweise Keto']
-const TYPE_LABEL: Record<string, string> = { swap_meal: 'Mahlzeit austauschen', add_meal: 'Mahlzeit ergänzen', remove_meal: 'Mahlzeit entfernen', set_portion: 'Portion anpassen', create_recipe: 'Neues Rezept', exclude_food: 'Lebensmittel ausschließen', add_shopping_item: 'Zur Einkaufsliste', update_calorie_target: 'Kalorienziel ändern', update_macros: 'Makroziele ändern', set_diets: 'Ernährungsweise ändern', update_food_preferences: 'Lebensmittel-Präferenz', update_shopping_list: 'Einkaufsliste ändern', regenerate_plan: 'Plan neu berechnen', update_nutrition_goal: 'Ernährungsziel ändern', update_activity_level: 'Aktivitätsniveau ändern', update_weight: 'Gewicht eintragen', update_target_weight: 'Zielgewicht ändern' }
+const SUGGESTIONS: { icon: IconName; text: string }[] = [
+  { icon: 'flame', text: 'Ich möchte heute 4.000 kcal essen' },
+  { icon: 'refresh', text: 'Tausche das Mittagessen heute' },
+  { icon: 'fridge', text: 'Was kann ich mit meinem Kühlschrank kochen?' },
+  { icon: 'cart', text: 'Setze Milch auf die Einkaufsliste' },
+  { icon: 'chart', text: 'Wie läuft mein Fortschritt?' },
+  { icon: 'leaf', text: 'Welche Nährstoffe fehlen im Plan?' },
+]
+const TYPE_LABEL: Record<string, string> = { swap_meal: 'Mahlzeit austauschen', add_meal: 'Mahlzeit ergänzen', remove_meal: 'Mahlzeit entfernen', set_portion: 'Portion anpassen', create_recipe: 'Neues Rezept', exclude_food: 'Lebensmittel ausschließen', add_shopping_item: 'Zur Einkaufsliste', update_calorie_target: 'Kalorienziel ändern', update_macros: 'Makroziele ändern', set_diets: 'Ernährungsweise ändern', update_food_preferences: 'Lebensmittel-Präferenz', update_shopping_list: 'Einkaufsliste ändern', regenerate_plan: 'Plan neu berechnen', update_nutrition_goal: 'Ernährungsziel ändern', update_activity_level: 'Aktivitätsniveau ändern', update_weight: 'Gewicht eintragen', update_target_weight: 'Zielgewicht ändern', update_pantry: 'Kühlschrank ändern' }
 const PROVIDER_LABEL: Record<string, string> = { openai: 'OpenAI', anthropic: 'Claude', mock: 'Test-Anbieter', local: 'Lokal' }
 
 /** Minimale, sichere Darstellung: **fett** und Aufzählungen; alles andere bleibt Text (React escaped). */
@@ -47,7 +55,7 @@ function Bubble({ m }: { m: ChatMessage }) {
   const mine = m.role === 'user'
   return (
     <div className={cx('flex', mine ? 'justify-end' : 'justify-start')}>
-      <div className={cx('max-w-[92%] rounded-3xl px-4 py-3', mine ? 'bg-forest text-white rounded-br-lg' : 'bg-paper border border-sand/80 rounded-bl-lg')}>
+      <div className={cx('max-w-[92%] rounded-3xl px-4 py-3 shadow-(--shadow-card)', mine ? 'bg-forest text-white rounded-br-lg' : 'bg-paper border border-line rounded-bl-lg')}>
         {mine ? <p className="whitespace-pre-wrap text-[15px]">{m.content}</p> : m.content ? <Rich text={m.content} /> : null}
         {m.error && <div role="alert" className="mt-2 text-xs rounded-xl bg-danger/10 text-danger px-2.5 py-1.5">{m.error}</div>}
         {m.actions?.map(a => <ActionCard key={a.id} msg={m} a={a} />)}
@@ -63,7 +71,8 @@ function Consent() {
   return (
     <div className="rounded-3xl bg-moss/50 border border-olive/40 p-4 text-sm space-y-2">
       <p className="font-semibold">Bevor die Cloud-KI antwortet</p>
-      <p>Fragen und der <b>minimal nötige Ernährungskontext</b> (Ernährungsweisen, Allergien/Ausschlüsse, Kalorienziel – und nur bei Bedarf Plan-Ausschnitt, Rezeptnamen usw.) werden über dein lokales Backend an den gewählten Anbieter (OpenAI oder Claude) gesendet. Körperdaten, Einkaufsliste und Gewichtsverlauf nur, wenn du sie unter Einstellungen freigibst. Es werden keine Namen oder Kontaktdaten übertragen.</p>
+      <p>Mit deiner Einwilligung gehen Fragen und ein <b>minimal nötiger Ernährungskontext</b> über dein Backend an OpenAI oder Claude.</p>
+      <details className="text-[13px]"><summary className="cursor-pointer font-semibold text-forest">Was wird gesendet?</summary><div className="mt-1.5"><p>Fragen und der <b>minimal nötige Ernährungskontext</b> (Ernährungsweisen, Allergien/Ausschlüsse, Kalorienziel – und nur bei Bedarf Plan-Ausschnitt, Rezeptnamen usw.) werden über dein lokales Backend an den gewählten Anbieter (OpenAI oder Claude) gesendet. Körperdaten, Einkaufsliste und Gewichtsverlauf nur, wenn du sie unter Einstellungen freigibst. Es werden keine Namen oder Kontaktdaten übertragen.</p></div></details>
       <p className="text-muted">Ohne Einwilligung antwortet der lokale Berater (ohne KI, ohne Datenübertragung).</p>
       <div className="flex gap-2 pt-1"><Btn onClick={() => update(s => ({ ...s, ai: { ...s.ai, consent: true } }))}>Einverstanden</Btn><Btn variant="ghost" onClick={() => ai.setOpen(true)}>Lokal bleiben</Btn></div>
     </div>
@@ -76,6 +85,7 @@ export function ChatPanel() {
   const [input, setInput] = useState('')
   const [showData, setShowData] = useState(false)
   const end = useRef<HTMLDivElement>(null)
+  useEffect(() => () => { delete document.body.dataset.typing }, [])
   useEffect(() => { if (state.ai.chat.length || ai.draft) end.current?.scrollIntoView({ block: 'end' }) }, [state.ai.chat.length, ai.draft?.content])
   const submit = () => { const t = input.trim(); if (!t) return; setInput(''); void ai.send(t) }
   const voice = useVoiceInput()
@@ -84,24 +94,27 @@ export function ChatPanel() {
   const preview = showData ? ai.previewContext(input || 'Plan Mahlzeit tausch Rezept') : null
   return (
     <section aria-label="Ernährungsberater" className="flex flex-col h-full bg-cream">
-      <header className="flex items-center gap-2 px-4 py-3 border-b border-sand/70 bg-paper/80">
-        <button className="lg:hidden h-10 w-10 rounded-full bg-moss text-lg" aria-label="Zurück zur App" onClick={() => ai.setOpen(false)}>←</button>
-        <span className="h-9 w-9 rounded-xl bg-forest grid place-items-center text-lg" aria-hidden>🌿</span>
+      <header className="flex items-center gap-2 px-3 py-2.5 border-b border-line bg-paper/90">
+        <button className="lg:hidden h-10 w-10 rounded-full bg-moss text-forest-dark grid place-items-center" aria-label="Zurück zur App" onClick={() => ai.setOpen(false)}><Icon name="chevronLeft" size={22} /></button>
+        <span className="h-10 w-10 rounded-2xl bg-forest text-white grid place-items-center shrink-0" aria-hidden><Icon name="bot" size={22} /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-serif text-lg leading-tight">Ernährungsberater</h2>
+          <h2 className="text-[1.05rem] leading-tight truncate">Ernährungsberater</h2>
           <p className="text-[11px] text-muted truncate" data-testid="ai-mode">{cloud ? `${PROVIDER_LABEL[provider ?? ''] ?? provider} · ${ai.status?.model}` : `Lokaler Berater (ohne KI) – ${ai.modeReason}`}</p>
         </div>
-        {ai.undoLabel && <button className="text-xs underline text-forest px-1" data-testid="undo-btn" title={ai.undoLabel} onClick={() => ai.undoChange()}>Rückgängig</button>}
-        <button className="text-xs underline text-forest px-1" onClick={() => setShowData(true)}>Daten</button>
-        <button className="text-xs underline text-forest px-1" onClick={() => { if (!state.ai.chat.length || confirm('Unterhaltung löschen?')) ai.newConversation() }}>Neu</button>
-        <button className="hidden lg:block h-9 w-9 rounded-full bg-moss" aria-label="Berater schließen" onClick={() => ai.setOpen(false)}>×</button>
+        {ai.undoLabel && <button className="h-10 w-10 grid place-items-center rounded-full text-forest hover:bg-moss/60" data-testid="undo-btn" aria-label="Rückgängig" title={ai.undoLabel} onClick={() => ai.undoChange()}><Icon name="undo" size={20} /></button>}
+        <button className="h-10 w-10 grid place-items-center rounded-full text-forest hover:bg-moss/60" aria-label="Daten" title="Welche Daten gesendet werden" onClick={() => setShowData(true)}><Icon name="info" size={20} /></button>
+        <button className="h-10 w-10 grid place-items-center rounded-full text-forest hover:bg-moss/60" aria-label="Neu" title="Neue Unterhaltung" onClick={() => { if (!state.ai.chat.length || confirm('Unterhaltung löschen?')) ai.newConversation() }}><Icon name="plus" size={20} /></button>
+        <button className="hidden lg:grid h-10 w-10 rounded-full bg-moss place-items-center" aria-label="Berater schließen" onClick={() => ai.setOpen(false)}><Icon name="close" size={20} /></button>
       </header>
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3" aria-live="polite">
         {!state.ai.consent && <Consent />}
         {state.ai.chat.length === 0 && !ai.draft && (
-          <div className="text-center text-sm text-muted py-6 space-y-3">
-            <p>Frag mich zu deinem Plan, zu Nährwerten oder Ernährungsweisen. Änderungen schlage ich nur vor – du bestätigst, die Engine prüft.</p>
-            <div className="flex flex-wrap gap-2 justify-center">{SUGGESTIONS.map(s => <Chip key={s} onClick={() => void ai.send(s)}>{s}</Chip>)}</div>
+          <div className="py-4 space-y-4">
+            <div className="rounded-[1.5rem] bg-gradient-to-br from-moss/80 to-paper border border-line p-4">
+              <h3 className="text-xl mb-1">Wobei kann ich helfen?</h3>
+              <p className="text-sm text-muted">Frag mich zu Plan, Nährwerten und Rezepten oder sag, was sich ändern soll. Änderungen schlage ich nur vor: Die Engine prüft, du bestätigst, und du kannst alles rückgängig machen.</p>
+            </div>
+            <ul className="grid gap-2">{SUGGESTIONS.map(s => <li key={s.text}><button onClick={() => void ai.send(s.text)} className="w-full flex items-center gap-3 rounded-2xl bg-paper border border-line px-3.5 min-h-12 text-left text-[15px] hover:border-forest active:bg-moss/50"><span className="h-8 w-8 rounded-xl bg-moss text-forest grid place-items-center shrink-0"><Icon name={s.icon} size={18} /></span>{s.text}</button></li>)}</ul>
           </div>
         )}
         {state.ai.chat.map(m => <Bubble key={m.id} m={m} />)}
@@ -119,10 +132,11 @@ export function ChatPanel() {
         {voice.available && <VoiceStatusLine v={voice} />}
         <div className="flex gap-2 items-end">
           {voice.available && <VoiceButton v={voice} disabled={ai.busy} />}
-          <textarea aria-label="Nachricht an den Berater" rows={2} maxLength={4000} value={input} onChange={e => setInput(e.target.value)} placeholder="Nachricht …"
+          <textarea aria-label="Nachricht an den Berater" rows={2} maxLength={4000} value={input} onChange={e => setInput(e.target.value)} placeholder="Nachricht an den Berater …"
+            onFocus={() => { document.body.dataset.typing = '1' }} onBlur={() => { delete document.body.dataset.typing }}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit() } }}
-            className="flex-1 resize-none rounded-2xl border border-sand bg-white px-3.5 py-2.5 focus:border-forest outline-none" />
-          {ai.busy ? <Btn variant="danger" onClick={ai.stop} aria-label="Antwort abbrechen">■</Btn> : <Btn onClick={submit} disabled={!input.trim()} aria-label="Senden">➤</Btn>}
+            className="flex-1 resize-none rounded-3xl border border-sand bg-white px-4 py-2.5 focus:border-forest outline-none" />
+          {ai.busy ? <Btn variant="danger" className="!px-0 w-12 !min-h-12 shrink-0" onClick={ai.stop} aria-label="Antwort abbrechen"><Icon name="close" size={20} /></Btn> : <Btn onClick={submit} disabled={!input.trim()} className="!px-0 w-12 !min-h-12 shrink-0" aria-label="Senden"><Icon name="send" size={20} /></Btn>}
         </div>
         <p className="text-[11px] text-muted mt-1.5">Informations- und Planungshilfe – kein Arzt, keine Diagnosen. Bei gesundheitlichen Fragen fachliche Beratung einholen.</p>
       </div>

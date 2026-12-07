@@ -7,7 +7,7 @@ import type { AppState, ChangeEntry, ChangePatch, Plan, PlanDay } from './types'
 
 export const MAX_LOG = 25
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-const SIMPLE = ['profile', 'prefs', 'shopping', 'weights', 'eaten'] as const
+const SIMPLE = ['profile', 'prefs', 'shopping', 'weights', 'eaten', 'pantry'] as const
 
 interface PlanBefore { full?: Plan | null; meta?: Omit<Plan, 'days'>; days?: Record<string, PlanDay>; added?: string[] }
 interface ListBefore<T> { changed: Record<string, T>; added: string[] }

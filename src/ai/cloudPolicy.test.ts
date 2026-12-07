@@ -24,6 +24,7 @@ describe('Backend-Vorschläge → Action Engine (Form, wie sie das Backend liefe
     set_diets: { type: 'set_diets', styles: ['vegetarisch'], mode: 'set' },
     update_food_preferences: { type: 'update_food_preferences', food_name: 'Skyr', preference: 'preferred' },
     update_shopping_list: { type: 'update_shopping_list', op: 'add', name: 'Milch' },
+    update_pantry: { type: 'update_pantry', op: 'add', food_name: 'Skyr' },
     regenerate_plan: { type: 'regenerate_plan', scope: 'day', date: CASE_TODAY },
     update_nutrition_goal: { type: 'update_nutrition_goal', goal: 'aufbauen' },
     update_activity_level: { type: 'update_activity_level', activity: 'hoch' },

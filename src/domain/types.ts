@@ -217,7 +217,7 @@ export interface ShoppingState {
 /** Umkehrbare Änderung am Zustand (nur die betroffenen Teile werden gespeichert). */
 export interface ChangePatch {
   /** Abschnitt des AppState */
-  key: 'profile' | 'prefs' | 'shopping' | 'weights' | 'eaten' | 'plan' | 'recipes' | 'foods'
+  key: 'profile' | 'prefs' | 'shopping' | 'weights' | 'eaten' | 'plan' | 'recipes' | 'foods' | 'pantry'
   /** Vorher-Wert des Abschnitts (bei plan/recipes/foods nur die geänderten Teile, siehe changelog.ts) */
   before: unknown
 }
@@ -242,6 +242,8 @@ export interface AppState {
   plan: Plan | null
   shopping: ShoppingState
   weights: { date: string; kg: number }[]
+  /** Vorhandene Lebensmittel (Kühlschrank/Vorrat): IDs aus `foods`; Änderungen nur über die Action Engine (`update_pantry`) */
+  pantry: string[]
   eaten: Record<string, boolean>
   ai: AiState
   /** Änderungsprotokoll mit Undo (jüngste zuletzt, max. 25) */

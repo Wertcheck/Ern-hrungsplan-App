@@ -3,9 +3,11 @@ import { useStore } from '../store'
 import { Btn, Card, Field, NumInput, PageTitle, fmt, inputCls, todayISO, dateLabel } from '../ui/kit'
 import { dayTotals } from '../domain/planner'
 import { mealMacros } from '../domain/nutrition'
+import { macroTarget } from '../domain/rules'
+import { Icon } from '../ui/Icon'
 
 export function ProgressPage() {
-  const { state, update, ctx } = useStore()
+  const { state, update, ctx, target } = useStore()
   const [kg, setKg] = useState<number | undefined>(state.weights.at(-1)?.kg ?? state.profile.weightKg)
   const [date, setDate] = useState(todayISO())
   const ws = [...state.weights].sort((a, b) => a.date.localeCompare(b.date))
@@ -31,10 +33,23 @@ export function ProgressPage() {
   const lo = Math.min(...vals, state.profile.targetWeightKg ?? Infinity) - 1, hi = Math.max(...vals, state.profile.targetWeightKg ?? -Infinity) + 1
   const x = (i: number) => pad + (ws.length < 2 ? (W - 2 * pad) / 2 : (i * (W - 2 * pad)) / (ws.length - 1))
   const y = (v: number) => H - pad - ((v - lo) / (hi - lo || 1)) * (H - 2 * pad)
+  const daysWithEaten = eatenKcal.filter(e => e.kcal > 0)
+  const avgK = daysWithEaten.length ? Math.round(daysWithEaten.reduce((a, e) => a + e.kcal, 0) / daysWithEaten.length) : null
+  const eatenMeals = past.flatMap(d => d.meals).filter(m => state.eaten[m.id]).map(m => mealMacros(m, ctx.recipes, ctx.foods, ctx.oils))
+  const sum = eatenMeals.reduce((a, m) => ({ p: a.p + m.protein, c: a.c + m.carbs, f: a.f + m.fat }), { p: 0, c: 0, f: 0 })
+  const nDays = Math.max(1, daysWithEaten.length)
+  const mt = macroTarget(state.prefs.styles)
+  const macroRows = [['Eiweiß', sum.p / nDays, (target * mt.protein) / 100 / 4, '#2f5d2a'], ['Kohlenhydrate', sum.c / nDays, (target * mt.carbs) / 100 / 4, '#d18a1c'], ['Fett', sum.f / nDays, (target * mt.fat) / 100 / 9, '#7d52b8']] as const
   const maxK = Math.max(1, ...eatenKcal.map(e => Math.max(e.kcal, e.planned)))
   return (
     <div>
       <PageTitle title="Fortschritt" sub="Ruhig und sachlich – ohne Punkte und Abzeichen." />
+      <div className="grid grid-cols-3 gap-2.5 mb-4">
+        {([['flame', 'Ø Kalorien', avgK === null ? '–' : fmt(avgK), `Ziel ${fmt(target)}`], ['scale', 'Gewicht', ws.length ? `${fmt(ws.at(-1)!.kg, 1)} kg` : '–', ws.length > 1 ? `${fmt(ws.at(-1)!.kg - ws[0].kg, 1)} kg gesamt` : 'noch kein Verlauf'], ['check', 'Plan-Einhaltung', adherence === null ? '–' : `${adherence} %`, `${eaten}/${meals.length} Mahlzeiten`]] as const).map(([ic, l, v, sub]) => (
+          <Card key={l} className="!p-3 text-center"><span className="mx-auto h-9 w-9 rounded-xl bg-moss text-forest grid place-items-center mb-1"><Icon name={ic} size={19} /></span>
+            <div className="font-serif text-xl font-bold text-forest-dark tnum leading-tight">{v}</div><div className="text-[11px] font-semibold">{l}</div><div className="text-[10px] text-muted">{sub}</div></Card>
+        ))}
+      </div>
       <div className="grid lg:grid-cols-2 gap-4">
         <Card>
           <h2 className="text-xl mb-3">Gewichtsentwicklung</h2>
@@ -61,6 +76,16 @@ export function ProgressPage() {
               <p className="text-sm text-muted mb-3">{eaten} von {meals.length} bisher geplanten Mahlzeiten</p>
               {weeks.map(wk => <div key={wk.w} className="flex items-center gap-2 text-sm mb-1"><span className="w-16">Woche {wk.w}</span><div className="flex-1 h-2.5 rounded-full bg-sand/60"><div className="h-full rounded-full bg-olive" style={{ width: `${(wk.ok / wk.n) * 100}%` }} /></div><span className="w-12 text-right text-muted">{wk.ok}/{wk.n}</span></div>)}
             </>
+          )}
+        </Card>
+        <Card className="lg:col-span-2">
+          <h2 className="text-xl mb-1">Makros im Durchschnitt pro Tag</h2>
+          <p className="text-sm text-muted mb-3">Nur Mahlzeiten, die du als gegessen markiert hast; Ziele sind Orientierungswerte.</p>
+          {daysWithEaten.length === 0 ? <p className="text-sm text-muted">Noch keine gegessenen Mahlzeiten markiert.</p> : (
+            <ul className="space-y-3">{macroRows.map(([l, v, t, col]) => (
+              <li key={l}><div className="flex justify-between text-sm"><span className="font-semibold">{l}</span><span className="tnum text-muted">{fmt(v)} / {fmt(t)} g</span></div>
+                <div className="h-2.5 rounded-full bg-sand/60 mt-1 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.min(100, (v / (t || 1)) * 100)}%`, background: col }} /></div></li>
+            ))}</ul>
           )}
         </Card>
         <Card className="lg:col-span-2">

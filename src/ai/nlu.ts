@@ -239,6 +239,16 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
     return { kind: 'commands', commands: [{ type: 'regenerate_plan', scope, ...(scope === 'day' && when.kind === 'date' ? { date: when.date } : {}) }], notes: [] }
   }
 
+  // ---- Kühlschrank (vorhandene Lebensmittel; Namen prüft die Engine gegen die Lebensmittelliste)
+  if (/kuhlschrank|kuehlschrank|vorrat/.test(c)) {
+    const items = (t: string) => t.split(/\s*(?:,|;|\bund\b)\s*/).map(x => x.replace(/^(ein|eine|einen|etwas|noch|auch|die|das|den|der)\s+/, '').trim()).filter(Boolean)
+    if (/(leere|leeren|raeume|raume)\b.*(kuhlschrank|kuehlschrank|vorrat)/.test(c)) return { kind: 'commands', commands: [{ type: 'update_pantry', op: 'clear' }], notes: [] }
+    const rm = c.match(/(?:entferne|streiche|loesche|losche|nimm)\s+(?:bitte\s+)?(.+?)\s+(?:aus|von)\s+(?:dem|meinem|den|meinen)\s+(?:kuhlschrank|kuehlschrank|vorrat)/)?.[1]
+    if (rm) return { kind: 'commands', commands: items(rm).map(n => ({ type: 'update_pantry', op: 'remove', food_name: titleCase(n) })), notes: [] }
+    const ad = (c.match(/ich habe\s+(?:noch\s+)?(.+?)\s+(?:im|in meinem|in dem|im meinem)\s+(?:kuhlschrank|kuehlschrank|vorrat)/) ?? c.match(/(?:packe|lege|stelle|tue|fuge|fuege)\s+(?:bitte\s+)?(.+?)\s+(?:in|zu)\s+(?:den|meinen|dem|meinem)\s+(?:kuhlschrank|kuehlschrank|vorrat)/) ?? c.match(/(?:im|in meinem|in dem)\s+(?:kuhlschrank|kuehlschrank|vorrat)\s+(?:ist|sind|habe ich|liegt|liegen)\s+(?:noch\s+)?(.+)/))?.[1]
+    if (ad) return { kind: 'commands', commands: items(ad).map(n => ({ type: 'update_pantry', op: 'add', food_name: titleCase(n) })), notes: [] }
+  }
+
   // ---- Einkaufsliste
   if (/einkaufsliste|einkaufszettel/.test(c) || /\bhake\b.*\bab\b|\bist gekauft\b/.test(c)) {
     const nm = (c.match(/(?:setze|schreibe|fuge|fuege|packe|nimm)\s+(?:bitte\s+)?(?:noch\s+)?(.+?)\s+(?:auf|zu|in)\s+(?:die|der|den|meine)\s+einkauf/) ?? c.match(/(?:streiche|entferne|loesche|losche)\s+(?:bitte\s+)?(.+?)\s+(?:von|aus)\s+(?:der|die|den|meiner|meine)\s+einkauf/) ?? c.match(/hake\s+(.+?)\s+ab/))?.[1]

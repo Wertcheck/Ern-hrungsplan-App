@@ -14,7 +14,7 @@ import { analyzeGaps } from '../domain/nutrients'
 import { GOAL_LABEL } from '../pages/forms'
 import type { NutritionContextPayload } from './types'
 
-export interface Scope { body: boolean; plan: boolean; planDays: number; recipes: boolean; foods: boolean; shopping: boolean; progress: boolean; gaps: boolean }
+export interface Scope { body: boolean; plan: boolean; planDays: number; recipes: boolean; foods: boolean; shopping: boolean; pantry: boolean; progress: boolean; gaps: boolean }
 
 const has = (t: string, rx: RegExp) => rx.test(t.toLowerCase())
 
@@ -29,6 +29,7 @@ export function scopeFor(text: string): Scope {
     recipes: has(text, /tausch|ersetz|statt|alternativ|vorschlag|rezept|idee|anders|schlag.*vor|abwechslung|hinzufüg|ergänz/),
     foods: has(text, /rezept.*(erstell|entwirf|kreier|bau)|neues rezept|erstelle.*rezept|aus .*zutaten|zutaten|koch(e|en) mit|verfügbar|vorrat/),
     shopping: has(text, /einkauf|kaufen|liste/),
+    pantry: has(text, /kühlschrank|kuehlschrank|vorrat|vorhanden|zuhause|reste|koch(e|en)|zutaten|rezept/),
     progress: has(text, /fortschritt|gewicht|verlauf|abnahme|zunahme|erfolg|einhaltung|plan.*(eingehalten|geschafft)/),
     gaps: has(text, /nährstoff|naehrstoff|vitamin|mineral|lücke|luecke|mangel|b12|eisen|calcium|zink|magnesium|ballaststoff|versorg/),
   }
@@ -120,6 +121,10 @@ export function buildAiContext(state: AppState, ctx: PlanContext, text: string, 
     }
     payload.shopping = rows.slice(0, 100).map(r => ({ name: r.name, grams: Math.round(r.grams) }))
     included.push('Einkaufsliste')
+  }
+  if (sh.shopping && sc.pantry && (state.pantry ?? []).length) {
+    payload.pantry = (state.pantry ?? []).map(id => nm(state, id)).slice(0, 100)
+    included.push('Kühlschrank (vorhandene Lebensmittel)')
   }
   if (sh.progress && sc.progress) {
     payload.progress = { weights: [...state.weights].sort((a, b) => a.date.localeCompare(b.date)).slice(-60) }

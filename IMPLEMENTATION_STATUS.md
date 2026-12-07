@@ -40,7 +40,7 @@ Stufen: **I** implementiert · **A** automatisiert getestet (Vitest/pytest) · *
 
 
 ## Stand 2026-12-07 (Ergänzung, nach Android-Entwicklung)
-Tatsächlich ausgeführt: Vitest **375/375**, pytest **208/208**, Browser-Tests app **82/82**, actions **15/15**, ai **20/20**, android **17/17**, `tsc` 0 Fehler, Android-Lint 0 Fehler (16 Warnungen). Details: `docs/TESTBERICHT.md`.
+Tatsächlich ausgeführt: Vitest **384/384**, pytest **210/210**, Browser-Tests app **88/88**, redesign **35/35**, actions **15/15**, ai **20/20**, android **17/17**, `tsc` 0 Fehler, Android-Lint 0 Fehler (16 Warnungen). Details: `docs/TESTBERICHT.md`.
 
 | Bereich | Stufe | Anmerkung |
 |---|---|---|
@@ -48,7 +48,7 @@ Tatsächlich ausgeführt: Vitest **375/375**, pytest **208/208**, Browser-Tests 
 | Action Engine (Text/Regeln/Cloud/Formulare), Undo, Makroziele | automatisiert getestet + Desktop-Browser | |
 | Provider-Schnittstellen, Cloud-Aktionsfreigabe (17 Typen, KI ohne Nährwert-/Stammdatenrechte) | automatisiert getestet | echte Anbieter nie aufgerufen |
 | Backend: Bearer-Auth, CORS, Sync mit Backups/Revisionen, Transkription (`gpt-transcribe`, offiziell verifiziert) | automatisiert getestet (Fake/Mock) | Betrieb hinter HTTPS ungeprüft |
-| Android-App (Capacitor 8): Build, Signatur, Manifest, Keystore-Plugin, Zurück-Taste (Logik) | **gebaut, statisch + automatisiert geprüft; nicht auf Gerät** | `James-Nutrition-0.9.1-test.apk` |
+| Android-App (Capacitor 8): Build, Signatur, Manifest, Keystore-Plugin, Zurück-Taste (Logik) | **gebaut, statisch + automatisiert geprüft; nicht auf Gerät** | `James-Nutrition-0.9.2-test.apk` |
 | Sprachsteuerung (Push-to-talk, Einwilligung, Transkript) | automatisiert getestet (Fake-Mikrofon, Mock-Transkription) | echte Erkennungsqualität/Mikrofon auf Gerät ungeprüft |
 | Geräteabgleich (Konflikt, Sicherung, Löschkonzept) | automatisiert getestet | |
 | Unabhängiger Review | 2 Durchläufe (Agent), Befunde behoben/dokumentiert | kein menschlicher Review |

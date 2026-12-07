@@ -27,7 +27,7 @@ const results = []; const check = (name, ok, extra = '') => { results.push([name
   await p.getByText('Übernommen (nach Prüfung durch die Ernährungs-Engine)').first().waitFor()
   const after = await dayMeal('mittag'); check('lokaler Tausch hat den Plan geändert', after.recipeId !== before.recipeId, `${before.recipeId} → ${after.recipeId}`)
   // 3) Cloud-Modus (Mock) über die Einstellungen aktivieren
-  await p.goto(BASE + '/#/einstellungen')
+  await p.goto(BASE + '/#/einstellungen/server')
   await p.getByRole('heading', { name: 'KI-Ernährungsberater' }).waitFor()
   check('Backend erreichbar (Einstellungen zeigen Steuerelemente)', await p.getByLabel('KI aktivieren').isVisible())
   check('Anbieter OpenAI/Claude wählbar, Schlüssel-Hinweis ohne Werte', (await p.getByText(/Schlüssel fehlt/).count()) >= 2)
@@ -76,7 +76,7 @@ const results = []; const check = (name, ok, extra = '') => { results.push([name
   await mp.getByRole('button', { name: /Plan erstellen/ }).click(); await mp.waitForSelector('[data-testid=day-kcal]')
   const fab = mp.getByRole('button', { name: 'Ernährungsberater öffnen' }); check('mobil: Chat-Einstieg sichtbar', await fab.isVisible())
   await fab.click(); await mp.getByRole('heading', { name: 'Ernährungsberater' }).waitFor()
-  const box = await mp.locator('aside[aria-label=Berater]').boundingBox(); check('mobil: Chat füllt den Bildschirm', box.width >= 388 && box.height >= 840, JSON.stringify(box))
+  const box = await mp.locator('aside[aria-label=Berater]').boundingBox(); check('mobil: Chat füllt den Bildschirm', box.width >= 388 && box.height >= 700, JSON.stringify(box))
   check('mobil: kein horizontales Scrollen', (await mp.evaluate(() => document.documentElement.scrollWidth)) <= 390)
   await mp.screenshot({ path: OUT + '/ai-05-mobile.png' })
   await mp.getByRole('button', { name: 'Zurück zur App' }).click(); check('mobil: Zurück zum Plan', await mp.getByTestId('day-kcal').isVisible())

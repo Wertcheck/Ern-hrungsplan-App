@@ -172,3 +172,16 @@ describe('Genauigkeit des Korpus', () => {
     expect(corpus.filter(([t, ty]) => cmds(P(t))[0]?.type === ty).length).toBe(corpus.length)
   })
 })
+
+describe('Kühlschrank-Befehle (Regeln)', () => {
+  it('hinzufügen, entfernen, leeren – nur Engine-Aktion update_pantry', () => {
+    expect(only('Ich habe Skyr und Brokkoli im Kühlschrank')).toEqual([{ type: 'update_pantry', op: 'add', food_name: 'Skyr' }, { type: 'update_pantry', op: 'add', food_name: 'Brokkoli' }])
+    expect(only('Packe Magerquark in den Kühlschrank')).toEqual([{ type: 'update_pantry', op: 'add', food_name: 'Magerquark' }])
+    expect(only('Entferne Skyr aus dem Kühlschrank')).toEqual([{ type: 'update_pantry', op: 'remove', food_name: 'Skyr' }])
+    expect(only('Leere den Kühlschrank')).toEqual([{ type: 'update_pantry', op: 'clear' }])
+  })
+  it('Engine prüft die Namen: unbekanntes Lebensmittel wird abgelehnt', () => {
+    const ok = evaluateBatch(only('Ich habe Skyr im Kühlschrank'), state, TODAY); expect(ok.ok).toBe(true)
+    const bad = evaluateBatch(only('Ich habe Zauberpulver im Kühlschrank'), state, TODAY); expect(bad.ok).toBe(false)
+  })
+})

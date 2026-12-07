@@ -119,6 +119,12 @@ class UpdateShoppingList(_A):
     amount: S100 | None = None
 
 
+class UpdatePantry(_A):
+    type: Literal["update_pantry"]
+    op: Literal["add", "remove", "clear"]
+    food_name: S200 | None = None
+
+
 class RegeneratePlan(_A):
     type: Literal["regenerate_plan"]
     scope: Literal["day", "week", "month"]
@@ -148,7 +154,7 @@ class UpdateTargetWeight(_A):
 
 Action = Annotated[
     Union[SwapMeal, AddMeal, RemoveMeal, SetPortion, CreateRecipe, ExcludeFood, AddShoppingItem,
-          UpdateCalorieTarget, UpdateMacros, SetDiets, UpdateFoodPreferences, UpdateShoppingList, RegeneratePlan,
+          UpdateCalorieTarget, UpdateMacros, SetDiets, UpdateFoodPreferences, UpdateShoppingList, UpdatePantry, RegeneratePlan,
           UpdateNutritionGoal, UpdateActivityLevel, UpdateWeight, UpdateTargetWeight],
     Field(discriminator="type"),
 ]
@@ -156,7 +162,7 @@ _ADAPTER: TypeAdapter = TypeAdapter(Action)
 ACTION_TYPES = {
     "swap_meal", "add_meal", "remove_meal", "set_portion", "create_recipe", "exclude_food", "add_shopping_item",
     "update_calorie_target", "update_macros", "set_diets", "update_food_preferences", "update_shopping_list",
-    "regenerate_plan", "update_nutrition_goal", "update_activity_level", "update_weight", "update_target_weight",
+    "update_pantry", "regenerate_plan", "update_nutrition_goal", "update_activity_level", "update_weight", "update_target_weight",
 }
 
 
@@ -235,7 +241,7 @@ def validate_proposals(raw_list: Any, ctx: NutritionContext | None) -> tuple[lis
 
 def _check(act: Any, ids, ctx: NutritionContext | None) -> str | None:
     t = act.type
-    if t in ("exclude_food", "add_shopping_item", "update_shopping_list", "update_food_preferences", "set_diets",
+    if t in ("exclude_food", "add_shopping_item", "update_shopping_list", "update_pantry", "update_food_preferences", "set_diets",
              "update_nutrition_goal", "update_activity_level", "update_weight", "update_target_weight"):
         return None
     if t == "update_macros":

@@ -1,6 +1,6 @@
 # CLAUDE.md – Arbeitsregeln für James Nutrition (Ernährungsplan-App)
 
-Diese Datei wird in jeder Claude-Code-Sitzung geladen. Details: `docs/AGENTIC.md` (Rollen/Workflow), `docs/ARCHITEKTUR_PLATTFORM_ANDROID.md` (Plattformentscheidung, Funktionsübersicht), `docs/BETRIEB.md`, `docs/SICHERHEIT_AUTH_SYNC.md`, `docs/ENTSCHEIDUNG_LOKALE_KI.md`.
+Diese Datei wird in jeder Claude-Code-Sitzung geladen. Details: `docs/AGENTIC.md` (Rollen/Workflow), `docs/ARCHITEKTUR_PLATTFORM_ANDROID.md` (Plattformentscheidung, Funktionsübersicht), `docs/BETRIEB.md`, `docs/SICHERHEIT_AUTH_SYNC.md`, `docs/ENTSCHEIDUNG_LOKALE_KI.md`, `docs/DESIGNSYSTEM.md` (UI-Regeln, Navigation, Bildstand).
 
 ## Ziel
 Fertige, produktionsvorbereitende **Android-App** (Priorität 1, Samsung Galaxy S23 Ultra); PC-Nutzung nachrangig über dieselbe Web-App/Backend. Kein iOS. Vorgeschlagene Plattform: Capacitor um die bestehende React-App (Begründung in der Architektur-Datei).

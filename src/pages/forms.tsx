@@ -59,7 +59,7 @@ function ProfileFields({ p, set }: { p: Profile; set: (patch: Partial<Profile>) 
       </div>
 
       <Card className="!bg-moss/40">
-        <div className="flex gap-2 mb-3">
+        <div className="flex flex-wrap gap-2 mb-3">
           <Chip active={p.kcalMode === 'auto'} onClick={() => set({ kcalMode: 'auto' })}>Automatisch schätzen</Chip>
           <Chip active={p.kcalMode === 'manual'} onClick={() => set({ kcalMode: 'manual' })}>Manuell festlegen</Chip>
         </div>

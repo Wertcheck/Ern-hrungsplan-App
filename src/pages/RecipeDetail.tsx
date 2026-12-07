@@ -1,5 +1,6 @@
 import { useStore } from '../store'
 import { Chip, fmt, CAT_EMOJI } from '../ui/kit'
+import { Icon } from '../ui/Icon'
 import { recipeMacros, resolveIngredients, macroShares } from '../domain/nutrition'
 import { allergenStatus } from '../domain/rules'
 import { ALLERGEN_LABEL, SLOT_LABEL, type Recipe } from '../domain/types'
@@ -13,9 +14,28 @@ export function recipeEmoji(r: Recipe, foods: Map<string, { category: keyof type
   return CAT_EMOJI[best]
 }
 
+/** Farbwelt je Hauptzutat (illustrative Kachel statt Foto – es sind keine Fotos lizenziert/eingebunden). */
+const TINT: Record<string, string> = {
+  gemuese: 'from-[#dcebc3] to-[#b9d68f]', obst: 'from-[#fbe3c9] to-[#f2b98a]', fleisch: 'from-[#f6dcc8] to-[#e6b48f]', fisch: 'from-[#d9ebf0] to-[#a9d0dc]',
+  milch: 'from-[#f6f1de] to-[#e6dcb4]', getreide: 'from-[#f1e6c5] to-[#dcc88f]', nuesse: 'from-[#ecdcc3] to-[#cfb088]', sonstige: 'from-moss to-sand', oele: 'from-moss to-sand', gewuerze: 'from-moss to-sand', getraenke: 'from-[#dcebf0] to-[#bcd6df]',
+}
+function mainCategory(r: Recipe, foods: Map<string, { category: keyof typeof CAT_EMOJI; protein: number }>) {
+  let best = 'sonstige' as keyof typeof CAT_EMOJI, bp = -1
+  for (const i of r.ingredients) { const f = foods.get(i.foodId); if (f && f.category !== 'oele' && f.category !== 'gewuerze' && i.grams > bp) { bp = i.grams; best = f.category } }
+  return best
+}
+
 export function RecipeThumb({ r, size = 56 }: { r: Recipe; size?: number }) {
   const { ctx } = useStore()
-  return <div aria-hidden className="shrink-0 grid place-items-center rounded-2xl bg-gradient-to-br from-moss to-sand" style={{ width: size, height: size, fontSize: size * 0.5 }}>{recipeEmoji(r, ctx.foods)}</div>
+  const c = mainCategory(r, ctx.foods)
+  return <div aria-hidden className={`shrink-0 grid place-items-center rounded-2xl bg-gradient-to-br ${TINT[c] ?? TINT.sonstige}`} style={{ width: size, height: size, fontSize: size * 0.52 }}><span className="drop-shadow-sm">{CAT_EMOJI[c]}</span></div>
+}
+
+/** Große Bildfläche für Rezeptkarten. */
+export function RecipeHero({ r, className = '' }: { r: Recipe; className?: string }) {
+  const { ctx } = useStore()
+  const c = mainCategory(r, ctx.foods)
+  return <div aria-hidden className={`grid place-items-center bg-gradient-to-br ${TINT[c] ?? TINT.sonstige} text-6xl ${className}`}><span className="drop-shadow">{CAT_EMOJI[c]}</span></div>
 }
 
 export function RecipeDetail({ recipe, factor, onFactor }: { recipe: Recipe; factor: number; onFactor?: (f: number) => void }) {
@@ -29,8 +49,9 @@ export function RecipeDetail({ recipe, factor, onFactor }: { recipe: Recipe; fac
   const viol = ctx.rejected.get(recipe.id)
   return (
     <div className="space-y-4">
+      <RecipeHero r={recipe} className="h-32 rounded-3xl" />
       <div className="flex flex-wrap gap-2 items-center text-sm text-muted">
-        {recipe.slots.map(s => <Chip key={s}>{SLOT_LABEL[s]}</Chip>)}<span>⏱ {recipe.minutes} Min.</span>
+        {recipe.slots.map(s => <Chip key={s}>{SLOT_LABEL[s]}</Chip>)}<span className="inline-flex items-center gap-1"><Icon name="clock" size={15} />{recipe.minutes} Min.</span>
       </div>
       {viol && <div role="alert" className="rounded-2xl bg-danger/10 text-danger border border-danger/30 px-4 py-2 text-sm">Entspricht nicht deinen aktuellen Einstellungen: {viol}</div>}
       {onFactor && (

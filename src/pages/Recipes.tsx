@@ -5,7 +5,8 @@ import { recipeMacros } from '../domain/nutrition'
 import { recipeInputSchema } from '../domain/schemas'
 import { SLOT_LABEL, type Ingredient, type MealSlot, type Recipe } from '../domain/types'
 import { OIL_COLD, OIL_WARM } from '../domain/types'
-import { RecipeDetail, RecipeThumb } from './RecipeDetail'
+import { RecipeDetail, RecipeHero } from './RecipeDetail'
+import { Icon } from '../ui/Icon'
 
 export function RecipesPage() {
   const { state, update, ctx } = useStore()
@@ -30,27 +31,31 @@ export function RecipesPage() {
   }
   return (
     <div>
-      <PageTitle title="Rezepte" sub={`${state.recipes.length} Rezepte · ${ctx.eligible.length} passen zu deinen Einstellungen`} right={<Btn onClick={() => setEdit({ id: '', name: '', slots: ['mittag'], minutes: 20, ingredients: [], steps: [''], tags: [], custom: true })}>+ Neu</Btn>} />
-      <input className={`${inputCls} mb-3`} placeholder="Rezept oder Zutat suchen…" value={q} onChange={e => setQ(e.target.value)} aria-label="Rezepte suchen" />
-      <div className="flex flex-wrap gap-2 mb-4">
+      <PageTitle title="Rezepte" sub={`${state.recipes.length} Rezepte · ${ctx.eligible.length} passen zu deinen Einstellungen`} right={<Btn className="shrink-0 whitespace-nowrap" onClick={() => setEdit({ id: '', name: '', slots: ['mittag'], minutes: 20, ingredients: [], steps: [''], tags: [], custom: true })}><Icon name="plus" size={18} />Neu</Btn>} />
+      <div className="relative mb-3"><Icon name="search" size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+        <input className={`${inputCls} pl-10`} placeholder="Rezept oder Zutat suchen…" value={q} onChange={e => setQ(e.target.value)} aria-label="Rezepte suchen" /></div>
+      <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1">
         <Chip active={slot === 'alle'} onClick={() => setSlot('alle')}>Alle</Chip>
         {(Object.keys(SLOT_LABEL) as MealSlot[]).map(s => <Chip key={s} active={slot === s} onClick={() => setSlot(s)}>{SLOT_LABEL[s]}</Chip>)}
-        <Chip active={fav} onClick={() => setFav(!fav)}>★ Favoriten</Chip>
+        <Chip active={fav} onClick={() => setFav(!fav)}><Icon name="star" size={15} />Favoriten</Chip>
         <Chip active={onlyOk} onClick={() => setOnlyOk(!onlyOk)}>Nur passende</Chip>
       </div>
-      <div className="grid md:grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         {list.map(r => {
           const m = recipeMacros(r, ctx.foods, ctx.oils)
           const bad = ctx.rejected.get(r.id)
           return (
-            <Card key={r.id} className="!p-3 flex gap-3 items-center">
-              <button className="flex gap-3 items-center flex-1 min-w-0 text-left" onClick={() => { setOpen(r); setFactor(1) }}>
-                <RecipeThumb r={r} size={60} />
-                <div className="min-w-0"><div className="font-semibold truncate">{r.name}</div>
-                  <div className="text-xs text-muted">{r.slots.map(s => SLOT_LABEL[s]).join(', ')} · {fmt(m.kcal)} kcal · {r.minutes} Min.</div>
-                  {bad && <div className="text-xs text-danger">⚠ passt nicht zu deinen Einstellungen</div>}</div>
+            <Card key={r.id} className="!p-0 overflow-hidden relative">
+              <button className="block w-full text-left" onClick={() => { setOpen(r); setFactor(1) }}>
+                <RecipeHero r={r} className="h-28" />
+                <div className="p-3">
+                  <div className="font-semibold leading-snug line-clamp-2 min-h-[2.6em]">{r.name}</div>
+                  <div className="text-xs text-muted mt-1 tnum">≈ {fmt(m.kcal)} kcal · {fmt(m.protein)} g Eiweiß</div>
+                  <div className="text-xs text-muted mt-0.5 inline-flex items-center gap-1"><Icon name="clock" size={13} />{r.minutes} Min.</div>
+                  {bad && <div className="text-xs text-danger mt-1">Passt nicht zu deinen Einstellungen</div>}
+                </div>
               </button>
-              <button aria-label="Favorit" aria-pressed={!!r.favorite} onClick={() => toggleFav(r.id)} className="h-10 w-10 rounded-full text-xl">{r.favorite ? '★' : '☆'}</button>
+              <button aria-label="Favorit" aria-pressed={!!r.favorite} onClick={() => toggleFav(r.id)} className={`absolute top-2 right-2 h-10 w-10 rounded-full bg-paper/90 grid place-items-center shadow-sm ${r.favorite ? 'text-warn' : 'text-muted'}`}><Icon name="star" size={20} style={r.favorite ? { fill: 'currentColor' } : undefined} /></button>
             </Card>
           )
         })}

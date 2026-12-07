@@ -16,7 +16,7 @@ const KEY = 'ernaehrungsplan-state-v1'
   const setup = async p => { await p.goto(BASE + '/'); await p.getByRole('button', { name: /Weiter/ }).click(); await p.getByRole('button', { name: /Weiter/ }).click(); await p.getByRole('button', { name: /Fertig/ }).click(); await p.getByRole('button', { name: /Plan erstellen/ }).click(); await p.waitForSelector('[data-testid=day-kcal]') }
 
   // ---- Gerät A: Einrichtung, Server-Verbindung
-  await setup(A.p); await A.p.goto(BASE + '/#/einstellungen'); await A.p.getByRole('heading', { name: 'Server-Verbindung' }).waitFor()
+  await setup(A.p); await A.p.goto(BASE + '/#/einstellungen/server'); await A.p.getByRole('heading', { name: 'Server-Verbindung' }).waitFor()
   await A.p.getByLabel('Zugangs-Token').fill('falsches-token-0123456789abcdef'); await A.p.getByRole('button', { name: 'Speichern & testen' }).click()
   await A.p.getByText(/verlangt aber ein gültiges Token/).waitFor({ timeout: 15000 }); check('falsches Token wird verständlich abgewiesen', true)
   await A.p.getByLabel('Zugangs-Token').fill(TOKEN); await A.p.getByRole('button', { name: 'Speichern & testen' }).click()
@@ -54,14 +54,14 @@ const KEY = 'ernaehrungsplan-state-v1'
   await A.c.setOffline(false); await A.p.getByText(/Wieder online/).waitFor({ timeout: 5000 }); check('Wiederverbindung wird gemeldet', true)
 
   // ---- Geräteabgleich A → B
-  await A.p.goto(BASE + '/#/einstellungen'); await A.p.getByRole('heading', { name: 'Geräteabgleich' }).waitFor(); await A.p.getByTestId('sync-now').click()
+  await A.p.goto(BASE + '/#/einstellungen/server'); await A.p.getByRole('heading', { name: 'Geräteabgleich' }).waitFor(); await A.p.getByTestId('sync-now').click()
   await A.p.getByText(/auf den Server übertragen/).waitFor({ timeout: 15000 }); check('Gerät A: Stand auf den Server übertragen', true)
   await B.p.goto(BASE + '/'); await B.p.evaluate(() => 0)
-  await B.p.goto(BASE + '/#/einstellungen')
+  await B.p.goto(BASE + '/#/einstellungen/server')
   // Gerät B ist neu (Onboarding) → Server-Verbindung über die Einstellungen ist erst nach Onboarding erreichbar: Token direkt hinterlegen
   await B.p.evaluate(t => localStorage.setItem('james-secret-backend-token', t), TOKEN); await B.p.reload()
   await B.p.getByRole('button', { name: /Weiter/ }).click(); await B.p.getByRole('button', { name: /Weiter/ }).click(); await B.p.getByRole('button', { name: /Fertig/ }).click()
-  await B.p.goto(BASE + '/#/einstellungen'); await B.p.getByRole('heading', { name: 'Geräteabgleich' }).waitFor()
+  await B.p.goto(BASE + '/#/einstellungen/server'); await B.p.getByRole('heading', { name: 'Geräteabgleich' }).waitFor()
   await B.p.getByTestId('sync-now').click(); await B.p.getByText(/Konflikt|unterschiedlich|übernommen|übertragen/).first().waitFor({ timeout: 15000 })
   const bs = await st(B.p)
   if (await B.p.getByTestId('sync-use-server').count()) { await B.p.getByTestId('sync-use-server').click(); await B.p.waitForTimeout(800) }

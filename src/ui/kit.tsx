@@ -1,5 +1,6 @@
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import type { Category } from '../domain/types'
+import { Icon, type IconName } from './Icon'
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
 
@@ -8,17 +9,17 @@ export const CAT_EMOJI: Record<Category, string> = {
 }
 
 export function Card({ children, className, onClick }: { children: ReactNode; className?: string; onClick?: () => void }) {
-  return <div onClick={onClick} className={cx('rounded-3xl bg-paper/90 border border-sand/70 shadow-[0_2px_14px_rgba(60,70,40,.07)] p-4 sm:p-5', onClick && 'cursor-pointer hover:shadow-md transition-shadow', className)}>{children}</div>
+  return <div onClick={onClick} className={cx('rounded-[1.5rem] bg-paper border border-line shadow-(--shadow-card) p-4 sm:p-5 min-w-0', onClick && 'cursor-pointer hover:shadow-(--shadow-lift) active:scale-[.995] transition', className)}>{children}</div>
 }
 
 export function Btn({ variant = 'primary', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'soft' | 'danger' }) {
   const v = {
-    primary: 'bg-forest text-white hover:bg-forest-dark shadow-sm',
+    primary: 'bg-forest text-white hover:bg-forest-dark shadow-[0_6px_14px_-6px_rgba(31,63,28,.6)] active:translate-y-px',
     soft: 'bg-moss text-forest-dark hover:bg-[#d6e0bd]',
-    ghost: 'bg-transparent text-forest hover:bg-moss/60 border border-sand',
+    ghost: 'bg-paper text-forest hover:bg-moss/60 border border-sand',
     danger: 'bg-danger text-white hover:opacity-90',
   }[variant]
-  return <button {...p} className={cx('inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-medium transition disabled:opacity-40 disabled:cursor-not-allowed min-h-11', v, className)} />
+  return <button {...p} className={cx('inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed min-h-11', v, className)} />
 }
 
 export function Chip({ active, onClick, children, tone = 'default', title }: { active?: boolean; onClick?: () => void; children: ReactNode; tone?: 'default' | 'danger' | 'warn'; title?: string }) {
@@ -59,8 +60,8 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink/40 backdrop-blur-[2px]" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
       <div onClick={e => e.stopPropagation()} className={cx('sheet bg-cream w-full max-h-[92vh] overflow-y-auto rounded-t-[2rem] sm:rounded-[2rem] p-5 sm:p-6 safe-b', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-2xl font-semibold">{title}</h2>
-          <button onClick={onClose} aria-label="Schließen" className="h-10 w-10 rounded-full bg-moss text-forest-dark text-xl leading-none">×</button>
+          <h2 className="text-2xl">{title}</h2>
+          <button onClick={onClose} aria-label="Schließen" className="h-10 w-10 rounded-full bg-moss text-forest-dark grid place-items-center"><Icon name="close" size={20} /></button>
         </div>
         {children}
       </div>
@@ -71,9 +72,9 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
 export function Ring({ value, max, label, sub }: { value: number; max: number; label: string; sub: string }) {
   const r = 52, c = 2 * Math.PI * r, p = Math.min(1, max ? value / max : 0)
   return (
-    <svg viewBox="0 0 130 130" className="w-36 h-36" role="img" aria-label={`${label} ${sub}`}>
-      <circle cx="65" cy="65" r={r} fill="none" stroke="#e3ead2" strokeWidth="12" />
-      <circle cx="65" cy="65" r={r} fill="none" stroke="#2f5d2a" strokeWidth="12" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 65 65)" style={{ transition: 'stroke-dasharray .6s ease' }} />
+    <svg viewBox="0 0 130 130" className="w-40 h-40 shrink-0" role="img" aria-label={`${label} ${sub}`}>
+      <circle cx="65" cy="65" r={r} fill="none" stroke="#e3ead2" strokeWidth="11" />
+      <circle cx="65" cy="65" r={r} fill="none" stroke="#2f5d2a" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 65 65)" style={{ transition: 'stroke-dasharray .6s ease' }} />
       <text x="65" y="63" textAnchor="middle" fontSize="22" fontWeight="700" fill="#1d2b1a" fontFamily="Georgia, serif">{label}</text>
       <text x="65" y="82" textAnchor="middle" fontSize="10" fill="#6b705f">{sub}</text>
     </svg>
@@ -92,8 +93,8 @@ export function Bar({ label, value, max, color, unit = 'g' }: { label: string; v
 
 export function PageTitle({ title, sub, right }: { title: string; sub?: string; right?: ReactNode }) {
   return (
-    <div className="flex items-end justify-between gap-3 mb-5 rise">
-      <div><h1 className="text-3xl sm:text-4xl font-semibold text-forest-dark">{title}</h1>{sub && <p className="text-muted mt-1">{sub}</p>}</div>
+    <div className="flex items-end justify-between gap-3 mb-5">
+      <div className="min-w-0"><h1 className="text-[1.9rem] leading-tight sm:text-4xl text-forest-dark">{title}</h1>{sub && <p className="text-muted mt-1 text-[15px]">{sub}</p>}</div>
       {right}
     </div>
   )
@@ -110,3 +111,58 @@ export const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
 export const WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag']
 export const parseISO = (iso: string) => new Date(iso + 'T00:00:00')
 export const dateLabel = (iso: string) => parseISO(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
+
+
+/** Segmentierte Auswahl (z. B. Tag/Woche/Monat). */
+export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { id: T; label: string }[]; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex rounded-full bg-moss/70 p-1 gap-1">
+      {options.map(o => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
+          className={cx('rounded-full px-4 min-h-10 text-sm font-semibold transition', value === o.id ? 'bg-forest text-white shadow-sm' : 'text-forest-dark')}>{o.label}</button>
+      ))}
+    </div>
+  )
+}
+
+/** Kachel mit Symbol (Schnellaktionen, Menüeinträge). */
+export function Tile({ icon, label, sub, onClick, tone = 'default' }: { icon: IconName; label: string; sub?: string; onClick: () => void; tone?: 'default' | 'accent' }) {
+  return (
+    <button onClick={onClick} className={cx('flex flex-col items-start gap-2 rounded-[1.4rem] border p-4 text-left min-h-24 transition active:scale-[.98]', tone === 'accent' ? 'bg-forest text-white border-forest shadow-(--shadow-lift)' : 'bg-paper border-line shadow-(--shadow-card) hover:shadow-(--shadow-lift)')}>
+      <span className={cx('h-10 w-10 rounded-2xl grid place-items-center', tone === 'accent' ? 'bg-white/15' : 'bg-moss text-forest')}><Icon name={icon} size={22} /></span>
+      <span className="font-semibold leading-tight">{label}</span>
+      {sub && <span className={cx('text-xs -mt-1', tone === 'accent' ? 'text-white/80' : 'text-muted')}>{sub}</span>}
+    </button>
+  )
+}
+
+/** Listenzeile für Menüs (Mehr). */
+export function MenuRow({ icon, label, sub, onClick }: { icon: IconName; label: string; sub?: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="w-full flex items-center gap-3.5 px-4 min-h-16 text-left active:bg-moss/50">
+      <span className="h-10 w-10 rounded-2xl bg-moss text-forest grid place-items-center shrink-0"><Icon name={icon} size={21} /></span>
+      <span className="flex-1 min-w-0"><span className="block font-semibold">{label}</span>{sub && <span className="block text-sm text-muted truncate">{sub}</span>}</span>
+      <Icon name="chevronRight" size={20} className="text-muted shrink-0" />
+    </button>
+  )
+}
+
+export function SectionHead({ title, action }: { title: string; action?: { label: string; onClick: () => void } }) {
+  return (
+    <div className="flex items-baseline justify-between mb-2.5 mt-1">
+      <h2 className="text-xl">{title}</h2>
+      {action && <button onClick={action.onClick} className="text-sm font-semibold text-forest inline-flex items-center gap-0.5 min-h-9">{action.label}<Icon name="chevronRight" size={16} /></button>}
+    </div>
+  )
+}
+
+export function EmptyState({ icon, title, text, action }: { icon: IconName; title: string; text: string; action?: ReactNode }) {
+  return (
+    <div className="text-center rounded-[1.5rem] border border-dashed border-sand bg-paper/60 px-6 py-10">
+      <span className="mx-auto h-14 w-14 rounded-full bg-moss text-forest grid place-items-center mb-3"><Icon name={icon} size={28} /></span>
+      <h3 className="text-xl mb-1">{title}</h3>
+      <p className="text-muted max-w-sm mx-auto mb-4">{text}</p>
+      {action}
+    </div>
+  )
+}

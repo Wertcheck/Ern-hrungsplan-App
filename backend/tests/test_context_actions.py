@@ -139,7 +139,7 @@ def test_tool_schema_inlined():
     assert "$ref" not in s and "$defs" not in s and "oneOf" not in s and "discriminator" not in s
     assert t.parameters["required"] == ["proposals"]
     kinds = {x["properties"]["type"]["const"] for x in t.parameters["properties"]["proposals"]["items"]["anyOf"]}
-    assert kinds == ACTION_TYPES and len(kinds) == 17
+    assert kinds == ACTION_TYPES and len(kinds) == 18
     assert not any("allerg" in k for k in kinds)
     # Mindestrechte: KI darf keine Stammdaten, Lebensmittel/Naehrwerte, Rezepte bearbeiten oder den Kalorienmodus setzen
     assert not kinds & {"update_user_profile", "add_food", "remove_food", "update_recipe", "set_calorie_mode"}
@@ -222,3 +222,22 @@ def test_context_day_target_and_macro_goals_rendered():
     assert "Tagesziel (einmalig) 4000 kcal" in t and "Eigene Makroziele" in t and "180" in t
     with pytest.raises(ValidationError):
         ctx(macro_goals_g={"protein_g": 1, "evil": 2})
+
+
+def test_pantry_context_rendered_and_limited():
+    c = ctx(pantry=["Skyr (natur)", "Brokkoli"])
+    text = render_context(c)
+    assert "Kühlschrank" in text and "Skyr (natur)" in text
+    with pytest.raises(ValidationError):
+        ctx(pantry=["x"] * 101)
+
+
+def test_update_pantry_action_validated():
+    ok, bad = validate_proposals([
+        {"type": "update_pantry", "op": "add", "food_name": "Skyr"},
+        {"type": "update_pantry", "op": "explode", "food_name": "Skyr"},
+        {"type": "update_pantry", "op": "add", "food_name": "x", "kcal": 99},
+    ], ctx())
+    assert len(ok) == 2 and all(o["op"] == "add" for o in ok)
+    assert len(bad) == 1
+    assert all("kcal" not in o for o in ok)  # unbekannte Felder (z. B. erfundene Nährwerte) werden nicht durchgereicht

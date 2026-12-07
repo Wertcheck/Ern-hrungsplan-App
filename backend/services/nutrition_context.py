@@ -136,6 +136,7 @@ class NutritionContext(_M):
     recipe_catalog: list[CatalogRecipe] = Field(default_factory=list, max_length=80)
     food_catalog: list[S200] = Field(default_factory=list, max_length=250)
     shopping: list[ShoppingItem] = Field(default_factory=list, max_length=100)
+    pantry: list[S200] = Field(default_factory=list, max_length=100)
     progress: Progress | None = None
     nutrient_gaps: list[NutrientGap] = Field(default_factory=list, max_length=30)
 
@@ -273,6 +274,8 @@ def _other_sections(ctx: NutritionContext) -> list[Section]:
         out.append(("Rezeptkatalog (nur diese recipe_id sind erlaubt)", lines))
     if ctx.shopping:
         out.append(("Einkaufsliste", [f"- {s.name}" + (f" ({_n(s.grams)} g)" if s.grams is not None else "") for s in ctx.shopping]))
+    if ctx.pantry:
+        out.append(("Kühlschrank (vorhandene Lebensmittel, nur Vorhandensein, keine Mengen)", [f"- {p}" for p in ctx.pantry]))
     if ctx.progress:
         lines = []
         if ctx.progress.weights:

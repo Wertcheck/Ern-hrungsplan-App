@@ -93,14 +93,15 @@ export const aiSchema = z.object({
 
 export const changeLogSchema = z.array(z.object({
   id: str(80), ts: str(60), label: str(200), source: z.enum(['user', 'assistant']), undone: z.boolean().optional(),
-  patches: z.array(z.object({ key: z.enum(['profile', 'prefs', 'shopping', 'weights', 'eaten', 'plan', 'recipes', 'foods']), before: z.unknown() })).max(8),
+  patches: z.array(z.object({ key: z.enum(['profile', 'prefs', 'shopping', 'weights', 'eaten', 'plan', 'recipes', 'foods', 'pantry']), before: z.unknown() })).max(8),
 })).max(25)
 
 export const weightsSchema = z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), kg: num(30, 300) })).max(5000)
+export const pantrySchema = z.array(z.string().min(1).max(80)).max(300)
 export const eatenSchema = z.record(z.string(), z.boolean())
 
 /** Abschnitte des Zustands; jeder wird einzeln validiert (siehe persistence.ts). */
 export const SECTION_SCHEMAS = {
   profile: profileSchema, prefs: prefsSchema, foods: z.array(foodSchema).max(5000), recipes: z.array(recipeSchema).max(5000),
-  plan: planSchema.nullable(), shopping: shoppingSchema, weights: weightsSchema, eaten: eatenSchema, ai: aiSchema, changeLog: changeLogSchema,
+  plan: planSchema.nullable(), shopping: shoppingSchema, weights: weightsSchema, pantry: pantrySchema, eaten: eatenSchema, ai: aiSchema, changeLog: changeLogSchema,
 } as const

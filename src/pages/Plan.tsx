@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store'
-import { Btn, Card, Chip, Notice, PageTitle, Sheet, fmt, todayISO, WEEKDAYS, WEEKDAYS_LONG, dateLabel, parseISO, cx } from '../ui/kit'
+import { Btn, Card, Chip, Notice, PageTitle, Segmented, Sheet, fmt, todayISO, WEEKDAYS, WEEKDAYS_LONG, dateLabel, parseISO, cx } from '../ui/kit'
+import { Icon } from '../ui/Icon'
 import { PERIODS, alternativesFor, dayTotals, generatePlan, targetFor } from '../domain/planner'
 import { macroShares, mealMacros } from '../domain/nutrition'
 import { addMeal, removeMeal, setFactor, swapMeal } from '../domain/planops'
@@ -64,11 +65,9 @@ export function PlanPage() {
   return (
     <div>
       <PageTitle title="Dein Ernährungsplan" sub={`${plan.days.length} Tage · Ziel ${fmt(plan.kcalTarget)} kcal · ${plan.persons} Person(en)`}
-        right={<Btn variant="soft" onClick={() => setConfirmNew(true)}>↻ Neu generieren</Btn>} />
+        right={<Btn variant="soft" className="shrink-0 !px-4" onClick={() => setConfirmNew(true)}><Icon name="refresh" size={18} />Neu generieren</Btn>} />
 
-      <div className="flex gap-2 mb-4" role="tablist" aria-label="Ansicht">
-        {(['tag', 'woche', 'monat'] as View[]).map(v => <Chip key={v} active={view === v} onClick={() => setView(v)}>{{ tag: 'Tag', woche: 'Woche', monat: 'Monat' }[v]}</Chip>)}
-      </div>
+      <div className="mb-4"><Segmented label="Ansicht" value={view} onChange={setView} options={[{ id: 'tag', label: 'Tag' }, { id: 'woche', label: 'Woche' }, { id: 'monat', label: 'Monat' }]} /></div>
 
       {view === 'tag' && (
         <>
@@ -84,9 +83,9 @@ export function PlanPage() {
             })}
           </div>
           <div className="flex items-center justify-between my-3">
-            <button aria-label="Vorheriger Tag" disabled={idx === 0} onClick={() => go(-1)} className="h-10 w-10 rounded-full bg-paper border border-sand disabled:opacity-30">‹</button>
+            <button aria-label="Vorheriger Tag" disabled={idx === 0} onClick={() => go(-1)} className="h-10 w-10 rounded-full bg-paper border border-sand disabled:opacity-30 grid place-items-center"><Icon name="chevronLeft" size={20} /></button>
             <h2 className="text-2xl font-semibold">{WEEKDAYS_LONG[parseISO(day.date).getDay()]}, {dateLabel(day.date)}</h2>
-            <button aria-label="Nächster Tag" disabled={idx === plan.days.length - 1} onClick={() => go(1)} className="h-10 w-10 rounded-full bg-paper border border-sand disabled:opacity-30">›</button>
+            <button aria-label="Nächster Tag" disabled={idx === plan.days.length - 1} onClick={() => go(1)} className="h-10 w-10 rounded-full bg-paper border border-sand disabled:opacity-30 grid place-items-center"><Icon name="chevronRight" size={20} /></button>
           </div>
           <div className="grid lg:grid-cols-3 gap-4 [&>*]:min-w-0">
             <div className="lg:col-span-2 space-y-3">
@@ -108,15 +107,15 @@ export function PlanPage() {
                     <div className="text-right shrink-0">
                       <div className="rounded-full bg-moss px-3 py-1 text-sm font-medium text-forest-dark">≈ {fmt(mealKcal(m))} kcal</div>
                       <div className="flex gap-1 mt-2 justify-end">
-                        <button title="Gegessen" aria-label="Als gegessen markieren" aria-pressed={!!state.eaten[m.id]} onClick={() => update(s => ({ ...s, eaten: { ...s.eaten, [m.id]: !s.eaten[m.id] } }))} className={cx('h-9 w-9 rounded-full border', state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'bg-paper border-sand')}>✓</button>
-                        <button title="Austauschen" aria-label="Mahlzeit austauschen" onClick={() => setSwap({ date: day.date, id: m.id })} className="h-9 w-9 rounded-full border border-sand bg-paper">⇄</button>
-                        <button title="Löschen" aria-label="Mahlzeit löschen" onClick={() => patch(p => removeMeal(p, day.date, m.id))} className="h-9 w-9 rounded-full border border-sand bg-paper">🗑</button>
+                        <button title="Gegessen" aria-label="Als gegessen markieren" aria-pressed={!!state.eaten[m.id]} onClick={() => update(s => ({ ...s, eaten: { ...s.eaten, [m.id]: !s.eaten[m.id] } }))} className={cx('h-10 w-10 rounded-full border grid place-items-center', state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'bg-paper border-sand text-forest')}><Icon name="check" size={19} /></button>
+                        <button title="Austauschen" aria-label="Mahlzeit austauschen" onClick={() => setSwap({ date: day.date, id: m.id })} className="h-10 w-10 rounded-full border border-sand bg-paper text-forest grid place-items-center"><Icon name="refresh" size={18} /></button>
+                        <button title="Löschen" aria-label="Mahlzeit löschen" onClick={() => patch(p => removeMeal(p, day.date, m.id))} className="h-10 w-10 rounded-full border border-sand bg-paper text-muted grid place-items-center"><Icon name="trash" size={18} /></button>
                       </div>
                     </div>
                   </Card>
                 )
               })}
-              <Btn variant="ghost" onClick={() => setAdd({ date: day.date })}>+ Mahlzeit ergänzen</Btn>
+              <Btn variant="ghost" onClick={() => setAdd({ date: day.date })}><Icon name="plus" size={18} />Mahlzeit ergänzen</Btn>
             </div>
             <div className="space-y-3">
               <Card>
@@ -218,9 +217,9 @@ function WeekView({ days, sel, onPick, target }: { days: PlanDay[]; sel: string;
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <button className="h-10 w-10 rounded-full bg-paper border border-sand disabled:opacity-30" disabled={wk === 0} onClick={() => setWk(wk - 1)} aria-label="Vorherige Woche">‹</button>
+        <button className="h-10 w-10 rounded-full bg-paper border border-sand disabled:opacity-30" disabled={wk === 0} onClick={() => setWk(wk - 1)} aria-label="Vorherige Woche"><Icon name="chevronLeft" size={20} className="mx-auto" /></button>
         <b>Woche {wk + 1} von {weeks}</b>
-        <button className="h-10 w-10 rounded-full bg-paper border border-sand disabled:opacity-30" disabled={wk >= weeks - 1} onClick={() => setWk(wk + 1)} aria-label="Nächste Woche">›</button>
+        <button className="h-10 w-10 rounded-full bg-paper border border-sand disabled:opacity-30" disabled={wk >= weeks - 1} onClick={() => setWk(wk + 1)} aria-label="Nächste Woche"><Icon name="chevronRight" size={20} className="mx-auto" /></button>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
         {slice.map(d => {
