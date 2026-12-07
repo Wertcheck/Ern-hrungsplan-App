@@ -9,8 +9,8 @@ const LEVEL = { error: { label: 'Wichtig', cls: 'bg-danger/10 text-danger border
 
 type Act = { label: string; to: string }
 const ACTIONS: Record<PlanIssueCode, Act[]> = {
-  'kcal-dev': [{ label: 'Mahlzeiten pro Tag ändern', to: 'einstellungen/profil' }, { label: 'Kalorienziel prüfen', to: 'einstellungen/profil' }, { label: 'Plan neu berechnen', to: 'plan' }],
-  'portion-range': [{ label: 'Mahlzeiten pro Tag ändern', to: 'einstellungen/profil' }, { label: 'Eigenes Rezept anlegen', to: 'rezepte' }, { label: 'Plan neu berechnen', to: 'plan' }],
+  'kcal-dev': [{ label: 'Mahlzeiten & Kalorienziel im Profil', to: 'einstellungen/profil' }, { label: 'Zum Plan (neu generieren)', to: 'plan' }],
+  'portion-range': [{ label: 'Mahlzeiten im Profil ändern', to: 'einstellungen/profil' }, { label: 'Eigenes Rezept anlegen', to: 'rezepte' }],
   'slot-missing': [{ label: 'Ernährungseinstellungen', to: 'einstellungen/ernaehrung' }, { label: 'Rezepte ansehen', to: 'rezepte' }],
   rejected: [{ label: 'Zum Plan', to: 'plan' }, { label: 'Ernährungseinstellungen', to: 'einstellungen/ernaehrung' }],
   oil: [{ label: 'Öl-Einstellungen', to: 'einstellungen/ernaehrung' }],
@@ -36,6 +36,7 @@ export function PlanStatusButton({ go }: { go: (p: string) => void }) {
         <Icon name={top === 'info' ? 'info' : 'alert'} size={22} />
         <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-forest-dark text-white text-[11px] font-semibold grid place-items-center tnum">{issues.length}</span>
       </button>
+      {top === 'error' && <span className="sr-only" role="status">Der Plan hat wichtige Hinweise ({issues.length}).</span>}
       {open && (
         <Sheet title="Hinweise zu deinem Plan" onClose={() => setOpen(false)}>
           <ul className="space-y-3">

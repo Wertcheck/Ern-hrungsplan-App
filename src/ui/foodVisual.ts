@@ -1,16 +1,19 @@
 import type { Food, Recipe } from '../domain/types'
 
 /** Symbol je Lebensmittel (Schlüsselwörter, erster Treffer gewinnt). Es sind Zutaten-Symbole, keine Gerichtsfotos. */
+/** Wortanfang (Umlaute/ß zählen als Buchstaben): „reis“ trifft Reis/Reisnudeln, nicht Preiselbeeren. */
+const W = (src: string) => new RegExp(`(?<![a-zäöüß])(?:${src})`, 'i')
 const RULES: [RegExp, string][] = [
-  [/hähnchen|huhn|pute/i, '🍗'], [/rind|steak|hack/i, '🥩'], [/schwein|schinken|speck/i, '🥓'], [/lachs|forelle|dorsch|kabeljau|thunfisch|sardine|fisch/i, '🐟'], [/garnele/i, '🦐'],
-  [/ei\b|hühnerei/i, '🥚'], [/skyr|joghurt|quark|frischkäse|sahne/i, '🥛'], [/feta|parmesan|gouda|käse/i, '🧀'],
-  [/hafer(flocken)?$|haferflocken|hirse|quinoa|buchweizen/i, '🌾'], [/reis/i, '🍚'], [/nudel/i, '🍝'], [/brot/i, '🍞'],
-  [/linse|kichererbse|bohne|erbse/i, '🫘'], [/tofu/i, '🧈'], [/drink|milch/i, '🥛'],
-  [/walnuss|mandel|haselnuss|macadamia|nuss/i, '🥜'], [/chia|lein|sonnenblumen|kürbiskern/i, '🌱'], [/erdnuss/i, '🥜'],
-  [/blaubeere|himbeere|erdbeere|beere/i, '🫐'], [/apfel/i, '🍎'], [/birne/i, '🍐'], [/banane/i, '🍌'], [/mango/i, '🥭'], [/kiwi/i, '🥝'], [/zitrone/i, '🍋'], [/rosine/i, '🍇'], [/avocado/i, '🥑'],
-  [/tomate|passata/i, '🍅'], [/gurke/i, '🥒'], [/paprika/i, '🫑'], [/brokkoli|blumenkohl|zucchini|lauch|fenchel|spargel|spinat|rucola|feldsalat/i, '🥦'],
-  [/karotte/i, '🥕'], [/kartoffel/i, '🥔'], [/süßkartoffel/i, '🍠'], [/zwiebel|knoblauch/i, '🧅'], [/champignon|pilz/i, '🍄'], [/aubergine/i, '🍆'], [/kürbis/i, '🎃'], [/rote bete/i, '🫜'],
-  [/kokos/i, '🥥'], [/oliven/i, '🫒'], [/honig|ahorn/i, '🍯'],
+  [W('kokos'), '🥥'], [W('[a-zäöüß]*drink|[a-zäöüß]*milch'), '🥛'], [W('süßkartoffel'), '🍠'], [W('kartoffel'), '🥔'], [W('melone'), '🍈'], [W('tofu|sojadrink|sojabohne'), '🫘'],
+  [W('hähnchen|huhn|pute'), '🍗'], [W('rind|steak|hack'), '🥩'], [W('schwein|schinken|speck'), '🥓'], [W('lachs|forelle|dorsch|kabeljau|thunfisch|sardine|fisch'), '🐟'], [W('garnele'), '🦐'],
+  [W('(hühner)?ei(er|gelb|klar|weiß)?(?![a-zäöüß])'), '🥚'], [W('skyr|joghurt|quark|frischkäse|sahne'), '🥛'], [W('feta|parmesan|gouda|käse'), '🧀'],
+  [W('hafer|hirse|quinoa|buchweizen'), '🌾'], [W('reis'), '🍚'], [W('nudel'), '🍝'], [W('roggen|brot'), '🍞'],
+  [W('linse|kichererbse|bohne|erbse'), '🫘'],
+  [W('walnuss|walnüsse|mandel|haselnuss|haselnüsse|macadamia|nuss|nüsse|pistazie|erdnuss|erdnüsse'), '🥜'], [W('chia|lein|sonnenblumen|kürbiskern'), '🌱'],
+  [W('blaubeere|himbeere|erdbeere|beere'), '🫐'], [W('apfel(?!essig)'), '🍎'], [W('birne'), '🍐'], [W('banane'), '🍌'], [W('mango'), '🥭'], [W('kiwi'), '🥝'], [W('zitrone'), '🍋'], [W('rosine'), '🍇'], [W('avocado'), '🥑'],
+  [W('tomate|passata'), '🍅'], [W('gurke|zucchini'), '🥒'], [W('paprika(?!pulver)'), '🫑'], [W('brokkoli|blumenkohl'), '🥦'],
+  [W('karotte'), '🥕'], [W('zwiebel|knoblauch'), '🧅'], [W('champignon|pilz'), '🍄'], [W('aubergine'), '🍆'], [W('kürbis(?!kern)'), '🎃'],
+  [W('oliven'), '🫒'], [W('honig|ahorn'), '🍯'],
 ]
 const BY_CATEGORY: Record<string, string> = { gemuese: '🥬', obst: '🍎', fleisch: '🍗', fisch: '🐟', milch: '🥛', getreide: '🌾', nuesse: '🥜', sonstige: '🍽️', getraenke: '🥛' }
 /** Zutaten, die ein Gericht nicht prägen (Würze, Öl, Brühe …). */

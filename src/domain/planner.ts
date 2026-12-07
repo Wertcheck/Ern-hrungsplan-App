@@ -403,7 +403,7 @@ function portionCause(plan: Plan, ctx: PlanContext, days: DayTotals[]): string {
   const reach = need > FACTOR_MAX + 1e-9
     ? `Dafür wären im Schnitt ${nf(need, 2)}× Portionen nötig. Der Planer begrenzt Portionen auf höchstens ${nf(FACTOR_MAX, 1)}× (und je Zutat auf plausible Höchstmengen), damit keine unrealistischen Mengen entstehen – deshalb bleibt das Ziel unerreicht.`
     : `Dafür sind im Schnitt ${nf(need, 2)}× Portionen nötig (empfohlen: ${nf(PREF_MIN, 2)}×–${nf(PREF_MAX, 1)}×, erlaubt bis ${nf(FACTOR_MAX, 1)}×).`
-  return `Dein Ziel liegt bei Ø ${nf(avgTarget)} kcal pro Tag. Die gewählten Rezepte liefern bei normaler Portion (1×) zusammen nur ≈ ${nf(avgBase)} kcal pro Tag. ${reach} Größte geplante Portion: ${nf(maxF, 2)}×. Über alle Tage gemessen: max. Abweichung ${nf(Math.max(...days.map(d => Math.abs(d.devPct))), 0)} %.`
+  return `Dein Ziel liegt bei Ø ${nf(avgTarget)} kcal pro Tag. Die gewählten Rezepte liefern bei normaler Portion (1×) zusammen ${avgBase < avgTarget ? 'nur ' : ''}≈ ${nf(avgBase)} kcal pro Tag${avgBase < avgTarget ? '' : ' – mehr als dein Ziel'}. ${reach} Größte geplante Portion: ${nf(maxF, 2)}×. Über alle Tage gemessen: max. Abweichung ${nf(Math.max(...days.map(d => Math.abs(d.devPct))), 0)} %.`
 }
 
 export function analyzePlan(plan: Plan, ctx: PlanContext, mealCount: 3 | 4 | 5 = 3): PlanAnalysis {

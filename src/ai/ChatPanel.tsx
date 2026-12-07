@@ -115,9 +115,9 @@ export function ChatPanel() {
       {showStatus && (
         <div id="ai-status" className="px-4 py-3 border-b border-line bg-paper text-sm space-y-1.5" data-testid="ai-status-detail">
           {cloud
-            ? <p><b>Cloud-KI verfügbar:</b> {PROVIDER_LABEL[provider ?? ''] ?? provider} · {ai.status?.model}. Änderungen prüft immer die Engine, du bestätigst.</p>
+            ? <p><b>Cloud-KI verfügbar:</b> {PROVIDER_LABEL[provider ?? ''] ?? provider} · {ai.status?.model}. Änderungen prüft immer die Engine (Vorschau, Änderungsprotokoll, Rückgängig).</p>
             : <><p><b>Lokaler Berater (ohne KI).</b> Cloud-KI ist gerade nicht aktiv{ai.modeReason ? `: ${ai.modeReason}` : ''}.</p>
-              <p className="text-muted">Einfache Fragen und Befehle beantwortet die App weiterhin lokal mit ihrer Ernährungs-Engine; Änderungen laufen wie immer über Vorschau und Bestätigung.</p></>}
+              <p className="text-muted">Einfache Fragen und Befehle beantwortet die App weiterhin lokal mit ihrer Ernährungs-Engine; Änderungen laufen wie immer über die Engine mit Änderungsprotokoll und Rückgängig.</p></>}
           <button className="text-forest underline min-h-10" onClick={() => { ai.setOpen(false); location.hash = '#/einstellungen/server' }}>KI &amp; Server einstellen</button>
         </div>
       )}

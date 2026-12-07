@@ -90,7 +90,7 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
         <SectionHead title="Meine Ernährung" action={{ label: 'Ändern', onClick: () => go('einstellungen/ernaehrung') }} />
         <Card className="!p-0 divide-y divide-line overflow-hidden text-sm">
           <div>
-            <button onClick={() => setRestrOpen(o => !o)} aria-expanded={restrOpen} aria-controls="restr-list" className="w-full flex justify-between gap-3 px-4 min-h-12 items-center text-left active:bg-moss/50">
+            <button disabled={!restr.length} onClick={() => setRestrOpen(o => !o)} aria-expanded={restrOpen} aria-controls="restr-list" className="w-full disabled:active:bg-transparent flex justify-between gap-3 px-4 min-h-12 items-center text-left active:bg-moss/50">
               <span className="font-medium">Unverträglichkeiten</span>
               <span className="flex items-center gap-2 text-muted">{restr.length ? <span className="rounded-full bg-moss text-forest-dark px-2.5 py-0.5 text-xs font-semibold tnum">{restr.length}</span> : 'keine'}
                 {restr.length > 0 && <Icon name="chevronDown" size={18} className={restrOpen ? 'rotate-180 transition' : 'transition'} />}</span>
