@@ -433,7 +433,7 @@ def test_cors(mk):
     c, _ = mk()
     ok = c.options("/api/ai/status", headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"})
     assert ok.headers["access-control-allow-origin"] == "http://localhost:5173"
-    assert "PUT" in ok.headers["access-control-allow-methods"] and "DELETE" not in ok.headers["access-control-allow-methods"]
+    assert "PUT" in ok.headers["access-control-allow-methods"] and "DELETE" in ok.headers["access-control-allow-methods"]  # DELETE fuer Sync
     bad = c.options("/api/ai/status", headers={"Origin": "http://evil.example", "Access-Control-Request-Method": "GET"})
     assert "access-control-allow-origin" not in bad.headers
     g = c.get("/api/health", headers={"Origin": "http://evil.example"})

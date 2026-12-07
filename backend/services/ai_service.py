@@ -19,13 +19,16 @@ from ..ai.providers.base_provider import (
     ProviderTimeout,
     StopEvent,
     TextDelta,
+    SttNotSupported,
     ToolCall,
+    TranscriptionRequest,
     UsageEvent,
 )
 from ..config.settings import Settings
 from ..errors import ApiError
 from ..schemas import ChatRequest
 from ..security import redact
+from .audio import inspect_audio
 from .action_validator import TOOL_NAME, propose_actions_tool, validate_proposals
 from .nutrition_context import render_context
 from .rate_limiter import SlidingWindowLimiter
@@ -34,6 +37,8 @@ from .usage_ledger import UsageLedger
 
 log = logging.getLogger(__name__)
 
+_STT_STATUS = {"provider_auth_error": 502, "provider_rate_limited": 429, "provider_unavailable": 503,
+               "provider_timeout": 504, "provider_bad_request": 400, "provider_refusal": 422}
 SseEvent = tuple[str, dict]
 ProviderFactory = Callable[[str, Settings], BaseProvider]
 
@@ -189,6 +194,7 @@ class AiService:
         self.ledger = ledger
         self.limiter = limiter
         self.provider_factory = provider_factory or registry.create_provider
+        self.stt_limiter = SlidingWindowLimiter(settings.rate_limit_per_min)  # eigener Topf: Sprachbefehl = STT + Chat
 
     # ---------------------------------------------------------------- Hilfen
     def is_configured(self, name: str) -> bool:
@@ -226,6 +232,46 @@ class AiService:
             if fb_model:
                 candidates.append(Candidate(fb, fb_model))
         return PreparedChat(self, chat, cfg, candidates)
+
+    # ---------------------------------------------------------------- Transkription
+    async def transcribe(self, data: bytes, content_type: str | None, language: str, rate_key: str,
+                         provider_override: str | None = None) -> dict:
+        cfg = self.store.load()
+        if not cfg.enabled:
+            raise ApiError(403, "ai_disabled", "KI-Funktionen sind deaktiviert. Aktiviere sie in den KI-Einstellungen.")
+        name = provider_override or cfg.provider
+        if name == "anthropic":
+            raise ApiError(501, "stt_not_supported",
+                           "Anthropic bietet keine Audio-Transkription an. Waehle OpenAI fuer die Spracheingabe.")
+        s = self.settings
+        info = inspect_audio(data, content_type, s.stt_max_bytes, s.stt_max_seconds)
+        retry = self.stt_limiter.check(rate_key)
+        if retry is not None:
+            raise ApiError(429, "rate_limited", "Zu viele Anfragen. Bitte kurz warten.", {"Retry-After": str(retry)})
+        if not self.is_configured(name):
+            raise ApiError(503, "provider_not_configured",
+                           f"Anbieter '{name}' ist nicht konfiguriert (API-Schluessel in backend/.env eintragen).")
+        usage = self.ledger.month_summary(cfg.monthly_limit_usd)
+        if cfg.block_on_limit and usage["limit_reached"]:
+            raise ApiError(402, "cost_limit_reached", "Das monatliche Kostenlimit ist erreicht.")
+        model = "mock-1" if name == "mock" else s.stt_model
+        req = TranscriptionRequest(model=model, audio=data, filename=info.filename, content_type=info.content_type,
+                                   language=language, timeout_s=s.request_timeout_s)
+        try:
+            async with asyncio.timeout(s.request_timeout_s + 5):
+                res = await self.provider_factory(name, s).transcribe(req)
+        except SttNotSupported:
+            raise ApiError(501, "stt_not_supported", f"Anbieter '{name}' unterstuetzt keine Audio-Transkription.") from None
+        except ProviderError as e:
+            raise ApiError(_STT_STATUS.get(e.code, 502), e.code, redact(e.message)) from None
+        except TimeoutError:
+            raise ApiError(504, "provider_timeout", "Zeitueberschreitung bei der Anfrage an den KI-Anbieter.") from None
+        except Exception as e:
+            log.error("Unerwarteter Fehler bei der Transkription: %s", type(e).__name__)
+            raise ApiError(500, "internal_error", "Interner Fehler.") from None
+        seconds = res.audio_seconds if res.audio_seconds is not None else info.seconds
+        self.ledger.record_stt(name, model, seconds, s.stt_price_per_minute_usd, res.input_tokens, res.output_tokens)
+        return {"text": res.text, "provider": name, "model": model}
 
     # ---------------------------------------------------------------- Admin
     def status(self) -> dict:

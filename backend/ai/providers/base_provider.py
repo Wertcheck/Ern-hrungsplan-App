@@ -51,6 +51,30 @@ class StopEvent:
     reason: str
 
 
+@dataclass
+class TranscriptionRequest:
+    """Audio nur im Speicher; wird nie gespeichert oder geloggt."""
+
+    model: str
+    audio: bytes
+    filename: str  # vom Server aus dem erkannten Format abgeleitet, nie vom Client
+    content_type: str
+    language: str = "de"
+    timeout_s: float = 60.0
+
+
+@dataclass
+class TranscriptionResult:
+    text: str
+    audio_seconds: float | None = None
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+class SttNotSupported(Exception):
+    """Der Provider bietet keine Audio-Transkription an."""
+
+
 ProviderEvent = TextDelta | ToolCall | UsageEvent | StopEvent
 
 
@@ -127,6 +151,10 @@ class BaseProvider(ABC):
     @abstractmethod
     def stream(self, request: ProviderRequest) -> AsyncIterator[ProviderEvent]:
         """Async-Generator: liefert Ereignisse; schliesst bei aclose() den SDK-Stream."""
+
+    async def transcribe(self, request: TranscriptionRequest) -> TranscriptionResult:
+        """Audio -> Text. Standard: nicht unterstuetzt (z. B. Anthropic hat keine Audio-Eingabe)."""
+        raise SttNotSupported()
 
     @abstractmethod
     async def list_models(self) -> list[ModelInfo]: ...

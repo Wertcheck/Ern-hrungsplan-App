@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import logging
 
 from fastapi import FastAPI, Request
@@ -11,7 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .api import ai_admin, chat, health
+from .api import ai_admin, auth, chat, health, sync, transcribe
 from .config.settings import Settings
 from .container import Container
 from .errors import ApiError
@@ -19,6 +20,7 @@ from .security import install_log_redaction, set_known_secrets
 from .services.ai_service import AiService, ProviderFactory
 from .services.rate_limiter import SlidingWindowLimiter
 from .services.settings_store import SettingsStore
+from .services.sync_store import SyncStore
 from .services.usage_ledger import UsageLedger
 
 log = logging.getLogger(__name__)
@@ -27,9 +29,10 @@ log = logging.getLogger(__name__)
 class BodyLimitMiddleware:
     """Begrenzt Request-Bodies (413). Puffert max. max_body_bytes."""
 
-    def __init__(self, app, max_bytes: int):
+    def __init__(self, app, max_bytes: int, path_limits: dict[str, int] | None = None):
         self.app = app
         self.max = max_bytes
+        self.path_limits = path_limits or {}  # exakter Pfad -> groesseres Limit (nur fuer diese Routen)
 
     async def _reject(self, send):
         body = b'{"error":{"code":"payload_too_large","message":"Anfrage zu gross."}}'
@@ -40,10 +43,11 @@ class BodyLimitMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
             return await self.app(scope, receive, send)
+        limit = self.path_limits.get(scope.get("path", ""), self.max)
         for k, v in scope["headers"]:
             if k == b"content-length":
                 try:
-                    if int(v) > self.max:
+                    if int(v) > limit:
                         return await self._reject(send)
                 except ValueError:
                     return await self._reject(send)
@@ -54,7 +58,7 @@ class BodyLimitMiddleware:
             if msg["type"] == "http.disconnect":
                 return
             total += len(msg.get("body", b""))
-            if total > self.max:
+            if total > limit:
                 return await self._reject(send)
             chunks.append(msg.get("body", b""))
             if not msg.get("more_body"):
@@ -71,6 +75,50 @@ class BodyLimitMiddleware:
         await self.app(scope, replay, send)
 
 
+PUBLIC_PATHS = {"/api/health", "/api/auth/status"}
+
+
+class AuthMiddleware:
+    """Bearer-Token-Pruefung fuer alle Pfade ausser PUBLIC_PATHS (und CORS-Preflight). Setzt request.state.user."""
+
+    def __init__(self, app, users: dict[str, str]):
+        self.app = app
+        self.users = users  # Name -> Token; leer = Auth aus (nur Loopback, siehe Settings)
+
+    def _identify(self, scope) -> str | None:
+        for k, v in scope["headers"]:
+            if k == b"authorization":
+                scheme, _, token = v.decode("latin-1").partition(" ")
+                if scheme.lower() != "bearer" or not token.strip():
+                    return None
+                cand = token.strip().encode("utf-8")
+                found = None
+                for name, tok in self.users.items():  # alle vergleichen (zeitkonstant je Vergleich)
+                    if hmac.compare_digest(cand, tok.encode("utf-8")):
+                        found = name
+                return found
+        return None
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        state = scope.setdefault("state", {})
+        if not self.users:
+            state["user"] = "local"
+            return await self.app(scope, receive, send)
+        user = self._identify(scope)
+        if user is not None:
+            state["user"] = user
+        elif scope["method"] != "OPTIONS" and scope.get("path") not in PUBLIC_PATHS:
+            body = ('{"error":{"code":"unauthorized","message":"Nicht angemeldet. Bitte Zugangs-Token pruefen."}}').encode()
+            await send({"type": "http.response.start", "status": 401,
+                        "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode()),
+                                    (b"www-authenticate", b"Bearer")]})
+            await send({"type": "http.response.body", "body": body})
+            return
+        await self.app(scope, receive, send)
+
+
 def create_app(settings: Settings | None = None, provider_factory: ProviderFactory | None = None) -> FastAPI:
     settings = settings or Settings()
     install_log_redaction()
@@ -82,15 +130,27 @@ def create_app(settings: Settings | None = None, provider_factory: ProviderFacto
     service = AiService(settings, store, ledger, limiter, provider_factory)
 
     app = FastAPI(title="Ernaehrungsplan KI-Backend", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.container = Container(settings, store, ledger, service)
+    sync_store = SyncStore(settings.data_dir, settings.sync_max_state_bytes)
+    app.state.container = Container(settings, store, ledger, service, sync_store)
 
-    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+    # Reihenfolge (innen -> aussen): Body-Limit, Auth, TrustedHost, CORS. Auth sitzt vor dem Body-Puffern
+    # (kein Upload ohne Token); CORS aussen, damit Preflight ohne Token klappt und 401 CORS-Header tragen.
+    app.add_middleware(
+        BodyLimitMiddleware,
+        max_bytes=settings.max_body_bytes,
+        path_limits={
+            "/api/ai/transcribe": settings.stt_max_bytes + 64 * 1024,  # Multipart-Overhead
+            "/api/sync/state": settings.sync_max_state_bytes + 64 * 1024,
+        },
+    )
+    app.add_middleware(AuthMiddleware, users=settings.auth_users())
+    app.add_middleware(TrustedHostMiddleware,
+                       allowed_hosts=["localhost", "127.0.0.1", "testserver", *settings.allowed_hosts])
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.allowed_origins,
-        allow_methods=["GET", "POST", "PUT"],
-        allow_headers=["Content-Type"],
+        allow_origins=list(dict.fromkeys([*settings.allowed_origins, *settings.cors_origins])),
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
         allow_credentials=False,
     )
 
@@ -115,6 +175,9 @@ def create_app(settings: Settings | None = None, provider_factory: ProviderFacto
         return JSONResponse({"error": {"code": "internal_error", "message": "Interner Fehler."}}, status_code=500)
 
     app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(sync.router)
+    app.include_router(transcribe.router)
     app.include_router(ai_admin.router)
     app.include_router(chat.router)
     return app

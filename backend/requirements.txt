@@ -4,3 +4,4 @@ pydantic>=2.8
 pydantic-settings>=2.4
 openai>=1.50
 anthropic>=0.40
+python-multipart>=0.0.20

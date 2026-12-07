@@ -19,6 +19,8 @@ from .base_provider import (
     StopEvent,
     TextDelta,
     ToolCall,
+    TranscriptionRequest,
+    TranscriptionResult,
     UsageEvent,
 )
 
@@ -126,6 +128,35 @@ class OpenAIProvider(BaseProvider):
         if refusal or finish == "content_filter":
             raise ProviderRefusal()
         yield StopEvent(finish or "stop")
+
+    async def transcribe(self, req: TranscriptionRequest) -> TranscriptionResult:
+        """Audio-Transkription ueber das SDK (audio.transcriptions). Audio nur im Speicher."""
+        kw: dict[str, Any] = {
+            "model": req.model,
+            "file": (req.filename, req.audio, req.content_type),
+            "timeout": req.timeout_s,
+        }
+        # Die offizielle Doku (developers.openai.com, Speech-to-text, abgerufen 2026-12-07) zeigt fuer gpt-transcribe nur model+file; ein
+        # language-Parameter ist dort nicht dokumentiert -> nicht senden (das Modell transkribiert in der Originalsprache). Aeltere Modelle
+        # (whisper-1/gpt-4o-*-transcribe, bis 2027-02-26 abgekuendigt) kennen ihn.
+        if req.language and not req.model.startswith("gpt-transcribe"):
+            kw["language"] = req.language
+        try:
+            resp = await self._client.audio.transcriptions.create(**kw)
+        except Exception as exc:
+            raise sdk_errors.map_sdk_error(exc, openai) from None
+        text = resp if isinstance(resp, str) else getattr(resp, "text", "")
+        usage = getattr(resp, "usage", None)
+        seconds = None
+        tin = tout = 0
+        if usage is not None:
+            kind = getattr(usage, "type", None)
+            if kind == "duration" and getattr(usage, "seconds", None) is not None:
+                seconds = float(usage.seconds)
+            elif kind == "tokens":
+                tin = int(getattr(usage, "input_tokens", 0) or 0)
+                tout = int(getattr(usage, "output_tokens", 0) or 0)
+        return TranscriptionResult(text=(text or "").strip(), audio_seconds=seconds, input_tokens=tin, output_tokens=tout)
 
     async def list_models(self) -> list[ModelInfo]:
         try:

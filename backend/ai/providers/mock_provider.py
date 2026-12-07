@@ -16,9 +16,12 @@ from .base_provider import (
     StopEvent,
     TextDelta,
     ToolCall,
+    TranscriptionRequest,
+    TranscriptionResult,
     UsageEvent,
 )
 
+MOCK_TRANSCRIPT = "Tausche das Fruehstueck am Montag"
 _MEAL = re.compile(r"date=(\S+)\s*\|\s*meal_id=(\S+)\s*\|[^|\n]*\|\s*recipe_id=(\S+)")
 _RECIPE = re.compile(r"^- recipe_id=(\S+)", re.M)
 
@@ -70,6 +73,9 @@ class MockProvider(BaseProvider):
             yield call
         yield UsageEvent(in_tokens, out_chars // 4 + 1)
         yield StopEvent("tool_use" if call else "end_turn")
+
+    async def transcribe(self, req: TranscriptionRequest) -> TranscriptionResult:
+        return TranscriptionResult(text=MOCK_TRANSCRIPT)
 
     async def list_models(self) -> list[ModelInfo]:
         return [ModelInfo(id="mock-1", display_name="Mock")]

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
 from ..schemas import ChatRequest
+from .deps import current_user
 
 router = APIRouter(prefix="/api/ai")
 
@@ -20,7 +21,9 @@ def sse(name: str, data: dict) -> str:
 async def chat(body: ChatRequest, request: Request):
     svc = request.app.state.container.service
     ip = request.client.host if request.client else "unknown"
-    prepared = svc.prepare(body, ip)  # wirft ApiError (JSON) vor dem Stream
+    # Rate-Limit pro Nutzer, wenn Authentifizierung aktiv ist; sonst pro IP
+    key = f"user:{current_user(request)}" if request.app.state.container.settings.auth_users() else ip
+    prepared = svc.prepare(body, key)  # wirft ApiError (JSON) vor dem Stream
 
     async def gen():
         events = prepared.events()

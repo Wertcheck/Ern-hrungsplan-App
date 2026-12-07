@@ -56,6 +56,28 @@ class UsageLedger:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
         return cost
 
+    def record_stt(self, provider: str, model: str, audio_seconds: float | None, price_per_minute_usd: float | None,
+                   input_tokens: int = 0, output_tokens: int = 0) -> float | None:
+        """Transkription: Kosten nur mit belegtem Preis UND bekannter Dauer, sonst None (unbekannt). Kein Audio/Text."""
+        cost = None
+        if price_per_minute_usd is not None and audio_seconds is not None:
+            cost = round(audio_seconds / 60 * price_per_minute_usd, 6)
+        row = {
+            "ts": self._now().isoformat(timespec="seconds"),
+            "kind": "stt",
+            "provider": provider,
+            "model": model,
+            "input_tokens": int(input_tokens),
+            "output_tokens": int(output_tokens),
+            "audio_seconds": round(audio_seconds, 2) if audio_seconds is not None else None,
+            "cost_usd": cost,
+        }
+        with self._lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        return cost
+
     def _rows(self) -> list[dict]:
         try:
             lines = self.path.read_text(encoding="utf-8").splitlines()
