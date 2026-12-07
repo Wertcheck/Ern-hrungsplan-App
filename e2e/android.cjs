@@ -59,7 +59,7 @@ const KEY = 'ernaehrungsplan-state-v1'
   await B.p.goto(BASE + '/'); await B.p.evaluate(() => 0)
   await B.p.goto(BASE + '/#/einstellungen')
   // Gerät B ist neu (Onboarding) → Server-Verbindung über die Einstellungen ist erst nach Onboarding erreichbar: Token direkt hinterlegen
-  await B.p.evaluate(t => localStorage.setItem('lexono-secret-backend-token', t), TOKEN); await B.p.reload()
+  await B.p.evaluate(t => localStorage.setItem('james-secret-backend-token', t), TOKEN); await B.p.reload()
   await B.p.getByRole('button', { name: /Weiter/ }).click(); await B.p.getByRole('button', { name: /Weiter/ }).click(); await B.p.getByRole('button', { name: /Fertig/ }).click()
   await B.p.goto(BASE + '/#/einstellungen'); await B.p.getByRole('heading', { name: 'Geräteabgleich' }).waitFor()
   await B.p.getByTestId('sync-now').click(); await B.p.getByText(/Konflikt|unterschiedlich|übernommen|übertragen/).first().waitFor({ timeout: 15000 })

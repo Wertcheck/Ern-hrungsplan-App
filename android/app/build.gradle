@@ -1,14 +1,14 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "de.lexono.nutrition"
+    namespace = "de.jamesnutrition.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "de.lexono.nutrition"
+        applicationId "de.jamesnutrition.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "0.9.0-test"
+        versionCode 3
+        versionName "0.9.1-test"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -20,10 +20,10 @@ android {
     // Installation, ohne Datenverlust). Für eine Veröffentlichung wird ein eigener, geheimer Schlüssel erzeugt (siehe docs/ANDROID_INSTALLATION.md).
     signingConfigs {
         testBuild {
-            storeFile file('lexono-test.jks')
-            storePassword 'lexono-test-build'
-            keyAlias 'lexono-test'
-            keyPassword 'lexono-test-build'
+            storeFile file('james-test.jks')
+            storePassword 'james-test-build'
+            keyAlias 'james-test'
+            keyPassword 'james-test-build'
         }
     }
     buildTypes {

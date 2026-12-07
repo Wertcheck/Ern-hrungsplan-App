@@ -7,7 +7,7 @@
 import { isNative } from './native'
 import { secureGet, secureRemove, secureSet } from './secureStore'
 
-const URL_KEY = 'lexono-backend-url-v1', TOKEN_KEY = 'backend-token'
+const URL_KEY = 'james-backend-url-v1', TOKEN_KEY = 'backend-token'
 
 export interface Connection { baseUrl: string | null; token: string | null }
 let state: Connection = { baseUrl: null, token: null }

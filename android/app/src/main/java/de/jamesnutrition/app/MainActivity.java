@@ -1,4 +1,4 @@
-package de.lexono.nutrition;
+package de.jamesnutrition.app;
 
 import android.os.Bundle;
 

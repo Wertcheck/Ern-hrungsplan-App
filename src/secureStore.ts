@@ -12,7 +12,7 @@ interface SecureStorePlugin {
   remove(o: { key: string }): Promise<void>
 }
 const plugin = registerPlugin<SecureStorePlugin>('SecureStore')
-const PREFIX = 'lexono-secret-'
+const PREFIX = 'james-secret-'
 const ls = (): Storage | null => { try { return localStorage } catch { return null } }
 
 export const isHardwareBacked = (): boolean => isNative()

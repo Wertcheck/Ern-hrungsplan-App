@@ -1,4 +1,4 @@
-# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.9.0-test)
+# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.9.1-test)
 
 Ausfüllen: Spalte „Ergebnis“ mit ✔ / ✘ / n.a. und kurzer Notiz (Screenshot bei ✘). **Vor dem Test:** APK installieren (`docs/ANDROID_INSTALLATION.md`). Für die Blöcke F–I wird ein eingerichtetes Backend benötigt (`docs/BACKEND_MOBIL_BETRIEB.md`). Gerät notieren: One UI-Version ____, Android ____, Akkustand ____ %.
 Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
@@ -6,7 +6,7 @@ Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
 ## A Installation und Start
 | ID | Schritt | Erwartung | Ergebnis |
 |---|---|---|---|
-| A1 | APK installieren (Quelle zulassen, Play-Protect-Hinweis bestätigen) | Installation gelingt, Symbol „Lexono Nutrition“ mit grünem Icon | |
+| A1 | APK installieren (Quelle zulassen, Play-Protect-Hinweis bestätigen) | Installation gelingt, Symbol „James Nutrition“ mit grünem Icon | |
 | A2 | App starten | Splash (Creme + Icon), dann Willkommen/Ersteinrichtung; keine Systemleisten-Überlagerung | |
 | A3 | Hoch- und Querformat, Schriftgröße 100 % und „Groß“ | Nichts abgeschnitten, kein horizontales Scrollen | |
 | A4 | Gesten-Navigation und 3-Tasten-Navigation | Untere Navigation der App nicht von Systemleiste verdeckt | |

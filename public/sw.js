@@ -1,6 +1,6 @@
 /* Service Worker: App-Hülle wird beim Installieren vorab gecacht (offlinefähig), Daten liegen lokal (localStorage).
    /api (KI-Backend) wird NIE gecacht. Bei Änderungen am Caching-Verhalten VERSION erhöhen. */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const SHELL = 'ep-shell-' + VERSION;
 const RUNTIME = 'ep-runtime-' + VERSION;
 const CORE = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];

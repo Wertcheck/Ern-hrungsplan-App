@@ -129,7 +129,7 @@ def create_app(settings: Settings | None = None, provider_factory: ProviderFacto
     limiter = SlidingWindowLimiter(settings.rate_limit_per_min)
     service = AiService(settings, store, ledger, limiter, provider_factory)
 
-    app = FastAPI(title="Ernaehrungsplan KI-Backend", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="James Nutrition KI-Backend", docs_url=None, redoc_url=None, openapi_url=None)
     sync_store = SyncStore(settings.data_dir, settings.sync_max_state_bytes)
     app.state.container = Container(settings, store, ledger, service, sync_store)
 

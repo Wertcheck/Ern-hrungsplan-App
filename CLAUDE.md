@@ -1,4 +1,4 @@
-# CLAUDE.md – Arbeitsregeln für Lexono Nutrition (Ernährungsplan-App)
+# CLAUDE.md – Arbeitsregeln für James Nutrition (Ernährungsplan-App)
 
 Diese Datei wird in jeder Claude-Code-Sitzung geladen. Details: `docs/AGENTIC.md` (Rollen/Workflow), `docs/ARCHITEKTUR_PLATTFORM_ANDROID.md` (Plattformentscheidung, Funktionsübersicht), `docs/BETRIEB.md`, `docs/SICHERHEIT_AUTH_SYNC.md`, `docs/ENTSCHEIDUNG_LOKALE_KI.md`.
 

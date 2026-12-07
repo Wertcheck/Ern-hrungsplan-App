@@ -1,4 +1,4 @@
-package de.lexono.nutrition;
+package de.jamesnutrition.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -29,8 +29,8 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 @CapacitorPlugin(name = "SecureStore")
 public class SecureStorePlugin extends Plugin {
-    private static final String KEY_ALIAS = "lexono_secure_store_v1";
-    private static final String PREFS = "lexono_secure_store";
+    private static final String KEY_ALIAS = "james_secure_store_v1";
+    private static final String PREFS = "james_secure_store";
     private static final String KEYSTORE = "AndroidKeyStore";
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
 

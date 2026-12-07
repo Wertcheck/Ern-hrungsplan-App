@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Lexono Nutrition</string>
-    <string name="title_activity_main">Lexono Nutrition</string>
-    <string name="package_name">de.lexono.nutrition</string>
-    <string name="custom_url_scheme">de.lexono.nutrition</string>
+    <string name="app_name">James Nutrition</string>
+    <string name="title_activity_main">James Nutrition</string>
+    <string name="package_name">de.jamesnutrition.app</string>
+    <string name="custom_url_scheme">de.jamesnutrition.app</string>
 </resources>
