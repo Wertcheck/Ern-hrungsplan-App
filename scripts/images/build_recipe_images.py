@@ -77,7 +77,10 @@ def main():
         if im.width < 640: raise SystemExit(f"Bild zu klein: {s['title']}")
         fx, fy = s.get('focus', [0.5, 0.5])
         rid = s['recipeId']
-        crop(im, 720, 450, fx, fy).save(outdir / f'{rid}.webp', 'WEBP', quality=78, method=6)
+        hero = crop(im, 720, 450, fx, fy)
+        for q in (78, 72, 66, 60):   # Größenbudget: Hero <= 85 KB
+            hero.save(outdir / f'{rid}.webp', 'WEBP', quality=q, method=6)
+            if (outdir / f'{rid}.webp').stat().st_size <= 85_000: break
         crop(im, 192, 192, fx, fy).save(outdir / f'{rid}-t.webp', 'WEBP', quality=76, method=6)
         out[rid] = dict(title=s['title'], page=ii['descriptionurl'], source=ii['url'].split('?')[0], author=artist or 'unbekannt (gemeinfrei)', license=name, licenseUrl=url,
                         attribution=attr, match=s['match'], alt=s['alt'], sha256=hashlib.sha256(raw).hexdigest()[:16], retrieved=datetime.date.today().isoformat())
