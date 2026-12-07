@@ -1,1 +1,152 @@
-[]
+[
+ {
+  "recipeId": "r-haferbrei",
+  "title": "File:Apple cinnamon oatmeal 3.jpg",
+  "match": "exakt",
+  "alt": "Haferbrei mit gebratenen Apfelstücken und Mandelblättchen auf einem weißen Teller",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-chia",
+  "title": "File:Чиа пудинг со овошје.jpg",
+  "match": "ähnlich",
+  "alt": "Chia-Pudding im Glas mit Beeren",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-ruehrei",
+  "title": "File:The Green Grid breakfast-Windermere Hotel (London).jpg",
+  "match": "ähnlich",
+  "alt": "Rührei mit Spinat, Tomaten und Brot auf einem Teller",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-avobrot",
+  "title": "File:Avocado toast with sesame seeds.jpg",
+  "match": "ähnlich",
+  "alt": "Avocado-Brot mit Sesam, von oben",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-smoothiebowl",
+  "title": "File:Green smoothie bowl with berries and seeds.jpg",
+  "match": "exakt",
+  "alt": "Grüne Smoothie-Bowl mit Heidelbeeren, Himbeeren und Kernen",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-omelett",
+  "title": "File:Vegetable Omelette with slice of bread and chutney.JPG",
+  "match": "ähnlich",
+  "alt": "Omelett mit Gemüse auf einem Teller, daneben Brot",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-apfelmandel",
+  "title": "File:Child Care Recipes (Team Nutiriton) (20211231-FNS-UNC-0001).jpg",
+  "match": "ähnlich",
+  "alt": "Apfelscheiben mit Nussmus auf einem Teller",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-nussmix",
+  "title": "File:Studentenfutter 01.JPG",
+  "match": "exakt",
+  "alt": "Nuss-Frucht-Mix aus Haselnüssen, Mandeln, Rosinen und getrockneten Pflaumen",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-haehnchenquinoa",
+  "title": "File:Liat Portal for Foodie Disorder - Quinoa, Schnitzel and Israeli Salad.jpg",
+  "match": "ähnlich",
+  "alt": "Gebratene Hähnchenstreifen mit gelber Getreidebeilage und kleinem Salat auf einem Teller",
+  "focus": [
+   0.5,
+   0.6
+  ]
+ },
+ {
+  "recipeId": "r-linsencurry",
+  "title": "File:Lal Masoor Dal and Palak.JPG",
+  "match": "ähnlich",
+  "alt": "Linsengericht mit Spinat in einer roten Schüssel, dazu eine grüne Chilischote",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-kichererbsensalat",
+  "title": "File:Balela.jpg",
+  "match": "exakt",
+  "alt": "Kichererbsensalat mit Tomaten, Oliven und frischer Petersilie in einer Schüssel",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-thunfischsalat",
+  "title": "File:Insalata di Fagioli e Tonno – Bohnensalat mit Thunfisch (7327273414).jpg",
+  "match": "exakt",
+  "alt": "Salat mit Thunfisch, weißen Bohnen, Tomaten und roten Zwiebeln in einer Schüssel",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-gebratenerreis",
+  "title": "File:Fried Rice 1 (Eggs & Vegetables).jpg",
+  "match": "exakt",
+  "alt": "Gebratener Reis mit Ei, Erbsen und Paprika auf einem Teller",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-kuerbissuppe",
+  "title": "File:Pumpkin soup with coconuts milk and fresh bread.jpg",
+  "match": "exakt",
+  "alt": "Kürbissuppe mit Kokosmilch auf einem Teller, dazu frisches Brot",
+  "focus": [
+   0.5,
+   0.5
+  ]
+ },
+ {
+  "recipeId": "r-lachsofen",
+  "title": "File:Pan roasted salmon, lemon roasted Brussels sprouts, rice with vegetables, and tomatoes サーモンのロースト、芽キャベツのレモン風味ロースト、ひじき入り混ぜ御飯(市販品)、トマト.jpg",
+  "match": "ähnlich",
+  "alt": "Gebratener Lachs mit geröstetem Rosenkohl, Reis und Tomaten",
+  "focus": [
+   0.5,
+   0.55
+  ]
+ }
+]
