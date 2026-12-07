@@ -104,7 +104,7 @@ function applyProfile(state: AppState, newProfile: Profile, today: string): { st
   const next: AppState = { ...state, profile: newProfile }
   if (!state.plan) return { state: next, notes: [], lines }
   const share = effectiveMacroShare(newProfile.macroGoals, state.prefs.styles, newT)
-  const need = newT !== state.plan.kcalTarget || newProfile.mealCount !== state.profile.mealCount || (newProfile.extraMeals !== false) !== (state.profile.extraMeals !== false) || JSON.stringify(share) !== JSON.stringify(state.plan.macroShare)
+  const need = newT !== state.plan.kcalTarget || newProfile.mealCount !== state.profile.mealCount || (newProfile.mealCount < 5 && (newProfile.extraMeals !== false) !== (state.profile.extraMeals !== false)) || JSON.stringify(share) !== JSON.stringify(state.plan.macroShare)
   if (!need) return { state: { ...next, plan: { ...state.plan, persons: newProfile.persons } }, notes: [], lines }
   const r = regenFrom(next, today, newProfile.mealCount, { kcalTarget: newT, persons: newProfile.persons, macroShare: share })
   if (newT !== oldT) lines.push(`Dauerhaftes Kalorienziel: ${kcal(oldT)} → ${kcal(newT)}`)

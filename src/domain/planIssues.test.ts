@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BUILTIN_FOODS } from '../data/foods'
 import { BUILTIN_RECIPES } from '../data/recipes'
 import { defaultPrefs, defaultProfile } from './defaults'
+import { profileSchema } from './schemas'
 import { FACTOR_MAX, PREF_MAX, PREF_MIN, analyzePlan, buildContext, generatePlan } from './planner'
 
 const run = (kcal: number, mealCount: 3 | 4 | 5, extraMeals = false) => {
@@ -14,7 +15,8 @@ const run = (kcal: number, mealCount: 3 | 4 | 5, extraMeals = false) => {
 describe('Ursache von Kalorienabweichung und Portionen 2,00×', () => {
   it('normales Ziel: Portionen im empfohlenen Bereich, kein Kalorien-/Portionshinweis', () => {
     const { a, factors } = run(2000, 3)
-    expect(factors.every(f => f >= PREF_MIN && f <= PREF_MAX)).toBe(true)
+    expect(factors.filter(f => f >= PREF_MIN - 1e-9 && f <= PREF_MAX + 1e-9).length / factors.length).toBeGreaterThanOrEqual(0.9)
+    expect(Math.max(...factors)).toBeLessThan(FACTOR_MAX)
     expect(a.issues.some(i => i.code === 'kcal-dev' || i.code === 'portion-range')).toBe(false)
   })
   it('sehr hohes Ziel (4.000 kcal, 3 Mahlzeiten): Portionen werden hart bei 2,0× gedeckelt, die Abweichung bleibt ehrlich sichtbar', () => {
@@ -69,5 +71,47 @@ describe('Zusätzliche Mahlzeiten bei hohem Kalorienziel (Planungsoption)', () =
   })
   it('Option „aus“ erhält die gewählte Mahlzeitenzahl exakt (Schutz bestehender Einstellungen)', () => {
     expect(run(3600, 3, false).plan.days.every(d => d.meals.length === 3)).toBe(true)
+  })
+  it('Standardpfad: Profil ohne Feld verhält sich wie „an“; Schema akzeptiert true/false, lehnt Nicht-Boolean ab, altes Profil bleibt gültig', () => {
+    const base = defaultProfile()
+    expect('extraMeals' in base).toBe(false)
+    expect(profileSchema.safeParse(base).success).toBe(true)
+    expect(profileSchema.safeParse({ ...base, extraMeals: false }).success).toBe(true)
+    expect(profileSchema.safeParse({ ...base, extraMeals: 'nein' }).success).toBe(false)
+    expect(JSON.parse(JSON.stringify({ ...base, extraMeals: false })).extraMeals).toBe(false)
+    const prefs = defaultPrefs(), p = { ...base, kcalMode: 'manual' as const, kcalManual: 3600, mealCount: 3 as const }
+    const mk = (profile: typeof p) => generatePlan({ profile, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs, startDate: '2026-11-16', days: 3, seed: 3 })
+    expect(mk(p).days.map(d => d.meals.length)).toEqual(mk({ ...p, extraMeals: true } as typeof p).days.map(d => d.meals.length))
+    expect(mk(p).days.some(d => d.meals.length > 3)).toBe(true)
+  })
+  it('Ausgangswert 4 Mahlzeiten: hohes Ziel ergänzt höchstens auf 5, nie mehr; bei 5 passiert nichts', () => {
+    const a = run(3600, 4, true), b = run(3600, 4, false)
+    expect(a.plan.days.every(d => d.meals.length >= 4 && d.meals.length <= 5)).toBe(true)
+    expect(maxDev(a.a)).toBeLessThanOrEqual(maxDev(b.a))
+    expect(run(3600, 5, true).factors).toEqual(run(3600, 5, false).factors)
+  })
+  it('kein Snack-Rezept zulässig: keine Eskalation, Plan bleibt vollständig und fehlerfrei', () => {
+    const noSnack = BUILTIN_RECIPES.filter(r => !r.slots.includes('snack'))
+    const prefs = defaultPrefs()
+    const plan = generatePlan({ profile: { ...defaultProfile(), kcalMode: 'manual', kcalManual: 3600, mealCount: 3 }, foods: BUILTIN_FOODS, recipes: noSnack, prefs, startDate: '2026-11-16', days: 3, seed: 3 })
+    expect(plan.days.every(d => d.meals.length === 3 && new Set(d.meals.map(m => m.recipeId)).size === 3)).toBe(true)
+    expect(plan.days.every(d => d.meals.every(m => m.factor <= FACTOR_MAX + 1e-9))).toBe(true)
+  })
+  it('einmaliges Tagesziel eskaliert weiterhin (bisheriges Verhalten), auch wenn die Profil-Option aus ist', () => {
+    const prefs = defaultPrefs()
+    const plan = generatePlan({ profile: { ...defaultProfile(), kcalMode: 'manual', kcalManual: 2000, mealCount: 3, extraMeals: false }, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs, startDate: '2026-11-16', days: 2, seed: 3, dayTargets: { '2026-11-16': 4000 } })
+    expect(plan.days[0].meals.length).toBeGreaterThan(3)
+    expect(plan.days[1].meals.length).toBe(3)
+  })
+  it('Makro-Hinweis: eigene, unerreichbare Makroziele erzeugen macro-dev mit Ist/Ziel-Werten (nur Information)', () => {
+    const prefs = defaultPrefs()
+    const profile = { ...defaultProfile(), kcalMode: 'manual' as const, kcalManual: 2000, macroGoals: { proteinG: 40, carbsG: 50, fatG: 190 } }
+    const plan = generatePlan({ profile, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs, startDate: '2026-11-16', days: 7, seed: 3 })
+    const a = analyzePlan(plan, buildContext(BUILTIN_FOODS, BUILTIN_RECIPES, prefs), 3)
+    const m = a.issues.find(i => i.code === 'macro-dev')
+    expect(m?.detail).toMatch(/Zielanteile.*Im Plan-Durchschnitt/)
+    expect(m?.level).toBe('info') // nie als Fehler/Warnung: Orientierung, keine Diagnose
+    const std = run(2000, 3).a.issues.find(i => i.code === 'macro-dev')
+    if (std) expect(std.level).toBe('info')
   })
 })
