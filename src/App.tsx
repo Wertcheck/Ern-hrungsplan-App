@@ -10,6 +10,7 @@ import { ShoppingPage } from './pages/Shopping'
 import { ProgressPage } from './pages/Progress'
 import { SettingsPage } from './pages/Settings'
 import { useAi } from './ai/AiProvider'
+import { OfflineBanner } from './ui/OfflineBanner'
 import { ChatPanel } from './ai/ChatPanel'
 
 const NAV: { id: string; label: string; icon: string }[] = [
@@ -54,6 +55,7 @@ export default function App() {
         ))}
       </aside>
       <main className="flex-1 min-w-0 overflow-x-clip px-4 sm:px-8 pt-6 pb-28 lg:pb-10 max-w-5xl mx-auto w-full">
+        <OfflineBanner />
         {warnings.length > 0 && (
           <div role="alert" className="mb-4 rounded-2xl border border-warn/40 bg-[#fbeedd] text-warn px-4 py-3 text-sm flex gap-3 justify-between">
             <div>{warnings.map(w => <p key={w}>{w}</p>)}</div>

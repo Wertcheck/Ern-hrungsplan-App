@@ -4,11 +4,12 @@ import './index.css'
 import App from './App'
 import { ErrorBoundary, StoreProvider } from './store'
 import { AiProvider } from './ai/AiProvider'
+import { SyncProvider } from './sync/SyncProvider'
 import { initNativeShell, isNative } from './native'
 import { initConnection } from './connection'
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><ErrorBoundary><StoreProvider><AiProvider><App /></AiProvider></StoreProvider></ErrorBoundary></StrictMode>,
+  <StrictMode><ErrorBoundary><StoreProvider><AiProvider><SyncProvider><App /></SyncProvider></AiProvider></StoreProvider></ErrorBoundary></StrictMode>,
 )
 
 void initNativeShell()

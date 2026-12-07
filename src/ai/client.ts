@@ -54,10 +54,10 @@ export class AiClient {
   }
 
   /** Sprache → Text über das Backend (Schlüssel bleiben dort). Das Audio wird nur im Speicher gehalten und nie gespeichert. */
-  async transcribe(audio: Blob, language = 'de', signal?: AbortSignal): Promise<{ text: string; provider: string; model: string }> {
+  async transcribe(audio: Blob, language = 'de', signal?: AbortSignal, provider: 'openai' | 'mock' = 'openai'): Promise<{ text: string; provider: string; model: string }> {
     if (!this.online()) throw new AiError('offline', 'Keine Internetverbindung. Die Spracherkennung braucht den Server; Tippen und Regel-Befehle funktionieren weiter.')
     const base = this.base
-    const form = new FormData(); form.append('audio', audio, `aufnahme.${audio.type.includes('mp4') ? 'm4a' : audio.type.includes('ogg') ? 'ogg' : 'webm'}`); form.append('language', language); form.append('provider', 'openai') // Spracherkennung läuft nur über OpenAI (Anthropic bietet keine Audio-Eingabe); unabhängig vom Chat-Anbieter
+    const form = new FormData(); form.append('audio', audio, `aufnahme.${audio.type.includes('mp4') ? 'm4a' : audio.type.includes('ogg') ? 'ogg' : 'webm'}`); form.append('language', language); form.append('provider', provider) // Spracherkennung läuft über OpenAI (Anthropic bietet keine Audio-Eingabe), unabhängig vom Chat-Anbieter; „mock“ nur für Tests
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 40_000)
     signal?.addEventListener('abort', () => ctl.abort(), { once: true })
     let res: Response

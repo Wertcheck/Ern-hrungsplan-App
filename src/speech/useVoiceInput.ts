@@ -15,6 +15,8 @@ const friendly = (e: unknown): string => {
   if (e instanceof ProviderUnavailableError) return 'Die Spracherkennung ist gerade nicht verfügbar (Server nicht eingerichtet oder keine Verbindung). Tippen und Regel-Befehle funktionieren weiter.'
   if (e instanceof AiError) {
     if (e.status === 401) return 'Der Server hat das Token abgelehnt. Bitte in den Einstellungen unter „Server-Verbindung“ prüfen.'
+    if (e.status === 403 && e.apiCode === 'ai_disabled') return 'Die KI ist auf dem Server noch nicht aktiviert (Einstellungen → KI-Berater). Ohne aktivierte KI ist keine Spracherkennung möglich.'
+    if (e.status === 503 && e.apiCode === 'provider_not_configured') return 'Auf dem Server ist für die Spracherkennung kein OpenAI-Schlüssel hinterlegt.'
     if (e.status === 404 || e.status === 501) return 'Dieser Server bietet noch keine Spracherkennung an.'
     if (e.status === 413) return 'Die Aufnahme ist zu groß. Bitte kürzer sprechen.'
     return e.message
@@ -35,7 +37,8 @@ export function useVoiceInput() {
   const [error, setError] = useState<string | null>(null)
   const [transcript, setTranscript] = useState<string | null>(null)
   const [askConsent, setAskConsent] = useState(false)
-  const stt = useMemo(() => new BackendSttProvider(ai.client), [ai.client])
+  const sttProvider = ai.status?.provider === 'mock' ? 'mock' : 'openai' // „mock“ nur, wenn das Backend ausdrücklich im Testmodus läuft
+  const stt = useMemo(() => new BackendSttProvider(ai.client, undefined, () => sttProvider), [ai.client, sttProvider])
   const pttRef = useRef<PushToTalk | null>(null)
   const consentRef = useRef(consent); consentRef.current = consent
   const [, rerender] = useState(0)

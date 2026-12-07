@@ -17,7 +17,8 @@
     "e2e:ai": "node e2e/ai.cjs http://localhost:4173 /tmp/e2e/ai",
     "android:web": "npm run build && node scripts/prepare-android-web.mjs && cap sync android",
     "android:apk": "npm run android:web && cd android && ./gradlew assembleDebug",
-    "android:lint": "cd android && ./gradlew lintDebug"
+    "android:lint": "cd android && ./gradlew lintDebug",
+    "e2e:android": "node e2e/android.cjs http://localhost:4173 /tmp/e2e/android"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
