@@ -4,11 +4,17 @@ import './index.css'
 import App from './App'
 import { ErrorBoundary, StoreProvider } from './store'
 import { AiProvider } from './ai/AiProvider'
+import { initNativeShell, isNative } from './native'
+import { initConnection } from './connection'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode><ErrorBoundary><StoreProvider><AiProvider><App /></AiProvider></StoreProvider></ErrorBoundary></StrictMode>,
 )
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+void initNativeShell()
+void initConnection()
+
+// In der Android-Hülle liegen die Assets lokal im App-Paket: kein Service Worker nötig (und er würde Updates des Pakets verdecken)
+if ('serviceWorker' in navigator && import.meta.env.PROD && !isNative()) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => undefined) })
 }

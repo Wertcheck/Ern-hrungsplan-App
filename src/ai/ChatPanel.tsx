@@ -4,6 +4,8 @@ import { Btn, Chip, Notice, Sheet, cx } from '../ui/kit'
 import { useAi } from './AiProvider'
 import { validateProposal } from './actions'
 import type { ChatAction, ChatMessage } from '../domain/types'
+import { useVoiceInput } from '../speech/useVoiceInput'
+import { TranscriptSheet, VoiceButton, VoiceConsentSheet, VoiceStatusLine } from '../speech/VoiceUi'
 
 const SUGGESTIONS = ['Ich möchte heute 4.000 kcal essen', 'Tausche das Mittagessen heute', 'Welche Nährstoffe fehlen im Plan?', 'Erkläre die Ernährungsweise Keto']
 const TYPE_LABEL: Record<string, string> = { swap_meal: 'Mahlzeit austauschen', add_meal: 'Mahlzeit ergänzen', remove_meal: 'Mahlzeit entfernen', set_portion: 'Portion anpassen', create_recipe: 'Neues Rezept', exclude_food: 'Lebensmittel ausschließen', add_shopping_item: 'Zur Einkaufsliste', update_calorie_target: 'Kalorienziel ändern', update_macros: 'Makroziele ändern', set_diets: 'Ernährungsweise ändern', update_food_preferences: 'Lebensmittel-Präferenz', update_shopping_list: 'Einkaufsliste ändern', regenerate_plan: 'Plan neu berechnen', update_nutrition_goal: 'Ernährungsziel ändern', update_activity_level: 'Aktivitätsniveau ändern', update_weight: 'Gewicht eintragen', update_target_weight: 'Zielgewicht ändern' }
@@ -76,6 +78,7 @@ export function ChatPanel() {
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => { if (state.ai.chat.length || ai.draft) end.current?.scrollIntoView({ block: 'end' }) }, [state.ai.chat.length, ai.draft?.content])
   const submit = () => { const t = input.trim(); if (!t) return; setInput(''); void ai.send(t) }
+  const voice = useVoiceInput()
   const cloud = ai.mode === 'cloud'
   const provider = ai.status?.provider
   const preview = showData ? ai.previewContext(input || 'Plan Mahlzeit tausch Rezept') : null
@@ -113,7 +116,9 @@ export function ChatPanel() {
       </div>
       <div className="border-t border-sand/70 bg-paper/90 p-3 safe-b">
         {!cloud && state.ai.consent && ai.modeReason && <p className="text-[11px] text-muted mb-1.5">Antwort ohne Cloud-KI: {ai.modeReason}.</p>}
+        {voice.available && <VoiceStatusLine v={voice} />}
         <div className="flex gap-2 items-end">
+          {voice.available && <VoiceButton v={voice} disabled={ai.busy} />}
           <textarea aria-label="Nachricht an den Berater" rows={2} maxLength={4000} value={input} onChange={e => setInput(e.target.value)} placeholder="Nachricht …"
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit() } }}
             className="flex-1 resize-none rounded-2xl border border-sand bg-white px-3.5 py-2.5 focus:border-forest outline-none" />
@@ -121,6 +126,8 @@ export function ChatPanel() {
         </div>
         <p className="text-[11px] text-muted mt-1.5">Informations- und Planungshilfe – kein Arzt, keine Diagnosen. Bei gesundheitlichen Fragen fachliche Beratung einholen.</p>
       </div>
+      <TranscriptSheet v={voice} />
+      <VoiceConsentSheet v={voice} />
       {showData && preview && (
         <Sheet title="Gesendete Daten" onClose={() => setShowData(false)} wide>
           <Notice level="info">{cloud ? `Bei der nächsten Anfrage gehen diese Angaben über dein lokales Backend an ${PROVIDER_LABEL[provider ?? ''] ?? provider}.` : 'Im lokalen Modus wird nichts übertragen. So würde der Kontext bei aktivierter KI aussehen.'} Je nach Frage wird weniger gesendet; Vorschau für den aktuellen Text im Eingabefeld.</Notice>

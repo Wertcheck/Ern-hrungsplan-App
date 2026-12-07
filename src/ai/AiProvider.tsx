@@ -12,6 +12,8 @@ import { commit as engineCommit, evaluate as engineEvaluate, evaluateBatch, undo
 import type { NluResult, Pending } from './nlu'
 import { IntentRouter, RulesIntentProvider } from './providers'
 import { lastUndoable } from '../domain/changelog'
+import { APP_BACK_EVENT } from '../native'
+import { subscribeConnection } from '../connection'
 
 const MAX_CHAT = 60
 /** Grenzen des gespeicherten Chat-Schemas (`aiSchema`): Überschreitung würde beim Laden den gesamten KI-Abschnitt zurücksetzen. */
@@ -58,6 +60,9 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     try { setStatus(await cl.status()); setStatusError(null) } catch (e) { setStatus(null); setStatusError(e as AiError) }
   }, [cl])
   useEffect(() => { void refreshStatus() }, [refreshStatus])
+  useEffect(() => subscribeConnection(() => void refreshStatus()), [refreshStatus]) // Server-Adresse/Token geändert → Status neu laden
+  // Android-Zurück-Taste: offener Berater schließt sich zuerst
+  useEffect(() => { const h = (e: Event) => { if (open) { setOpen(false); e.preventDefault() } }; window.addEventListener(APP_BACK_EVENT, h); return () => window.removeEventListener(APP_BACK_EVENT, h) }, [open])
   useEffect(() => { const on = () => void refreshStatus(); window.addEventListener('online', on); window.addEventListener('offline', on); return () => { window.removeEventListener('online', on); window.removeEventListener('offline', on) } }, [refreshStatus])
 
   const { mode, modeReason } = useMemo((): { mode: 'cloud' | 'local'; modeReason: string } => {

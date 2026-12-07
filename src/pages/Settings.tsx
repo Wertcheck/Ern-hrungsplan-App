@@ -3,6 +3,7 @@ import { useStore } from '../store'
 import { parseJsonText } from '../domain/persistence'
 import { Btn, Card, Notice, PageTitle } from '../ui/kit'
 import { OilForm, ProfileForm, RestrictionForm, RulesForm, StyleForm } from './forms'
+import { ServerConnectionCard } from './ServerConnection'
 import { defaultState } from '../domain/defaults'
 import { AiSettingsCard } from '../ai/AiSettings'
 
@@ -44,6 +45,7 @@ export function SettingsPage() {
       <Card><h2 className="text-2xl mb-3">Allergien &amp; Unverträglichkeiten</h2><RestrictionForm /></Card>
       <Card><h2 className="text-2xl mb-3">Öle &amp; Fette</h2><OilForm /></Card>
       <Notice level="info">Profiländerungen (Kalorienziel, Makroziele, Gewicht, Mahlzeiten …) übernimmst du nach einer Vorschau; der Plan wird dann ab heute neu berechnet und die Änderung lässt sich rückgängig machen. Änderungen gelten für neu erzeugte Pläne. Ein bestehender Plan wird auf Regelverstöße geprüft und bei Bedarf markiert – er wird nicht automatisch verändert. Zum Anwenden im Plan „Neu generieren“.</Notice>
+      <ServerConnectionCard />
       <AiSettingsCard />
       <Card>
         <h2 className="text-2xl mb-1">Daten &amp; Datenschutz</h2>

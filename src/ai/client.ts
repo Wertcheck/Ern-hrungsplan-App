@@ -1,4 +1,5 @@
 import { SseParser } from './sse'
+import { apiBase, authHeader } from '../connection'
 import type { AiSettings, AiStatus, ChatEvents, ChatRequestBody, ModelList, ProviderName, UsageSummary } from './types'
 
 /** Fehlerklassen, die die UI unterscheiden muss (Offline ≠ Backend aus ≠ Anbieterfehler). */
@@ -8,26 +9,37 @@ export class AiError extends Error {
 
 const sanitize = (s: string) => s.replace(/(sk-[A-Za-z0-9_-]{6,}|Bearer\s+\S+)/g, '[entfernt]').slice(0, 300)
 
-export interface ClientOptions { baseUrl?: string; fetchImpl?: typeof fetch; online?: () => boolean; timeoutMs?: number }
+export interface ClientOptions { baseUrl?: string; headers?: () => Record<string, string>; fetchImpl?: typeof fetch; online?: () => boolean; timeoutMs?: number }
 
 /** Kommunikation ausschließlich mit dem lokalen Backend (/api). Es werden nie Schlüssel gelesen oder gesendet. */
 export class AiClient {
-  private base: string
+  private fixedBase: string | null
+  private extraHeaders: () => Record<string, string>
   private f: typeof fetch
   private online: () => boolean
   private timeoutMs: number
   constructor(o: ClientOptions = {}) {
-    this.base = (o.baseUrl ?? '/api').replace(/\/$/, '')
+    // Ohne feste Adresse gilt die konfigurierte Verbindung (Android: Server-URL aus den Einstellungen; Browser: /api desselben Ursprungs)
+    this.fixedBase = o.baseUrl !== undefined ? o.baseUrl.replace(/\/$/, '') : null
+    this.extraHeaders = o.headers ?? (o.baseUrl !== undefined ? () => ({}) : authHeader)
     this.f = o.fetchImpl ?? ((...a) => fetch(...a))
     this.online = o.online ?? (() => (typeof navigator === 'undefined' ? true : navigator.onLine))
     this.timeoutMs = o.timeoutMs ?? 15000
   }
 
+  /** Aktuelle API-Basis; wirft eine verständliche Meldung, wenn in der Android-App noch kein Server eingerichtet ist. */
+  private get base(): string {
+    const b = this.fixedBase ?? apiBase()
+    if (b === null) throw new AiError('backend_unreachable', 'Es ist noch kein Server eingerichtet (Einstellungen → Server-Verbindung). Die App arbeitet bis dahin vollständig lokal.')
+    return b
+  }
+
   private async req<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (!this.online()) throw new AiError('offline', 'Keine Internetverbindung. Die KI ist offline nicht erreichbar; alle übrigen Funktionen der App arbeiten weiter.')
+    const base = this.base // vor dem try: eine fehlende Server-Einrichtung soll ihre eigene Meldung behalten
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), this.timeoutMs)
     let res: Response
-    try { res = await this.f(`${this.base}${path}`, { ...init, signal: init.signal ?? ctl.signal, headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) } }) }
+    try { res = await this.f(`${base}${path}`, { ...init, signal: init.signal ?? ctl.signal, headers: { 'Content-Type': 'application/json', ...this.extraHeaders(), ...(init.headers ?? {}) } }) }
     catch (e) { throw new AiError((e as Error).name === 'AbortError' ? 'aborted' : 'backend_unreachable', 'Das KI-Backend ist nicht erreichbar (läuft `python -m backend`?). Die restliche App ist nicht betroffen.') }
     finally { clearTimeout(t) }
     if (!res.ok) throw await this.httpError(res)
@@ -41,6 +53,23 @@ export class AiClient {
     return new AiError('http', msg, res.status, code, Number(res.headers.get('Retry-After')) || undefined)
   }
 
+  /** Sprache → Text über das Backend (Schlüssel bleiben dort). Das Audio wird nur im Speicher gehalten und nie gespeichert. */
+  async transcribe(audio: Blob, language = 'de', signal?: AbortSignal): Promise<{ text: string; provider: string; model: string }> {
+    if (!this.online()) throw new AiError('offline', 'Keine Internetverbindung. Die Spracherkennung braucht den Server; Tippen und Regel-Befehle funktionieren weiter.')
+    const base = this.base
+    const form = new FormData(); form.append('audio', audio, `aufnahme.${audio.type.includes('mp4') ? 'm4a' : audio.type.includes('ogg') ? 'ogg' : 'webm'}`); form.append('language', language)
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 40_000)
+    signal?.addEventListener('abort', () => ctl.abort(), { once: true })
+    let res: Response
+    try { res = await this.f(`${base}/ai/transcribe`, { method: 'POST', headers: this.extraHeaders(), body: form, signal: ctl.signal }) } // kein Content-Type setzen: der Browser ergänzt die Multipart-Grenze
+    catch (e) { throw new AiError((e as Error).name === 'AbortError' ? 'aborted' : 'backend_unreachable', (e as Error).name === 'AbortError' ? 'Zeitüberschreitung bei der Spracherkennung.' : 'Der Server ist nicht erreichbar. Die Spracherkennung ist derzeit nicht möglich.') }
+    finally { clearTimeout(t) }
+    if (!res.ok) throw await this.httpError(res)
+    return (await res.json()) as { text: string; provider: string; model: string }
+  }
+
+  /** Ohne Anmeldung abrufbar: ist ein Token nötig, und ist das gespeicherte gültig? */
+  authStatus() { return this.req<{ required: boolean; authenticated: boolean; user: string | null }>('/auth/status') }
   status() { return this.req<AiStatus>('/ai/status') }
   getSettings() { return this.req<AiSettings>('/ai/settings') }
   updateSettings(patch: Partial<Omit<AiSettings, 'models'>> & { models?: Partial<AiSettings['models']> }) { return this.req<AiSettings>('/ai/settings', { method: 'PUT', body: JSON.stringify(patch) }) }
@@ -51,8 +80,9 @@ export class AiClient {
   /** Streamt eine Antwort. Abbruch über `signal`. Rückgabe: true, wenn `done` empfangen wurde. */
   async chat(body: ChatRequestBody, ev: ChatEvents, signal?: AbortSignal): Promise<boolean> {
     if (!this.online()) throw new AiError('offline', 'Keine Internetverbindung. Die KI ist offline nicht erreichbar; alle übrigen Funktionen der App arbeiten weiter.')
+    const base = this.base
     let res: Response
-    try { res = await this.f(`${this.base}/ai/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal }) }
+    try { res = await this.f(`${base}/ai/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...this.extraHeaders() }, body: JSON.stringify(body), signal }) }
     catch (e) { throw new AiError((e as Error).name === 'AbortError' ? 'aborted' : 'backend_unreachable', (e as Error).name === 'AbortError' ? 'Abgebrochen.' : 'Das KI-Backend ist nicht erreichbar. Die restliche App ist nicht betroffen.') }
     if (!res.ok) throw await this.httpError(res)
     if (!res.body) throw new AiError('stream', 'Der Browser unterstützt keine Streaming-Antworten.')

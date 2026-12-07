@@ -82,6 +82,7 @@ export const shoppingSchema = z.object({
 
 export const aiSchema = z.object({
   consent: z.boolean(),
+  voiceConsent: z.boolean().optional(),
   share: z.object({ body: z.boolean(), plan: z.boolean(), shopping: z.boolean(), progress: z.boolean(), foodPrefs: z.boolean() }),
   chat: z.array(z.object({
     id: str(80), role: z.enum(['user', 'assistant']), content: z.string().max(20000), ts: str(60),

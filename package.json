@@ -14,14 +14,21 @@
     "bls:test": "python -m pytest scripts/bls/test_bls_import.py -q",
     "e2e:app": "node e2e/app.cjs http://localhost:4173 /tmp/e2e/app",
     "e2e:actions": "node e2e/actions.cjs http://localhost:4173 /tmp/e2e/act",
-    "e2e:ai": "node e2e/ai.cjs http://localhost:4173 /tmp/e2e/ai"
+    "e2e:ai": "node e2e/ai.cjs http://localhost:4173 /tmp/e2e/ai",
+    "android:web": "npm run build && node scripts/prepare-android-web.mjs && cap sync android",
+    "android:apk": "npm run android:web && cd android && ./gradlew assembleDebug",
+    "android:lint": "cd android && ./gradlew lintDebug"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
