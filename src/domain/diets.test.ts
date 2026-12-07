@@ -12,7 +12,7 @@ import { STYLE_LABEL, type CustomRule, type Plan, type Preferences, type Style }
 const foods = new Map(BUILTIN_FOODS.map(f => [f.id, f]))
 const prefs = (o: Partial<Preferences> = {}): Preferences => ({ ...defaultPrefs(), ...o })
 const gen = (p: Preferences, meals: 3 | 4 | 5 = 4, kcal = 2200, days = 14, seed = 1) =>
-  generatePlan({ profile: { ...defaultProfile(), kcalMode: 'manual', kcalManual: kcal, mealCount: meals }, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs: p, startDate: '2026-11-16', days, seed })
+  generatePlan({ profile: { ...defaultProfile(), kcalMode: 'manual', kcalManual: kcal, mealCount: meals, extraMeals: false }, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs: p, startDate: '2026-11-16', days, seed })
 const ctxOf = (p: Preferences) => buildContext(BUILTIN_FOODS, BUILTIN_RECIPES, p)
 const ingredientsOf = (plan: Plan, ctx: PlanContext) =>
   plan.days.flatMap(d => d.meals.flatMap(m => resolveIngredients(ctx.recipes.get(m.recipeId)!.ingredients, plan.oils).map(i => ({ f: foods.get(i.foodId)!, g: i.grams * m.factor, m }))))

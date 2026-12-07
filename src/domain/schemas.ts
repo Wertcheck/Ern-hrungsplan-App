@@ -15,6 +15,7 @@ export const profileSchema = z.object({
   kcalMode: z.enum(['auto', 'manual']),
   kcalManual: num(1200, 4500),
   mealCount: z.union([z.literal(3), z.literal(4), z.literal(5)]),
+  extraMeals: z.boolean().optional(),
   persons: z.number().int().min(1).max(10),
   macroGoals: z.object({ proteinG: num(0, 1000).optional(), carbsG: num(0, 2000).optional(), fatG: num(0, 1000).optional() }).optional(),
 })

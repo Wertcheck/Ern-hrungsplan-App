@@ -16,6 +16,8 @@ const ACTIONS: Record<PlanIssueCode, Act[]> = {
   oil: [{ label: 'Öl-Einstellungen', to: 'einstellungen/ernaehrung' }],
   keto: [{ label: 'Ernährungseinstellungen', to: 'einstellungen/ernaehrung' }],
   repeat: [{ label: 'Eigenes Rezept anlegen', to: 'rezepte' }, { label: 'Ernährungseinstellungen', to: 'einstellungen/ernaehrung' }],
+  'extra-meals': [{ label: 'Mahlzeiten im Profil', to: 'einstellungen/profil' }],
+  'macro-dev': [{ label: 'Makroziele im Profil', to: 'einstellungen/profil' }, { label: 'Ernährungseinstellungen', to: 'einstellungen/ernaehrung' }],
   other: [],
 }
 const rank = (i: PlanIssue) => ({ error: 0, warn: 1, info: 2 })[i.level]

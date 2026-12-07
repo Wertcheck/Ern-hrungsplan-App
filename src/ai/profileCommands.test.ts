@@ -7,6 +7,7 @@ const T = CASE_TODAY
 
 describe('profileCommands', () => {
   const s = baseState(), p = s.profile
+  it('Zwischenmahlzeiten-Option wird als update_user_profile übergeben', () => { expect(profileCommands(p, { ...p, extraMeals: false })).toEqual([{ type: 'update_user_profile', extra_meals: false }]) })
   it('keine Änderung → keine Befehle', () => { expect(profileCommands(p, { ...p })).toEqual([]) })
   it('Stammdaten werden zu EINEM update_user_profile mit nur den geänderten Feldern', () => {
     expect(profileCommands(p, { ...p, weightKg: 81, persons: 2, mealCount: 4 })).toEqual([{ type: 'update_user_profile', weight_kg: 81, persons: 2, meal_count: 4 }])

@@ -108,6 +108,14 @@ describe('Makroziele, Profil, Gewicht', () => {
     bad(evaluate({ type: 'update_user_profile', age: 5 }, s, TODAY), /Ungültiger Wert/); bad(evaluate({ type: 'update_user_profile', weight_kg: -3 }, s, TODAY)); bad(evaluate({ type: 'update_user_profile', meal_count: 9 }, s, TODAY))
     bad(evaluate({ type: 'update_user_profile' }, s, TODAY), /Keine Änderung/)
   })
+  it('Zwischenmahlzeiten-Option: abschaltbar über die Engine, wirkt auf die Neuberechnung ab heute, vergangene Tage bleiben', () => {
+    const hi = ok(evaluate({ type: 'update_calorie_target', kcal: 3600, scope: 'permanent' }, s, TODAY))
+    expect(hi.next.plan!.days.filter(d => d.date >= TODAY).some(d => d.meals.length > 3)).toBe(true)
+    const off = ok(evaluate({ type: 'update_user_profile', extra_meals: false }, hi.next, TODAY))
+    expect(off.next.profile.extraMeals).toBe(false)
+    expect(off.next.plan!.days.filter(d => d.date >= TODAY).every(d => d.meals.length === 3)).toBe(true)
+    expect(off.next.plan!.days.filter(d => d.date < TODAY)).toEqual(hi.next.plan!.days.filter(d => d.date < TODAY))
+  })
   it('Gewicht: nur Verlauf (Klasse A), Profil/Ziel unverändert, Plausibilitätswarnung; Zielgewicht', () => {
     const r = ok(evaluate({ type: 'update_weight', kg: 82.5 }, s, TODAY)); expect(r.cls).toBe('A'); expect(r.next.weights.at(-1)).toEqual({ date: TODAY, kg: 82.5 }); expect(r.next.profile.weightKg).toBe(83)
     const w = ok(evaluate({ type: 'update_weight', kg: 95 }, { ...s, weights: [{ date: '2026-11-01', kg: 83 }] }, TODAY)); expect(w.preview.warnings.join(' ')).toMatch(/Große Abweichung/)

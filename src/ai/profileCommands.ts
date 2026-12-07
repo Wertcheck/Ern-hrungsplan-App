@@ -16,6 +16,7 @@ export function profileCommands(prev: Profile, next: Profile): EngineCommand[] {
   if (next.sex !== prev.sex) up.sex = next.sex
   if (next.persons !== prev.persons) up.persons = next.persons
   if (next.mealCount !== prev.mealCount) up.meal_count = next.mealCount
+  if ((next.extraMeals !== false) !== (prev.extraMeals !== false)) up.extra_meals = next.extraMeals !== false
   if (Object.keys(up).length > 1) cmds.push(up)
   if (next.goal !== prev.goal) cmds.push({ type: 'update_nutrition_goal', goal: next.goal })
   if (next.activity !== prev.activity) cmds.push({ type: 'update_activity_level', activity: next.activity })

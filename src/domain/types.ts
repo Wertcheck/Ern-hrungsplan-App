@@ -154,6 +154,8 @@ export interface Profile {
   kcalMode: 'auto' | 'manual'
   kcalManual: number
   mealCount: 3 | 4 | 5
+  /** Zwischenmahlzeiten bei hohem Kalorienziel automatisch ergänzen (nicht gesetzt = ja). */
+  extraMeals?: boolean
   persons: number
   macroGoals?: MacroGoals
 }

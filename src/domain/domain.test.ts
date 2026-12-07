@@ -13,7 +13,7 @@ import type { Food, Preferences, Profile, Recipe } from './types'
 const foods = new Map(BUILTIN_FOODS.map(f => [f.id, f]))
 const prefs = (over: Partial<Preferences> = {}): Preferences => ({ ...defaultPrefs(), ...over })
 const gen = (profile: Partial<Profile> = {}, p: Partial<Preferences> = {}, days = 7, seed = 1) =>
-  generatePlan({ profile: { ...defaultProfile(), ...profile }, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs: prefs(p), startDate: '2026-11-16', days, seed })
+  generatePlan({ profile: { ...defaultProfile(), extraMeals: false, ...profile }, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs: prefs(p), startDate: '2026-11-16', days, seed })
 const ctxFor = (p: Partial<Preferences> = {}) => buildContext(BUILTIN_FOODS, BUILTIN_RECIPES, prefs(p))
 
 describe('Datenintegrität', () => {

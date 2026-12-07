@@ -294,18 +294,38 @@ function endDay(h: Hist, meals: PlannedMeal[], ctx: PlanContext) {
   h.freshByDay.push(fresh)
 }
 
+/** Tagesabweichung (Anteil) und Summe der Überschreitungen des empfohlenen Portionsbereichs je Mahlzeit. */
+function dayCost(meals: PlannedMeal[], T: number, ctx: PlanContext, tgt: MacroShare): { cost: number; needy: boolean } {
+  if (!meals.length) return { cost: Infinity, needy: true }
+  const devPct = (Math.abs(dayKcal(meals, ctx) - T) / T) * 100
+  const excess = meals.reduce((s, m) => s + Math.max(0, PREF_MIN - m.factor, m.factor - PREF_MAX), 0)
+  const mac = meals.reduce((a, m) => addMacros(a, mealMacros(m, ctx.recipes, ctx.foods, ctx.oils)), ZERO)
+  const sh = macroShares(mac)
+  const macroPts = Math.abs(sh.protein - tgt.protein) + Math.abs(sh.carbs - tgt.carbs) + Math.abs(sh.fat - tgt.fat)
+  // Kalorienabweichung jenseits der Toleranz zählt voll, Portionen außerhalb des empfohlenen Bereichs stark, Makroabweichung leicht.
+  const miss = Math.max(0, devPct - TOL_OK)
+  // „needy“: erst wenn Kalorienziel oder Portionsbereich ernsthaft verfehlt werden, werden Snacks erwogen (Makros allein reichen nie).
+  return { cost: miss + 8 * excess + 0.05 * macroPts, needy: miss > 0 || excess > 0.5 }
+}
+/** Ein zusätzlicher Snack muss den Plan spürbar verbessern, sonst bleibt es bei der gewählten Mahlzeitenzahl. */
+const MIN_GAIN = 1.0
+
 /**
- * Löst einen Tag. Mit `escalate` werden bei unerreichbarem Ziel schrittweise Zwischenmahlzeiten (bis 5 Mahlzeiten) ergänzt –
- * z. B. bei einem einmaligen Tagesziel von 4.000 kcal.
+ * Löst einen Tag. Mit `escalate` werden Zwischenmahlzeiten (bis 5 Mahlzeiten) ergänzt, wenn dadurch das Kalorienziel
+ * genauer erreicht wird oder die Portionen näher an den empfohlenen Bereich (0,75–1,5×) rücken – z. B. bei 4.000 kcal.
+ * Es wird nur gewechselt, wenn sich die Kosten (Kalorienabweichung, Portionsbereich, Makros) um mindestens MIN_GAIN verbessern;
+ * Ziele im Normalbereich bleiben daher unverändert bei der gewählten Mahlzeitenzahl.
  */
 function solveWithEscalation(T: number, mealCount: 3 | 4 | 5, ctx: PlanContext, env: ScoreEnv, rand: () => number, tgt: MacroShare, escalate: boolean, custom = false): { meals: PlannedMeal[]; mealCount: 3 | 4 | 5 } {
-  const devOf = (m: PlannedMeal[]) => (m.length ? Math.abs(dayKcal(m, ctx) - T) / T : 1)
   let best = solveDay(slotsFor(mealCount), T, ctx, env, rand, tgt, custom), used = mealCount
-  if (!escalate || devOf(best) <= TOL_OK / 100) return { meals: best, mealCount: used }
+  if (!escalate) return { meals: best, mealCount: used }
+  const first = dayCost(best, T, ctx, tgt)
+  if (!first.needy) return { meals: best, mealCount: used }
+  let bestCost = first.cost
   for (let mc = mealCount + 1; mc <= 5; mc++) {
     const cand = solveDay(slotsFor(mc as 4 | 5), T, ctx, env, rand, tgt, custom)
-    if (devOf(cand) < devOf(best) - 1e-9) { best = cand; used = mc as 4 | 5 }
-    if (devOf(best) <= TOL_OK / 100) break
+    const c = dayCost(cand, T, ctx, tgt).cost
+    if (c < bestCost - MIN_GAIN) { best = cand; bestCost = c; used = mc as 4 | 5 }
   }
   return { meals: best, mealCount: used }
 }
@@ -322,7 +342,7 @@ export function generatePlan(input: GenerateInput & { dayTargets?: Record<string
   for (let d = 0; d < input.days; d++) {
     const date = addDays(input.startDate, d), T = input.dayTargets?.[date] ?? target
     beginDay(h)
-    const { meals } = solveWithEscalation(T, profile.mealCount, ctx, envOf(h), rand, tgt, input.dayTargets?.[date] !== undefined, !!macroShare)
+    const { meals } = solveWithEscalation(T, profile.mealCount, ctx, envOf(h), rand, tgt, profile.extraMeals !== false, !!macroShare)
     endDay(h, meals, ctx)
     days.push({ date, meals })
   }
@@ -338,7 +358,7 @@ export interface RegenResult { plan: Plan; notes: string[]; mealCounts: Record<s
  * Berechnet einzelne Tage neu (mit Historie der Nachbartage für Vielfalt/Reste). Neue Tagesziele in `overrideTargets`
  * werden als einmalige Tagesziele im Plan gespeichert; das dauerhafte Planziel bleibt unverändert.
  */
-export function regenerateDays(plan: Plan, ctx: PlanContext, mealCount: 3 | 4 | 5, dates: string[], opts: { seed?: number; overrideTargets?: Record<string, number> } = {}): RegenResult {
+export function regenerateDays(plan: Plan, ctx: PlanContext, mealCount: 3 | 4 | 5, dates: string[], opts: { seed?: number; overrideTargets?: Record<string, number>; extraMeals?: boolean } = {}): RegenResult {
   const want = new Set(dates)
   const dayTargets = { ...(plan.dayTargets ?? {}), ...(opts.overrideTargets ?? {}) }
   const rand = rng(opts.seed ?? 7)
@@ -351,7 +371,7 @@ export function regenerateDays(plan: Plan, ctx: PlanContext, mealCount: 3 | 4 | 
     beginDay(h)
     if (!want.has(d.date)) { endDay(h, d.meals, ctx); days.push(d); return }
     const T = dayTargets[d.date] ?? plan.kcalTarget
-    const r = solveWithEscalation(T, mealCount, ctx, envOf(h), rand, tgt, dayTargets[d.date] !== undefined, !!plan.macroShare)
+    const r = solveWithEscalation(T, mealCount, ctx, envOf(h), rand, tgt, opts.extraMeals !== false, !!plan.macroShare)
     endDay(h, r.meals, ctx); mealCounts[d.date] = r.mealCount
     if (r.mealCount > mealCount) notes.push(`${d.date}: Für ${Math.round(T)} kcal wurden ${r.mealCount - mealCount} zusätzliche Zwischenmahlzeit(en) eingeplant (${r.mealCount} Mahlzeiten).`)
     const dev = r.meals.length ? ((dayKcal(r.meals, ctx) - T) / T) * 100 : 100
@@ -377,7 +397,7 @@ export function alternativesFor(slot: MealSlot, targetKcal: number, ctx: PlanCon
 }
 
 // ---------------- Bewertung ----------------
-export type PlanIssueCode = 'kcal-dev' | 'portion-range' | 'slot-missing' | 'rejected' | 'oil' | 'keto' | 'repeat' | 'other'
+export type PlanIssueCode = 'kcal-dev' | 'portion-range' | 'extra-meals' | 'macro-dev' | 'slot-missing' | 'rejected' | 'oil' | 'keto' | 'repeat' | 'other'
 /** `detail`: Ursache mit gemessenen Werten (nur bei Kalorien-/Portionsabweichung), `code`: Art des Hinweises für die Oberfläche. */
 export interface PlanIssue { level: 'error' | 'warn' | 'info'; text: string; code?: PlanIssueCode; detail?: string }
 export interface PlanScore {
@@ -475,6 +495,17 @@ export function analyzePlan(plan: Plan, ctx: PlanContext, mealCount: 3 | 4 | 5 =
   const outside = meals.filter(m => m.factor < PREF_MIN - 1e-9 || m.factor > PREF_MAX + 1e-9).length
   if (meals.length && outside / meals.length > 0.2)
     issues.push({ level: 'warn', text: `${outside} von ${meals.length} Mahlzeiten liegen außerhalb des empfohlenen Portionsbereichs (${PREF_MIN.toLocaleString("de-DE")}×–${PREF_MAX.toLocaleString("de-DE")}×). Das Kalorienziel passt nur eingeschränkt zu den vorhandenen Rezepten.`, code: 'portion-range', detail: portionCause(plan, ctx, days) })
+  const extraDays = plan.days.filter(d => d.meals.length > mealCount)
+  if (extraDays.length) {
+    const counts = [...new Set(extraDays.map(d => d.meals.length))].sort().join(' bzw. ')
+    issues.push({ level: 'info', code: 'extra-meals', text: `An ${extraDays.length} von ${plan.days.length} Tagen wurden zusätzliche Zwischenmahlzeiten eingeplant (${counts} statt ${mealCount} Mahlzeiten).`, detail: `Dein Kalorienziel ist mit ${mealCount} Mahlzeiten nur mit sehr großen Portionen erreichbar. Der Planer ergänzt deshalb Snacks, damit die Portionen näher am empfohlenen Bereich (${PREF_MIN.toLocaleString('de-DE')}×–${PREF_MAX.toLocaleString('de-DE')}×) bleiben. Du kannst das im Profil ausschalten („Zwischenmahlzeiten bei hohem Kalorienziel ergänzen“).` })
+  }
+  const macroOff = nonEmpty.filter(d => { const sh = macroShares(d.macros); return Math.max(Math.abs(sh.protein - tgt.protein), Math.abs(sh.carbs - tgt.carbs), Math.abs(sh.fat - tgt.fat)) > 12 })
+  if (nonEmpty.length && macroOff.length / nonEmpty.length > 0.3) {
+    const avg = nonEmpty.reduce((a, d) => addMacros(a, d.macros), ZERO), sh = macroShares(avg)
+    const f = (n: number) => `${n.toFixed(0)} %`
+    issues.push({ level: 'info', code: 'macro-dev', text: `An ${macroOff.length} von ${nonEmpty.length} Tagen weicht die Makroverteilung um mehr als 12 Prozentpunkte vom Ziel ab.`, detail: `Zielanteile (Energie): Eiweiß ${f(tgt.protein)}, Kohlenhydrate ${f(tgt.carbs)}, Fett ${f(tgt.fat)}. Im Plan-Durchschnitt: Eiweiß ${f(sh.protein)}, Kohlenhydrate ${f(sh.carbs)}, Fett ${f(sh.fat)}. Kalorien- und Makroziel lassen sich mit den vorhandenen Rezepten nicht gleichzeitig exakt erreichen; der Planer gewichtet das Kalorienziel höher.` })
+  }
   const bad = new Set<string>()
   for (const m of meals) { const v = ctx.rejected.get(m.recipeId); if (v) bad.add(`${ctx.recipes.get(m.recipeId)?.name}: ${v}`) }
   for (const b of bad) issues.push({ level: 'error', text: `Plan verletzt aktuelle Einstellungen – ${b}. Bitte Mahlzeit austauschen oder Plan neu generieren.`, code: 'rejected' })

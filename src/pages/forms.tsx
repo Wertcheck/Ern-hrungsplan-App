@@ -55,6 +55,10 @@ function ProfileFields({ p, set }: { p: Profile; set: (patch: Partial<Profile>) 
             <option value={3}>3 (ohne Snack)</option><option value={4}>4 (1 Snack)</option><option value={5}>5 (2 Snacks)</option>
           </select>
         </Field>
+        <label className="col-span-full flex items-start gap-3 min-h-11 py-1 text-sm text-ink">
+          <input type="checkbox" className="mt-0.5 h-5 w-5 accent-forest shrink-0" checked={p.extraMeals !== false} onChange={e => set({ extraMeals: e.target.checked })} />
+          <span>Zwischenmahlzeiten bei hohem Kalorienziel ergänzen<span className="block text-xs text-muted">Wenn dein Ziel mit {p.mealCount} Mahlzeiten nur über sehr große Portionen erreichbar wäre, plant James Snacks dazu. Der Plan weist darauf hin.</span></span>
+        </label>
         <Field label="Personen" hint="Einkaufsmengen und Rezepte werden für diese Anzahl berechnet."><NumInput value={p.persons} onChange={v => set({ persons: v ?? 1 })} min={1} max={10} /></Field>
       </div>
 
