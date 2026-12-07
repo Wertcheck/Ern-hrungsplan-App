@@ -7,8 +7,8 @@ android {
         applicationId "de.lexono.nutrition"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "0.9.0-test"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +16,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // NUR für Testbuilds: Schlüssel liegt bewusst im Repository, damit spätere Test-APKs dieselbe Signatur haben (Update über die bestehende
+    // Installation, ohne Datenverlust). Für eine Veröffentlichung wird ein eigener, geheimer Schlüssel erzeugt (siehe docs/ANDROID_INSTALLATION.md).
+    signingConfigs {
+        testBuild {
+            storeFile file('lexono-test.jks')
+            storePassword 'lexono-test-build'
+            keyAlias 'lexono-test'
+            keyPassword 'lexono-test-build'
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.testBuild
+        }
         release {
+            signingConfig signingConfigs.testBuild
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

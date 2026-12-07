@@ -58,6 +58,16 @@ describe('PushToTalk', () => {
     release({ getTracks: () => [{ stop: () => { /* */ } }] }); await started
     expect(p.state).toBe('idle')
   })
+  it('Review-Befund: cancel() während der Berechtigungsabfrage + neues start(): der erste Strom wird freigegeben (kein Mikrofon-Leck)', async () => {
+    const s = setup(); const resolvers: ((v: { getTracks(): { stop(): void }[] }) => void)[] = []; let stoppedA = 0, stoppedB = 0
+    s.deps.getStream = () => new Promise(r => { resolvers.push(r) })
+    const p = new PushToTalk(s.deps)
+    const first = p.start(); p.cancel(); const second = p.start()
+    resolvers[0]({ getTracks: () => [{ stop: () => { stoppedA++ } }] }); await first
+    expect(stoppedA).toBe(1)   // veralteter Strom sofort beendet
+    resolvers[1]({ getTracks: () => [{ stop: () => { stoppedB++ } }] }); await second
+    expect(p.state).toBe('recording'); expect(stoppedB).toBe(0); p.cancel(); expect(stoppedB).toBe(1)
+  })
   it('start() während laufender Aufnahme startet nichts doppelt', async () => { const s = setup(), p = new PushToTalk(s.deps); await p.start(); await p.start(); expect(s.streams).toBe(1) })
   it('stop() ohne Aufnahme → Fehler statt Absturz', async () => { const p = new PushToTalk(setup().deps); await expect(p.stop()).rejects.toMatchObject({ code: 'failed' }) })
 })

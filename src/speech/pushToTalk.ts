@@ -29,6 +29,7 @@ export class PushToTalk {
   private timer: unknown = null
   private pendingStop: ((a: AudioInput | null, e?: PttError) => void) | null = null
   private cancelled = false
+  private gen = 0 // jede start()/cancel()-Runde; veraltete Berechtigungsantworten werden verworfen (Mikrofon-Leck)
   constructor(private d: PttDeps, private o: PttOptions = {}) {}
   private set(s: PttState) { this.state = s; this.o.onState?.(s) }
   private release() { try { this.stream?.getTracks().forEach(t => t.stop()) } catch { /* Spur schon beendet */ } this.stream = null; this.rec = null; if (this.timer !== null) { this.d.clearTimer(this.timer); this.timer = null } }
@@ -36,9 +37,11 @@ export class PushToTalk {
   /** Startet die Aufnahme. Wirft PttError bei fehlender Berechtigung/Unterstützung. */
   async start(): Promise<void> {
     if (this.state !== 'idle') return
-    this.cancelled = false; this.chunks = []; this.set('requesting')
+    this.cancelled = false; this.chunks = []; const gen = ++this.gen; this.set('requesting')
     try {
-      this.stream = await this.d.getStream()
+      const stream = await this.d.getStream()
+      if (gen !== this.gen) { try { stream.getTracks().forEach(t => t.stop()) } catch { /* ignorieren */ } return } // zwischenzeitlich abgebrochen/neu gestartet: dieser Strom wird nicht benutzt
+      this.stream = stream
       if (this.cancelled) { this.release(); this.set('idle'); return } // Taste wurde schon wieder losgelassen
       const rec = this.d.createRecorder(this.stream); this.rec = rec
       rec.ondataavailable = e => { if (e.data && e.data.size > 0) this.chunks.push(e.data) }
@@ -70,7 +73,7 @@ export class PushToTalk {
 
   /** Verwirft die Aufnahme sofort (Mikrofon wird freigegeben, nichts wird weitergegeben). */
   cancel(): void {
-    this.cancelled = true; this.chunks = []
+    this.cancelled = true; this.gen++; this.chunks = []
     const cb = this.pendingStop; this.pendingStop = null
     if (this.rec && this.rec.state !== 'inactive') { this.rec.ondataavailable = null; this.rec.onstop = null; try { this.rec.stop() } catch { /* ignorieren */ } }
     this.release(); this.set('idle'); cb?.(null, new PttError('failed', 'Aufnahme abgebrochen.'))

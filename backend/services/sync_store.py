@@ -79,6 +79,19 @@ class SyncStore:
         # Dateiname ausschliesslich aus SHA-256 des (serverseitig konfigurierten) Nutzernamens
         return self.dir / f"{hashlib.sha256(user.encode('utf-8')).hexdigest()}.json"
 
+    def _tomb(self, user: str) -> Path:
+        p = self._path(user)
+        return p.with_name(p.name[:-5] + ".rev")
+
+    def _tomb_revision(self, user: str) -> int:
+        """Revisionszaehler nach einem Loeschen (enthaelt keine Nutzerdaten): verhindert, dass nach Loeschen + Neuanlage dieselbe Revisionsnummer
+        wieder auftaucht und ein anderes Geraet einen veralteten Stand fuer aktuell haelt."""
+        try:
+            v = json.loads(self._tomb(user).read_text(encoding="utf-8")).get("revision")
+            return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else 0
+        except (OSError, ValueError, AttributeError):
+            return 0
+
     def _read(self, user: str) -> dict | None:
         p = self._path(user)
         try:
@@ -99,7 +112,7 @@ class SyncStore:
         with self._lock:
             env = self._read(user)
         if env is None:
-            return {"revision": 0, "updated_at": EMPTY_TS, "data_version": None, "state": None}
+            return {"revision": self._tomb_revision(user), "updated_at": EMPTY_TS, "data_version": None, "state": None}
         return {"revision": env["revision"], "updated_at": env.get("updated_at", EMPTY_TS),
                 "data_version": env.get("data_version"), "state": env.get("state")}
 
@@ -107,7 +120,7 @@ class SyncStore:
         validate_state(state, self.max_state_bytes)
         with self._lock:
             cur = self._read(user)
-            rev = cur["revision"] if cur else 0
+            rev = cur["revision"] if cur else self._tomb_revision(user)
             if base_revision != rev:
                 raise ApiError(409, "conflict",
                                "Der Serverstand wurde zwischenzeitlich geaendert. Bitte zuerst abgleichen.",
@@ -127,6 +140,10 @@ class SyncStore:
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp, p)
+            try:
+                self._tomb(user).unlink()
+            except FileNotFoundError:
+                pass
             return {"revision": env["revision"], "updated_at": env["updated_at"]}
 
     @staticmethod
@@ -141,10 +158,23 @@ class SyncStore:
         shutil.copy2(p, self._bak(p, 1))
 
     def delete(self, user: str) -> None:
+        """Loescht Daten und Vorversionen. Zurueck bleibt nur der Revisionszaehler (Tombstone, 0600)."""
         with self._lock:
             p = self._path(user)
+            cur = None
+            try:
+                cur = self._read(user)
+            except ApiError:
+                pass  # beschaedigt: trotzdem loeschen
+            rev = max(cur["revision"] if cur else 0, self._tomb_revision(user))
             for f in [p, p.with_name(p.name + ".tmp"), *(self._bak(p, i) for i in range(1, BACKUPS + 1))]:
                 try:
                     f.unlink()
                 except FileNotFoundError:
                     pass
+            if rev > 0:
+                t = self._tomb(user)
+                t.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                fd = os.open(t, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump({"revision": rev}, f)

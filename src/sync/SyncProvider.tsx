@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStore } from '../store'
-import { STORAGE_PREFIX } from '../domain/persistence'
+import { STORAGE_PREFIX, parseState } from '../domain/persistence'
 import type { AppState } from '../domain/types'
 import { apiBase, subscribeConnection } from '../connection'
 import { SyncClient, SyncError } from './client'
@@ -37,7 +37,9 @@ export function SyncProvider({ children, client }: { children: ReactNode; client
   const busy = useRef(false)
   useEffect(() => subscribeConnection(() => setConfigured(apiBase() !== null)), [])
 
-  const backupLocal = (s: AppState) => { try { ls()?.setItem(BACKUP_KEY, JSON.stringify(s)); setHasBackup(true) } catch { setHasBackup(false) } }
+  /** Sicherung des lokalen Stands vor dem Überschreiben. Gelingt sie nicht (Speicher voll), wird NICHT überschrieben. */
+  const backupLocal = (s: AppState): boolean => { try { ls()?.setItem(BACKUP_KEY, JSON.stringify(s)); setHasBackup(true); return true } catch { return false } }
+  const NO_BACKUP = 'Der Server-Stand wurde nicht übernommen: Auf diesem Gerät ist zu wenig Speicher für die Sicherheitskopie deines aktuellen Stands. Exportiere deine Daten (Einstellungen) und versuche es erneut.'
   const fail = useCallback((e: unknown) => { setStatus('error'); setMessage(e instanceof SyncError ? e.message : 'Der Abgleich ist fehlgeschlagen. Die Daten auf diesem Gerät sind unverändert.') }, [])
 
   const syncNow = useCallback(async () => {
@@ -49,7 +51,8 @@ export function SyncProvider({ children, client }: { children: ReactNode; client
       if (o.status === 'conflict') { setConflict({ remoteRevision: o.remoteRevision, remoteUpdatedAt: o.remoteUpdatedAt, remoteState: o.remoteState }); setStatus('conflict'); setMessage('Dieses Gerät und der Server wurden unterschiedlich geändert. Bitte entscheide, welcher Stand gelten soll.'); return }
       if (o.status === 'downloaded') {
         if (hashOf(stateRef.current) !== h0) { setStatus('error'); setMessage('Während des Abgleichs wurde etwas geändert. Bitte noch einmal abgleichen.'); return }
-        backupLocal(local); replace(o.state)
+        if (!backupLocal(local)) { setStatus('error'); setMessage(NO_BACKUP); return }
+        replace(o.state)
       }
       writeMeta(o.meta); setLastAt(o.meta.at); setStatus('ok')
       setMessage(o.status === 'uploaded' ? 'Dein Stand wurde auf den Server übertragen.' : o.status === 'downloaded' ? 'Der Server-Stand wurde übernommen.' : o.status === 'empty' ? 'Auf dem Server liegen noch keine Daten.' : 'Alles aktuell.')
@@ -60,25 +63,29 @@ export function SyncProvider({ children, client }: { children: ReactNode; client
     if (!conflict) return
     const m = mergeRemote(stateRef.current, conflict.remoteState)
     if (!m.ok) { setStatus('error'); setMessage(m.error); return }
-    backupLocal(stateRef.current); replace(m.state)
+    if (busy.current) return
+    if (!backupLocal(stateRef.current)) { setStatus('error'); setMessage(NO_BACKUP); return }
+    replace(m.state)
     const meta: SyncMeta = { revision: conflict.remoteRevision, hash: hashOf(m.state), at: new Date().toISOString(), clientId: clientId() }
     writeMeta(meta); setLastAt(meta.at); setConflict(null); setStatus('ok'); setMessage('Der Server-Stand wurde übernommen. Dein bisheriger Stand liegt als Sicherung auf diesem Gerät.')
   }, [conflict, replace])
 
   const useMine = useCallback(async () => {
-    if (!conflict) return
-    setStatus('syncing')
+    if (!conflict || busy.current) return
+    busy.current = true; setStatus('syncing')
     try { const o = await upload(cl, stateRef.current, conflict.remoteRevision, clientId()); writeMeta(o.meta); setLastAt(o.meta.at); setConflict(null); setStatus('ok'); setMessage('Dein Stand wurde auf den Server übertragen (der Server behält die letzten drei Vorversionen als Sicherung).') }
     catch (e) { if (e instanceof SyncError && e.code === 'conflict') { setConflict(null); setStatus('idle'); setMessage('Der Server wurde zwischenzeitlich erneut geändert. Bitte noch einmal abgleichen.') } else fail(e) }
+    finally { busy.current = false }
   }, [conflict, cl, fail])
 
   const removeServerData = useCallback(async () => {
-    setStatus('syncing')
-    try { await cl.remove(); writeMeta(null); setLastAt(null); setConflict(null); setStatus('ok'); setMessage('Alle Daten dieses Kontos wurden auf dem Server gelöscht. Die Daten auf diesem Gerät bleiben erhalten.') } catch (e) { fail(e) }
+    if (busy.current) return
+    busy.current = true; setStatus('syncing')
+    try { await cl.remove(); writeMeta(null); setLastAt(null); setConflict(null); setStatus('ok'); setMessage('Alle Daten dieses Kontos wurden auf dem Server gelöscht. Die Daten auf diesem Gerät bleiben erhalten.') } catch (e) { fail(e) } finally { busy.current = false }
   }, [cl, fail])
 
   const restoreBackup = useCallback(() => {
-    try { const raw = ls()?.getItem(BACKUP_KEY); if (!raw) return; const p = JSON.parse(raw) as AppState; replace(p); ls()?.removeItem(BACKUP_KEY); setHasBackup(false); setStatus('idle'); setMessage('Die Sicherung wurde wiederhergestellt. Ein erneuter Abgleich meldet ggf. einen Konflikt.') } catch { setMessage('Die Sicherung konnte nicht gelesen werden.') }
+    try { const raw = ls()?.getItem(BACKUP_KEY); if (!raw) return; const r = parseState(JSON.parse(raw), 'import'); if (!r.ok) { setMessage('Die Sicherung ist beschädigt und wurde nicht wiederhergestellt.'); return } replace(r.state); ls()?.removeItem(BACKUP_KEY); setHasBackup(false); setStatus('idle'); setMessage('Die Sicherung wurde wiederhergestellt. Ein erneuter Abgleich meldet ggf. einen Konflikt.') } catch { setMessage('Die Sicherung konnte nicht gelesen werden.') }
   }, [replace])
 
   const setAuto = useCallback((v: boolean) => { setAutoState(v); try { ls()?.setItem(AUTO_KEY, v ? '1' : '0') } catch { /* ignorieren */ } }, [])

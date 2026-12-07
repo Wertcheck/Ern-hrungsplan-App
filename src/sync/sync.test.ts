@@ -16,7 +16,7 @@ function server(opts: { token?: string } = {}) {
     const m = init?.method ?? 'GET'
     if (!String(url).endsWith('/api/sync/state')) return new Response('nf', { status: 404 })
     if (m === 'GET') return new Response(JSON.stringify({ revision: rev, updated_at: at, data_version: 1, state }), { status: 200 })
-    if (m === 'DELETE') { rev = 0; state = null; return new Response(null, { status: 204 }) }
+    if (m === 'DELETE') { state = null; return new Response(null, { status: 204 }) } // Revisionszähler bleibt (wie das Backend)
     const b = JSON.parse(String(init?.body))
     if (b.base_revision !== rev) return new Response(JSON.stringify({ error: { code: 'conflict', message: 'c', server_revision: rev, server_updated_at: at } }), { status: 409 })
     rev++; state = b.state; at = `2026-12-07T10:00:0${rev}Z`
@@ -86,7 +86,27 @@ describe('Abgleich-Ablauf mit In-Memory-Server', () => {
     const down = new SyncClient((async () => { throw new TypeError('network') }) as typeof fetch, () => true); await expect(down.get()).rejects.toMatchObject({ code: 'unreachable' })
     const srv = server({ token: 'x'.repeat(30) }), c = new SyncClient(srv.f, () => true); await expect(c.get()).rejects.toBeInstanceOf(SyncError); await expect(c.get()).rejects.toMatchObject({ code: 'unauthorized' })
   })
-  it('Löschen auf dem Server (Löschkonzept) setzt Revision zurück', async () => {
-    const srv = server(), c = new SyncClient(srv.f, () => true); await upload(c, baseState(), 0, cid); await c.remove(); expect(srv.rev).toBe(0); expect(srv.state).toBeNull()
+  it('Löschen auf dem Server (Löschkonzept): Daten weg, Zähler bleibt', async () => {
+    const srv = server(), c = new SyncClient(srv.f, () => true); await upload(c, baseState(), 0, cid); await c.remove(); expect(srv.rev).toBe(1); expect(srv.state).toBeNull()
+  })
+})
+
+describe('Review-Befund: Löschen + Neuanlage auf dem Server', () => {
+  it('Gerät B erkennt den neuen Stand (keine gleiche Revisionsnummer mehr) und überschreibt nichts still', async () => {
+    const srv = server(), A = new SyncClient(srv.f, () => true), B = new SyncClient(srv.f, () => true)
+    const a = baseState(), ra = await runSync(A, a, null, 'dev-a'); if (ra.status !== 'uploaded') throw new Error('upload')
+    const rb = await runSync(B, defaultState(), null, 'dev-b'); if (rb.status !== 'downloaded') throw new Error('download')
+    await A.remove()                                                       // A löscht die Serverdaten
+    const re = await runSync(A, a, ra.meta, 'dev-a'); expect(re.status).toBe('uploaded')   // A lädt neu hoch: Revision läuft weiter
+    expect(srv.rev).toBe(2)
+    // B (unverändert, kennt Revision 1) bekommt den neuen Stand statt „alles aktuell“
+    const rb2 = await runSync(B, rb.state, rb.meta, 'dev-b'); expect(rb2.status).toBe('downloaded')
+    // B hat geändert (kennt Revision 1): Konflikt statt stilles Überschreiben von A
+    const rb3 = await runSync(B, edited(rb.state), rb.meta, 'dev-b'); expect(rb3.status).toBe('conflict')
+  })
+  it('leerer Server mit Revisionszähler > 0 (nach Löschen) gilt als leer', async () => {
+    const srv = server(), c = new SyncClient(srv.f, () => true); await upload(c, baseState(), 0, 'x'); await c.remove()
+    const o = await runSync(c, defaultState(), null, 'y'); expect(o.status).toBe('empty')
+    const o2 = await runSync(c, baseState(), null, 'y'); expect(o2.status).toBe('uploaded'); expect(srv.rev).toBe(2)
   })
 })

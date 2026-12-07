@@ -41,6 +41,7 @@ export function useVoiceInput() {
   const stt = useMemo(() => new BackendSttProvider(ai.client, undefined, () => sttProvider), [ai.client, sttProvider])
   const pttRef = useRef<PushToTalk | null>(null)
   const consentRef = useRef(consent); consentRef.current = consent
+  const pressed = useRef(false) // Taste gerade gedrückt? (Loslassen während der Prüfung → keine Aufnahme starten)
   const [, rerender] = useState(0)
   useEffect(() => subscribeConnection(() => rerender(n => n + 1)), []) // Server-Einrichtung geändert → Verfügbarkeit neu bewerten
 
@@ -59,13 +60,15 @@ export function useVoiceInput() {
   })), [handleAudio])
 
   const press = useCallback(async () => {
-    setError(null)
+    pressed.current = true; setError(null)
     if (!consentRef.current) { setAskConsent(true); return }
     if (!(await stt.isAvailable())) { setError(friendly(new ProviderUnavailableError(stt.id))); return }
+    if (!pressed.current) return
     try { await ptt().start() } catch (e) { setError(friendly(e)) }
   }, [ptt, stt])
 
   const release = useCallback(async () => {
+    pressed.current = false
     const p = pttRef.current
     if (!p || (p.state !== 'recording' && p.state !== 'requesting')) return
     await handleAudio(() => p.stop())

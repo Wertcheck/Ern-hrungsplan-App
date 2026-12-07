@@ -166,7 +166,8 @@ def test_transcribe_mock_ok_and_ledger(tmp_path):
     assert r.status_code == 200, r.text
     assert r.json() == {"text": MOCK_TRANSCRIPT, "provider": "mock", "model": "mock-1"}
     rows = ct.ledger.recent(5)
-    assert len(rows) == 1 and rows[0]["cost_usd"] is None
+    # Dauer unbekannt (webm) -> konservativ aus der Groesse geschaetzt, Standardpreis 0,0045 USD/min -> Kosten sind bekannt und > 0
+    assert len(rows) == 1 and rows[0]["cost_usd"] is not None and rows[0]["cost_usd"] > 0
     raw = ct.ledger.path.read_text()
     assert MOCK_TRANSCRIPT not in raw and '"kind": "stt"' in raw
     assert not list((tmp_path / "data").rglob("*.webm"))  # Audio nie gespeichert
@@ -203,7 +204,7 @@ def test_transcribe_rejections(tmp_path):
     assert post_audio(c, data=b"").status_code == 422
     assert post_audio(c, data=wav_bytes(31)).status_code == 413  # >30 s (WAV-Dauer bestimmbar)
     assert post_audio(c, data=wav_bytes(5)).status_code == 200
-    big = WEBM + b"\0" * (3 * 1024 * 1024)
+    big = WEBM + b"\0" * (1024 * 1024)
     r = post_audio(c, data=big)
     assert r.status_code == 413 and r.json()["error"]["code"] in ("audio_too_large", "payload_too_large")
     assert c.post("/api/ai/transcribe").status_code == 422
@@ -213,7 +214,7 @@ def test_transcribe_rejections(tmp_path):
 
 def test_transcribe_size_limit_just_below_ok_and_other_routes_keep_small_limit(tmp_path):
     c, _ = stt_client(tmp_path)
-    assert post_audio(c, data=WEBM + b"\0" * (3 * 1024 * 1024 - 200)).status_code == 200
+    assert post_audio(c, data=WEBM + b"\0" * (1024 * 1024 - 200)).status_code == 200
     r = c.post("/api/ai/chat", content=b"x" * 300000, headers={"content-type": "application/json"})
     assert r.status_code == 413
     r = c.post("/api/ai/test", content=b"x" * 300000, headers={"content-type": "application/json"})
@@ -260,7 +261,8 @@ def test_transcribe_cost_only_with_price_and_duration(tmp_path):
     assert post_audio(c, data=wav_bytes(6)).status_code == 200  # 6 s WAV -> bekannt
     assert post_audio(c).status_code == 200  # webm: Dauer unbekannt
     rows = ct.ledger.recent(5)
-    assert rows[1]["cost_usd"] == pytest.approx(0.0006) and rows[0]["cost_usd"] is None
+    assert rows[1]["cost_usd"] == pytest.approx(0.0006)          # WAV: echte Dauer (6 s)
+    assert rows[0]["cost_usd"] is not None and rows[0]["cost_usd"] > 0  # webm: konservative Schaetzung aus der Groesse (Review-Befund)
 
 
 def test_transcribe_provider_error_translated(tmp_path):
@@ -351,9 +353,12 @@ def test_sync_delete(tmp_path):
     assert len(list(d.iterdir())) == 3  # main + bak1 + bak2
     r = c.delete("/api/sync/state", headers=HA)
     assert r.status_code == 204 and r.content == b""
-    assert list(d.iterdir()) == []
-    assert c.get("/api/sync/state", headers=HA).json()["revision"] == 0
+    # Daten und Vorversionen sind weg; nur der Revisionszaehler (Tombstone, keine Nutzerdaten) bleibt
+    assert [f.suffix for f in d.iterdir()] == [".rev"]
+    g = c.get("/api/sync/state", headers=HA).json()
+    assert g["revision"] == 3 and g["state"] is None
     assert c.delete("/api/sync/state", headers=HA).status_code == 204  # idempotent
+    assert c.get("/api/sync/state", headers=HA).json()["revision"] == 3
 
 
 def test_sync_backup_rotation(tmp_path):
@@ -434,3 +439,23 @@ def test_sync_corrupt_file_reports_error(tmp_path):
     (ct.sync.dir / f"{hashlib.sha256(b'alice').hexdigest()}.json").write_text("{kaputt")
     r = c.get("/api/sync/state", headers=HA)
     assert r.status_code == 500 and r.json()["error"]["code"] == "sync_corrupt"
+
+
+def test_revision_survives_delete_no_stale_overwrite(tmp_path):
+    """Review-Befund: nach Loeschen + Neuanlage darf dieselbe Revisionsnummer nicht wieder auftauchen."""
+    c, ct = client(tmp_path)
+    assert put(c, 0, state(n=1), headers=HA).json()["revision"] == 1      # Geraet A laedt hoch
+    c.delete("/api/sync/state", headers=HA)                                # A loescht die Serverdaten
+    r = put(c, 3 - 3 + 1, state(n=2), headers=HA)                          # Basis = Zaehler nach Loeschen (1)
+    assert r.status_code == 200 and r.json()["revision"] == 2              # Zaehler laeuft weiter (nicht wieder 1)
+    # ein Geraet, das noch Revision 1 kennt, erkennt jetzt Revision 2 statt faelschlich „gleich“
+    assert c.get("/api/sync/state", headers=HA).json()["revision"] == 2
+    assert put(c, 0, state(n=3), headers=HA).status_code == 409           # alte Basis → Konflikt
+    assert not list(ct.sync.dir.glob("*.rev"))                              # Tombstone nach Neuanlage entfernt
+
+
+def test_stt_cost_estimated_from_bytes_when_duration_unknown(tmp_path):
+    """Review-Befund: webm/mp4 haben keine ermittelbare Dauer -> Kosten aus der Groesse schaetzen (>= 16 kbit/s), damit das Monatslimit greift."""
+    c, ct = stt_client(tmp_path, stt_price_per_minute_usd=0.006)
+    assert post_audio(c, data=WEBM + b"\0" * (60_000 - len(WEBM))).status_code == 200   # 60 kB / 2000 B/s = 30 s
+    assert ct.ledger.recent(1)[0]["cost_usd"] == pytest.approx(0.006 * 30 / 60, rel=0.01)

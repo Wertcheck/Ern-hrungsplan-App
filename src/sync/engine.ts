@@ -12,8 +12,9 @@ export type SyncOutcome =
 
 export async function runSync(client: SyncClient, local: AppState, meta: SyncMeta | null, clientId: string, now: () => string = () => new Date().toISOString()): Promise<SyncOutcome> {
   const remote = await client.get()
-  const h = hashOf(local), d = decide(meta, remote.revision, h, isPristine(local))
-  if (d === 'noop') return remote.revision === 0 ? { status: 'empty', meta: meta ?? { revision: 0, hash: h, at: null, clientId } } : { status: 'up-to-date', meta: { revision: remote.revision, hash: h, at: meta?.at ?? now(), clientId } }
+  // Leer = kein Datenstand (der Revisionszähler läuft nach „Server-Daten löschen“ weiter und wird nie wiederverwendet)
+  const empty = remote.state == null, h = hashOf(local), d = decide(meta, empty ? 0 : remote.revision, h, isPristine(local))
+  if (d === 'noop') return empty ? { status: 'empty', meta: meta ?? { revision: remote.revision, hash: h, at: null, clientId } } : { status: 'up-to-date', meta: { revision: remote.revision, hash: h, at: meta?.at ?? now(), clientId } }
   if (d === 'conflict') return { status: 'conflict', remoteRevision: remote.revision, remoteUpdatedAt: remote.updated_at, remoteState: remote.state }
   if (d === 'download') {
     const m = mergeRemote(local, remote.state)

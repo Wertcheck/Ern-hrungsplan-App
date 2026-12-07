@@ -270,6 +270,8 @@ class AiService:
             log.error("Unerwarteter Fehler bei der Transkription: %s", type(e).__name__)
             raise ApiError(500, "internal_error", "Interner Fehler.") from None
         seconds = res.audio_seconds if res.audio_seconds is not None else info.seconds
+        if seconds is None:  # Dauer unbekannt (webm/mp4/ogg/mp3): konservativ ueber die Bytes schaetzen (Annahme: mindestens 16 kbit/s), damit das Kostenlimit greift
+            seconds = min(max(len(data) / 2000.0, 1.0), 3600.0)
         self.ledger.record_stt(name, model, seconds, s.stt_price_per_minute_usd, res.input_tokens, res.output_tokens)
         return {"text": res.text, "provider": name, "model": model}
 

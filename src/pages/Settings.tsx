@@ -5,6 +5,7 @@ import { Btn, Card, Notice, PageTitle } from '../ui/kit'
 import { OilForm, ProfileForm, RestrictionForm, RulesForm, StyleForm } from './forms'
 import { ServerConnectionCard } from './ServerConnection'
 import { SyncCard } from './SyncCard'
+import { saveConnection } from '../connection'
 import { defaultState } from '../domain/defaults'
 import { AiSettingsCard } from '../ai/AiSettings'
 
@@ -27,8 +28,10 @@ export function SettingsPage() {
     replace(r.state); setMsg({ level: 'info', text: 'Sicherung importiert.' })
   }
   const wipe = () => {
-    if (!confirm('Wirklich ALLE Daten (Profil, Lebensmittel, Rezepte, Plan, Gewichtsverlauf) unwiderruflich löschen?')) return
-    const removed = reset(); setMsg({ level: 'info', text: `Alle Daten wurden gelöscht (${removed.length} Speichereinträge entfernt).` })
+    if (!confirm('Wirklich ALLE Daten auf diesem Gerät (Profil, Lebensmittel, Rezepte, Plan, Gewichtsverlauf, Server-Verbindung und Token) unwiderruflich löschen?\n\nEine Kopie auf deinem Server bleibt bestehen – lösche sie vorher unter „Geräteabgleich → Server-Daten löschen“, wenn du das willst.')) return
+    const removed = reset()
+    void saveConnection(null, null) // Zugangsdaten gehören zu „allen Daten“; verhindert außerdem, dass ein Auto-Abgleich den gelöschten Stand sofort zurückholt
+    setMsg({ level: 'info', text: `Alle Daten wurden gelöscht (${removed.length} Speichereinträge entfernt; Server-Verbindung und Token entfernt).` })
   }
   const restoreDb = () => {
     if (!confirm('Lebensmittel- und Rezeptdatenbank auf den Auslieferungszustand zurücksetzen? Eigene Einträge gehen verloren.')) return
@@ -51,7 +54,7 @@ export function SettingsPage() {
       <AiSettingsCard />
       <Card>
         <h2 className="text-2xl mb-1">Daten &amp; Datenschutz</h2>
-        <p className="text-sm text-muted mb-3">Alle Daten liegen ausschließlich lokal in diesem Browser. Es gibt keine Konten, kein Tracking und keine Übertragung an Dritte.</p>
+        <p className="text-sm text-muted mb-3">Alle Daten liegen standardmäßig nur auf diesem Gerät. Nur wenn du oben einen eigenen Server einrichtest, gehen Chat-Anfragen (mit Minimal-Kontext), Sprachaufnahmen (nur mit deiner Einwilligung) und – falls du den Abgleich nutzt – dein Datenstand an diesen Server und die dort eingestellten KI-Anbieter. Keine Konten bei uns, kein Tracking.</p>
         <div className="flex flex-wrap gap-2">
           <Btn variant="soft" onClick={exportData}>Daten exportieren (JSON)</Btn>
           <Btn variant="ghost" onClick={() => file.current?.click()}>Sicherung importieren</Btn>

@@ -25,7 +25,11 @@ export function ServerConnectionCard() {
     if (!n && native) { setMsg({ level: 'error', text: 'In der Android-App ist eine Server-Adresse nötig, sonst bleibt die Cloud-KI aus.' }); return }
     setBusy(true)
     try {
-      await saveConnection(n ? n.url : null, token.trim() ? token.trim() : conn.token)
+      // Ändert sich der Server (anderer Ursprung), wird ein gespeichertes Token NICHT mitgenommen: es darf nicht an einen neuen/vertippten Host gehen
+      const sameServer = !!n && !!conn.baseUrl && new URL(n.url).origin === new URL(conn.baseUrl).origin
+      const keep = n === null || sameServer ? conn.token : null
+      if (!token.trim() && conn.token && !keep) setMsg({ level: 'warn', text: 'Die Server-Adresse wurde geändert: das gespeicherte Token wurde verworfen. Bitte das Token für den neuen Server eingeben.' })
+      await saveConnection(n ? n.url : null, token.trim() ? token.trim() : keep)
       setToken('')
       const st = await ai.client.authStatus()
       if (st.required && !st.authenticated) setMsg({ level: 'warn', text: 'Der Server ist erreichbar, verlangt aber ein gültiges Token. Bitte Token prüfen.' })

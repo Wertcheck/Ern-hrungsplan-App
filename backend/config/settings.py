@@ -82,7 +82,7 @@ class Settings(BaseSettings):
     data_dir: Path = Field(BACKEND_DIR / "data", validation_alias=_a("data_dir"))
     pricing_path: Path = Field(DEFAULT_PRICING_PATH, validation_alias=_a("pricing_path"))
     stt_model: str = Field(STT_DEFAULT_MODEL, validation_alias=_a("stt_model"))
-    stt_max_bytes: int = Field(3 * 1024 * 1024, gt=0, validation_alias=_a("stt_max_bytes"))
+    stt_max_bytes: int = Field(1024 * 1024, gt=0, validation_alias=_a("stt_max_bytes"))
     stt_max_seconds: float = Field(30.0, gt=0, validation_alias=_a("stt_max_seconds"))
     # Nur mit belegtem Preis (USD je Audiominute) werden STT-Kosten berechnet; sonst bleibt cost_usd null.
     # Standardpreis gilt fuer das Standardmodell gpt-transcribe: 0,0045 USD pro Minute (Quelle: developers.openai.com/api/docs/models/gpt-transcribe, abgerufen 2026-12-07).

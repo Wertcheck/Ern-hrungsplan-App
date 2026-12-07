@@ -3,6 +3,7 @@ package de.lexono.nutrition;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
 
@@ -15,6 +16,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 
+import javax.crypto.AEADBadTagException;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -32,7 +34,7 @@ public class SecureStorePlugin extends Plugin {
     private static final String KEYSTORE = "AndroidKeyStore";
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
 
-    private SecretKey key() throws Exception {
+    private synchronized SecretKey key() throws Exception {
         KeyStore ks = KeyStore.getInstance(KEYSTORE);
         ks.load(null);
         if (ks.containsAlias(KEY_ALIAS)) {
@@ -99,11 +101,14 @@ public class SecureStorePlugin extends Plugin {
             c.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, iv));
             ret.put("value", new String(c.doFinal(enc), StandardCharsets.UTF_8));
             call.resolve(ret);
-        } catch (Exception e) {
-            // Schlüssel/Wert nicht mehr lesbar (z. B. nach Neuinstallation): Eintrag verwerfen statt zu crashen
+        } catch (AEADBadTagException | KeyPermanentlyInvalidatedException e) {
+            // Wert/Schlüssel dauerhaft unbrauchbar (z. B. nach Wiederherstellung auf anderem Gerät): Eintrag verwerfen, Nutzer meldet sich neu an
             prefs().edit().remove(name).apply();
             ret.put("value", JSObject.NULL);
             call.resolve(ret);
+        } catch (Exception e) {
+            // Vorübergehender Keystore-Fehler: Token NICHT löschen, sondern Fehler melden (nächster Versuch kann gelingen)
+            call.reject("Lesen fehlgeschlagen");
         }
     }
 
