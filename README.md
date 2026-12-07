@@ -9,7 +9,7 @@ Lokale, responsive PWA (React + TypeScript + Vite + Tailwind). Daten bleiben im 
 npm install
 npm run dev                 # http://localhost:5173
 npm run build && npm run preview   # http://localhost:4173 (PWA/Offline nur im Build)
-npm test                    # 165 Tests
+npm test                    # Vitest (Lauf 2026-12-07: 333 Tests, alle bestanden)
 ```
 **KI-Backend (optional):**
 ```bash
@@ -20,7 +20,7 @@ python -m backend.check_env  # prüft .env, zeigt nie Werte (--live = Verbindung
 Schlüssel stehen **nur** in deiner `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`); Details und Windows-Beispiel in `AI_PROVIDER_GUIDE.md`. Android: Chrome → „Zum Startbildschirm hinzufügen“ (HTTPS oder `localhost` nötig).
 
 ## Dokumentation
-`IMPLEMENTATION_STATUS.md` (was ist wie geprüft) · `QA_REPORT.md` · `SECURITY_REPORT.md` · `PROJECT_AUDIT.md` · `SKILL_AUDIT.md` · `ARCHITECTURE.md` · `BLS_INTEGRATION.md` · `AI_ARCHITECTURE.md` · `AI_PROVIDER_GUIDE.md` · `AI_PRIVACY.md` · `AI_COST_CONTROL.md`.
+`CLAUDE.md` (Arbeitsregeln) · `docs/AGENTIC.md` · `docs/ARCHITEKTUR_PLATTFORM_ANDROID.md` · `docs/SICHERHEIT_AUTH_SYNC.md` · `docs/BETRIEB.md` · `docs/ENTSCHEIDUNG_LOKALE_KI.md` · `IMPLEMENTATION_STATUS.md` (was ist wie geprüft) · `QA_REPORT.md` · `SECURITY_REPORT.md` · `PROJECT_AUDIT.md` · `SKILL_AUDIT.md` · `ARCHITECTURE.md` · `BLS_INTEGRATION.md` · `AI_ARCHITECTURE.md` · `AI_PROVIDER_GUIDE.md` · `AI_PRIVACY.md` · `AI_COST_CONTROL.md`.
 
 ## Datenquellen und Lizenz
 Nährwerte (99 Standard-Lebensmittel): **Bundeslebensmittelschlüssel 4.0**, Max Rubner-Institut, CC BY 4.0 – *Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 — Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0.* Übrige Lebensmittel sind als „Richtwert (nicht verifiziert)“ gekennzeichnet. Allergen-/Spurenangaben sind Näherungen ohne Gewähr.

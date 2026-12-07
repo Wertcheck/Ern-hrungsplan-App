@@ -24,10 +24,13 @@ export type Proposal =
   | { type: 'exclude_food'; food_name: string; reason?: string }
   | { type: 'add_shopping_item'; name: string; amount?: string; reason?: string }
 
+/** Vorschlag der Cloud-KI in allgemeiner Form: das Backend prüft Struktur/Katalog, die Action Engine im Frontend prüft fachlich. */
+export type ProposalLike = { type: string } & { [k: string]: unknown }
+
 export interface ChatEvents {
   meta?: (m: { provider: string; model: string; fallback_used: boolean }) => void
   delta?: (text: string) => void
-  actions?: (a: { proposals: Proposal[]; rejected: { type: string; reason: string }[] }) => void
+  actions?: (a: { proposals: ProposalLike[]; rejected: { type: string; reason: string }[] }) => void
   usage?: (u: { input_tokens: number; output_tokens: number; cost_usd: number | null; cost_known: boolean }) => void
   error?: (e: { code: string; message: string; retryable: boolean }) => void
 }

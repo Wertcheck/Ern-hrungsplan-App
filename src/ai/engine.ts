@@ -41,6 +41,7 @@ export const newSchemas = [
   z.object({ type: z.literal('set_diets'), styles: z.array(z.enum(STYLES)).min(1).max(8), mode: z.enum(['set', 'add', 'remove']), reason }),
   z.object({ type: z.literal('regenerate_plan'), scope: z.enum(['day', 'week', 'month']), date: date.optional(), reason }),
   z.object({ type: z.literal('update_recipe'), recipe_name: z.string().min(1).max(120), name: z.string().min(1).max(80).optional(), slots: z.array(slot).min(1).max(4).optional(), ingredients: z.array(ing).min(1).max(30).optional(), steps: z.array(z.string().max(300)).max(15).optional(), reason }),
+  z.object({ type: z.literal('set_calorie_mode'), mode: z.enum(['auto', 'manual']), reason }),
   z.object({ type: z.literal('update_shopping_list'), op: z.enum(['add', 'remove', 'check', 'uncheck']), name: z.string().min(1).max(200), amount: z.string().max(60).optional(), reason }),
 ] as const
 const newSchema = z.discriminatedUnion('type', [...newSchemas])
@@ -187,6 +188,16 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       if (state.profile.kcalMode === 'auto' && kcalTarget(np) !== oldT) warnings.push(`Das automatisch geschätzte Kalorienziel ändert sich von ${kcal(oldT)} auf ${kcal(kcalTarget(np))}`)
       if (state.profile.kcalMode === 'manual') lines.push('Dein manuell gesetztes Kalorienziel bleibt unverändert')
       return { ok: true, cls: 'B', next: r.state, preview: { title: p.type === 'update_user_profile' ? 'Profil ändern' : p.type === 'update_nutrition_goal' ? 'Ernährungsziel ändern' : 'Aktivitätsniveau ändern', lines: [...lines, ...r.lines], warnings } }
+    }
+    case 'set_calorie_mode': {
+      const was = state.profile.kcalMode
+      if (was === p.mode) return no(p.mode === 'auto' ? 'Das Kalorienziel wird bereits automatisch geschätzt' : 'Das Kalorienziel ist bereits manuell festgelegt')
+      if (p.mode === 'manual' && !(state.profile.kcalManual >= 1200 && state.profile.kcalManual <= 4500)) return no('Für den manuellen Modus fehlt ein gültiges Kalorienziel (1.200 – 4.500 kcal)')
+      const np: Profile = { ...state.profile, kcalMode: p.mode }
+      const v = profileSchema.safeParse(np)
+      if (!v.success) return no(`Ungültiger Wert: ${v.error.issues[0]?.message ?? 'außerhalb des zulässigen Bereichs'}`)
+      const r = applyProfile(state, np, today), sd = shoppingDiff(state, r.state)
+      return { ok: true, cls: 'B', next: r.state, preview: { title: p.mode === 'auto' ? 'Kalorienziel automatisch schätzen' : 'Kalorienziel manuell festlegen', lines: [`Modus: ${was === 'auto' ? 'automatisch' : 'manuell'} → ${p.mode === 'auto' ? 'automatisch' : 'manuell'}`, ...r.lines, ...(sd ? [sd] : [])], warnings: r.notes } }
     }
     case 'update_weight': {
       const d = p.date ?? today, last = [...state.weights].sort((a, b) => a.date.localeCompare(b.date)).at(-1)

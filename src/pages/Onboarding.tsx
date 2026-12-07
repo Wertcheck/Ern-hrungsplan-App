@@ -25,7 +25,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         ))}
       </ol>
       <Card className="rise">
-        {step === 0 && <><h2 className="text-2xl mb-3">Dein Ernährungsprofil</h2><ProfileForm /></>}
+        {step === 0 && <><h2 className="text-2xl mb-3">Dein Ernährungsprofil</h2><ProfileForm direct /></>}
         {step === 1 && <><h2 className="text-2xl mb-3">Ernährungsweise</h2><StyleForm /><h2 className="text-2xl mt-6 mb-3">Allergien &amp; Unverträglichkeiten</h2><RestrictionForm /></>}
         {step === 2 && <><h2 className="text-2xl mb-3">Öle &amp; Fette</h2><OilForm /></>}
       </Card>

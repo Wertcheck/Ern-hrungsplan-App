@@ -2,16 +2,20 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useStore } from '../store'
 import { AiClient, AiError } from './client'
 import { buildAiContext, type BuiltContext } from './context'
-import { confirmProposal, validateProposal } from './actions'
+import { confirmProposal } from './actions'
+import { isCloudAllowed } from './cloudPolicy'
 import { localAnswer } from './local'
-import type { AiStatus, Proposal } from './types'
+import type { AiStatus, ProposalLike } from './types'
 import type { ChatAction, ChatMessage } from '../domain/types'
 import { buildContext } from '../domain/planner'
-import { commit as engineCommit, evaluateBatch, undo as engineUndo } from './engine'
-import { followUp, parseCommands, type NluResult, type Pending } from './nlu'
+import { commit as engineCommit, evaluate as engineEvaluate, evaluateBatch, undo as engineUndo } from './engine'
+import type { NluResult, Pending } from './nlu'
+import { IntentRouter, RulesIntentProvider } from './providers'
 import { lastUndoable } from '../domain/changelog'
 
 const MAX_CHAT = 60
+/** Grenzen des gespeicherten Chat-Schemas (`aiSchema`): Überschreitung würde beim Laden den gesamten KI-Abschnitt zurücksetzen. */
+const fitSummary = (title: string, lines: string[]) => ({ title: title.slice(0, 200), lines: lines.slice(0, 10).map(l => l.slice(0, 400)) })
 const HISTORY_SENT = 12
 const uid = () => `c${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
 export const todayISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
@@ -46,6 +50,8 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   const [lastContext, setLast] = useState<BuiltContext | null>(null)
   const abort = useRef<AbortController | null>(null)
   const pendingNlu = useRef<Pending | null>(null)
+  // Absichtserkennung über austauschbare Provider (AP2). Aktuell nur Tier 0 (Regeln); Cloud-Chat läuft weiter über AiClient + Engine-Prüfung.
+  const router = useMemo(() => new IntentRouter([new RulesIntentProvider()]), [])
   const stateRef = useRef(state); stateRef.current = state
 
   const refreshStatus = useCallback(async () => {
@@ -66,9 +72,21 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   }, [state.ai.consent, status, statusError])
 
   const commit = useCallback((m: ChatMessage) => update(s => ({ ...s, ai: { ...s.ai, chat: [...s.ai.chat, m].slice(-MAX_CHAT) } })), [update])
-  const toActions = useCallback((props: Proposal[], extraRejected: { type: string; reason: string }[] = []): ChatAction[] => {
-    const st = stateRef.current, c = buildContext(st.foods, st.recipes, st.prefs)
-    const acts: ChatAction[] = props.map(p => { const v = validateProposal(p, st, c); return v.ok ? { id: uid(), proposal: p as unknown as Record<string, unknown>, status: 'pending' as const, summary: { title: v.preview.title, lines: v.preview.lines } } : { id: uid(), proposal: p as unknown as Record<string, unknown>, status: 'rejected' as const, note: v.reason } })
+  /**
+   * Vorschläge (Cloud-KI oder lokaler Berater) laufen ausnahmslos durch die Action Engine: Typ-Freigabe → Schema/Geschäftsregeln/Klasse → Vorschau.
+   * Anwenden erst nach Bestätigung (`applyAction`), mit erneuter Prüfung, Änderungsprotokoll und Undo.
+   */
+  const toActions = useCallback((props: ProposalLike[], extraRejected: { type: string; reason: string }[] = []): ChatAction[] => {
+    const st = stateRef.current, today = todayISO()
+    const acts: ChatAction[] = props.map(raw => {
+      if (!raw || typeof raw !== 'object') return { id: uid(), proposal: { type: 'unknown' }, status: 'rejected' as const, note: 'Ungültiger Vorschlag' }
+      if (!isCloudAllowed(raw.type)) return { id: uid(), proposal: raw, status: 'rejected' as const, note: 'Dieser Aktionstyp darf von der KI nicht vorgeschlagen werden' }
+      const ev = engineEvaluate(raw, st, today)
+      if (!ev.ok) return { id: uid(), proposal: raw, status: 'rejected' as const, note: ev.reason }
+      const meal = typeof raw.meal_id === 'string' ? raw.meal_id : undefined
+      // Warnungen zuerst, damit sie bei der Kürzung nicht verloren gehen
+      return { id: uid(), proposal: { type: 'batch', actions: [raw], cls: ev.cls, source: 'assistant', ...(meal ? { group: `meal:${meal}` } : {}) }, status: 'pending' as const, summary: fitSummary(ev.preview.title, [...ev.preview.warnings.map(w => `⚠ ${w}`), ...ev.preview.lines]) }
+    })
     for (const r of extraRejected) acts.push({ id: uid(), proposal: { type: r.type }, status: 'rejected', note: r.reason })
     return acts
   }, [])
@@ -83,17 +101,16 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
 
 
   /** Tier 0: deterministische Regel-Erkennung (kein Netz, keine KI). Liefert true, wenn die Nachricht damit vollständig behandelt wurde. */
-  const handleRules = useCallback((text: string): boolean => {
-    const st = stateRef.current, today = todayISO(), input = { state: st, today }
+  const handleRules = useCallback(async (text: string): Promise<boolean> => {
+    const st = stateRef.current, today = todayISO()
     const say = (content: string, actions?: ChatAction[]) => commit({ id: uid(), role: 'assistant', content, ts: new Date().toISOString(), provider: 'local', model: 'Regel-Erkennung (lokal, ohne KI)', actions })
-    let r: NluResult | null = null
-    if (pendingNlu.current) { const f = followUp(pendingNlu.current, text, input); pendingNlu.current = null; if (f.kind !== 'none') r = f }
-    r ??= parseCommands(text, input)
+    const pend = pendingNlu.current; pendingNlu.current = null
+    const r: NluResult = (await router.route({ text, state: st, today, pending: pend })).result
     const mkAction = (label: string, cmds: unknown[]): ChatAction => {
       const b = evaluateBatch(cmds, st, today)
       if (!b.ok) { const bad = b.items.find(i => !i.ev.ok)!.ev as { reason: string }; return { id: uid(), proposal: { type: 'batch', actions: cmds }, status: 'rejected', note: bad.reason, summary: { title: label, lines: [] } } }
       const ok = b.items.map(i => (i.ev as { preview: { title: string; lines: string[]; warnings: string[] } }).preview)
-      return { id: uid(), proposal: { type: 'batch', actions: cmds, cls: b.cls, ...(label ? { choice: true } : {}) }, status: 'pending', summary: { title: label || ok.map(o => o.title).join(' + '), lines: [...ok.flatMap(o => o.lines), ...ok.flatMap(o => o.warnings.map(w => `⚠ ${w}`))] } }
+      return { id: uid(), proposal: { type: 'batch', actions: cmds, cls: b.cls, ...(label ? { choice: true } : {}) }, status: 'pending', summary: fitSummary(label || ok.map(o => o.title).join(' + '), [...ok.flatMap(o => o.warnings.map(w => `⚠ ${w}`)), ...ok.flatMap(o => o.lines)]) }
     }
     switch (r.kind) {
       case 'none': return false
@@ -117,13 +134,13 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
         return true
       }
     }
-  }, [commit, update])
+  }, [commit, update, router])
 
   const send = useCallback(async (raw: string) => {
     const text = raw.trim().slice(0, 4000)
     if (!text || busy) return
     commit({ id: uid(), role: 'user', content: text, ts: new Date().toISOString() })
-    if (handleRules(text)) return
+    if (await handleRules(text)) return
     if (mode === 'local') { answerLocally(text); return }
     const built = buildAiContext(stateRef.current, ctx, text, todayISO(), target)
     setLast(built)
@@ -131,7 +148,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     const messages = hist[0]?.role === 'assistant' ? hist.slice(1) : hist
     setBusy(true); setDraft({ content: '' })
     const ctl = new AbortController(); abort.current = ctl
-    let acc = '', provider: string | undefined, model: string | undefined, fb = false, pending: { proposals: Proposal[]; rejected: { type: string; reason: string }[] } | null = null, errMsg: string | undefined
+    let acc = '', provider: string | undefined, model: string | undefined, fb = false, pending: { proposals: ProposalLike[]; rejected: { type: string; reason: string }[] } | null = null, errMsg: string | undefined
     try {
       await cl.chat({ messages, context: built.payload }, {
         meta: m => { provider = m.provider; model = m.model; fb = m.fallback_used; setDraft(d => ({ ...(d ?? { content: acc }), provider, model, fallbackUsed: fb })) },
@@ -149,7 +166,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     }
     const hadText = acc.trim().length > 0
     commit({ id: uid(), role: 'assistant', content: acc, ts: new Date().toISOString(), provider, model: model ? `${model}${fb ? ' (Ersatzanbieter)' : ''}` : undefined, error: errMsg,
-      actions: pending ? toActions((pending as { proposals: Proposal[] }).proposals, (pending as { rejected: { type: string; reason: string }[] }).rejected) : undefined })
+      actions: pending ? toActions((pending as { proposals: ProposalLike[] }).proposals, (pending as { rejected: { type: string; reason: string }[] }).rejected) : undefined })
     // Ohne KI-Antwort (Offline/Backend aus/Fehler): lokaler Berater antwortet, damit die Unterhaltung nicht ins Leere läuft
     if (!hadText && errMsg && errMsg !== 'Abgebrochen.') answerLocally(text, 'Die KI war nicht verfügbar – hier die Antwort des lokalen Beraters:')
   }, [busy, mode, ctx, target, cl, commit, handleRules, answerLocally, toActions, refreshStatus])
@@ -165,11 +182,12 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     const a = s.ai.chat.find(m => m.id === msgId)?.actions?.find(x => x.id === actionId)
     if (!a || a.status !== 'pending') return s
     if (a.proposal.type === 'batch') {
-      const c = engineCommit((a.proposal as { actions: unknown[] }).actions, s, 'user', todayISO())
+      const ap = a.proposal as { actions: unknown[]; choice?: boolean; group?: string; source?: 'user' | 'assistant' }
+      const c = engineCommit(ap.actions, s, ap.source ?? 'user', todayISO())
       if (!c.ok) return setActionState(msgId, actionId, 'rejected', c.reason)(s)
       const next = setActionState(msgId, actionId, 'applied')(c.state)
       // Auswahl-Chips derselben Rückfrage sind nach der Wahl überholt
-      return { ...next, ai: { ...next.ai, chat: next.ai.chat.map(m => (m.id !== msgId ? m : { ...m, actions: m.actions?.map(x => (x.id !== actionId && x.status === 'pending' && (x.proposal as { choice?: boolean }).choice ? { ...x, status: 'dismissed' as const, note: 'andere Option gewählt' } : x)) })) } }
+      return { ...next, ai: { ...next.ai, chat: next.ai.chat.map(m => (m.id !== msgId ? m : { ...m, actions: m.actions?.map(x => (x.id !== actionId && x.status === 'pending' && (((x.proposal as { choice?: boolean }).choice && ap.choice) || (ap.group && (x.proposal as { group?: string }).group === ap.group)) ? { ...x, status: 'dismissed' as const, note: 'andere Variante gewählt' } : x)) })) } }
     }
     const r = confirmProposal(a.proposal, s)          // Engine validiert erneut gegen den aktuellen Zustand
     if (!r.ok) return setActionState(msgId, actionId, 'rejected', r.reason)(s)

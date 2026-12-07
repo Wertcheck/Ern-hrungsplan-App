@@ -6,7 +6,7 @@ import { validateProposal } from './actions'
 import type { ChatAction, ChatMessage } from '../domain/types'
 
 const SUGGESTIONS = ['Ich möchte heute 4.000 kcal essen', 'Tausche das Mittagessen heute', 'Welche Nährstoffe fehlen im Plan?', 'Erkläre die Ernährungsweise Keto']
-const TYPE_LABEL: Record<string, string> = { swap_meal: 'Mahlzeit austauschen', add_meal: 'Mahlzeit ergänzen', remove_meal: 'Mahlzeit entfernen', set_portion: 'Portion anpassen', create_recipe: 'Neues Rezept', exclude_food: 'Lebensmittel ausschließen', add_shopping_item: 'Zur Einkaufsliste' }
+const TYPE_LABEL: Record<string, string> = { swap_meal: 'Mahlzeit austauschen', add_meal: 'Mahlzeit ergänzen', remove_meal: 'Mahlzeit entfernen', set_portion: 'Portion anpassen', create_recipe: 'Neues Rezept', exclude_food: 'Lebensmittel ausschließen', add_shopping_item: 'Zur Einkaufsliste', update_calorie_target: 'Kalorienziel ändern', update_macros: 'Makroziele ändern', set_diets: 'Ernährungsweise ändern', update_food_preferences: 'Lebensmittel-Präferenz', update_shopping_list: 'Einkaufsliste ändern', regenerate_plan: 'Plan neu berechnen', update_nutrition_goal: 'Ernährungsziel ändern', update_activity_level: 'Aktivitätsniveau ändern', update_weight: 'Gewicht eintragen', update_target_weight: 'Zielgewicht ändern' }
 const PROVIDER_LABEL: Record<string, string> = { openai: 'OpenAI', anthropic: 'Claude', mock: 'Test-Anbieter', local: 'Lokal' }
 
 /** Minimale, sichere Darstellung: **fett** und Aufzählungen; alles andere bleibt Text (React escaped). */

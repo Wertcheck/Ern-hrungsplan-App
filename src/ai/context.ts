@@ -63,6 +63,8 @@ export function buildAiContext(state: AppState, ctx: PlanContext, text: string, 
   // --- Ziele (grob)
   const mt = macroTargetFor(p.styles)
   payload.macro_targets = { protein_pct: mt.protein, carbs_pct: mt.carbs, fat_pct: mt.fat }
+  const mg = state.profile.macroGoals
+  if (mg && (mg.proteinG !== undefined || mg.carbsG !== undefined || mg.fatG !== undefined)) payload.macro_goals_g = { ...(mg.proteinG !== undefined ? { protein_g: mg.proteinG } : {}), ...(mg.carbsG !== undefined ? { carbs_g: mg.carbsG } : {}), ...(mg.fatG !== undefined ? { fat_g: mg.fatG } : {}) }
   const profile: Record<string, unknown> = { goal: GOAL_LABEL[state.profile.goal], kcal_target: Math.round(kcalTarget), meal_count: state.profile.mealCount, persons: state.profile.persons }
   included.push('Kalorienziel & Makroziele', 'Ernährungsziel')
   if (sh.body && sc.body) { profile.age = state.profile.age; profile.height_cm = state.profile.heightCm; profile.weight_kg = state.profile.weightKg; included.push('Alter, Größe, Gewicht') }
@@ -83,7 +85,7 @@ export function buildAiContext(state: AppState, ctx: PlanContext, text: string, 
     payload.plan = {
       kcal_target: Math.round(state.plan.kcalTarget),
       days: slice.map(d => ({
-        date: d.date, total_kcal: Math.round(dayTotals(d, ctx).kcal),
+        date: d.date, total_kcal: Math.round(dayTotals(d, ctx).kcal), ...(state.plan!.dayTargets?.[d.date] !== undefined ? { target_kcal: Math.round(state.plan!.dayTargets[d.date]) } : {}),
         meals: d.meals.map(m => { const r = ctx.recipes.get(m.recipeId); const x = mealMacros(m, ctx.recipes, ctx.foods, ctx.oils)
           return { meal_id: m.id, slot: m.slot, recipe_id: m.recipeId, recipe_name: r?.name ?? '?', factor: m.factor, kcal: Math.round(x.kcal), protein: Math.round(x.protein), carbs: Math.round(x.carbs), fat: Math.round(x.fat) } }),
       })),

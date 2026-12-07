@@ -74,12 +74,90 @@ class AddShoppingItem(_A):
     amount: S100 | None = None
 
 
+# --- Erweiterte Aktionen (AP3). Das Backend prueft nur Struktur und Katalog; Grenzen, Konflikte, Aktionsklasse und Vorschau
+# bestimmt die deterministische Action Engine im Frontend. Bewusst NICHT vorhanden: Profil-Stammdaten, Lebensmittel anlegen/loeschen
+# (KI darf keine Naehrwerte festlegen), Rezepte bearbeiten, Kalorienmodus-Umschaltung, Allergien/Unvertraeglichkeiten, Aufheben von Ausschluessen.
+# Hinweis: update_calorie_target mit scope=permanent setzt nach Bestaetigung ein manuelles Ziel (Engine); Ernaehrungsziel, Aktivitaet, Gewicht
+# und Zielgewicht sind als Vorschlag erlaubt (mit Bestaetigung), Stammdaten (Alter, Groesse, Geschlecht, Personen) nicht.
+Style = Literal["carnivore", "vegan", "vegetarisch", "pescetarisch", "flexitarisch", "keto", "lowcarb",
+                "highprotein", "paleo", "mediterran", "basisch", "mischkost"]
+# "allowed" (Sperre aufheben) ist fuer die KI bewusst nicht vorgesehen: Ausschluesse duerfen nie gelockert werden.
+Preference = Literal["favorite", "unfavorite", "preferred", "not_preferred", "excluded"]
+
+
+class UpdateCalorieTarget(_A):
+    type: Literal["update_calorie_target"]
+    kcal: Annotated[float, Field(ge=800, le=6000, allow_inf_nan=False)]
+    scope: Literal["today", "permanent", "date"]
+    date: S32 | None = None
+
+
+class UpdateMacros(_A):
+    type: Literal["update_macros"]
+    protein_g: Annotated[float, Field(ge=0, le=600, allow_inf_nan=False)] | None = None
+    carbs_g: Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)] | None = None
+    fat_g: Annotated[float, Field(ge=0, le=500, allow_inf_nan=False)] | None = None
+    reset: bool | None = None
+
+
+class SetDiets(_A):
+    type: Literal["set_diets"]
+    styles: Annotated[list[Style], Field(min_length=1, max_length=4)]
+    mode: Literal["set", "add", "remove"] = "set"
+
+
+class UpdateFoodPreferences(_A):
+    type: Literal["update_food_preferences"]
+    food_name: S200
+    preference: Preference
+
+
+class UpdateShoppingList(_A):
+    type: Literal["update_shopping_list"]
+    op: Literal["add", "remove", "check", "uncheck"]
+    name: S200
+    amount: S100 | None = None
+
+
+class RegeneratePlan(_A):
+    type: Literal["regenerate_plan"]
+    scope: Literal["day", "week", "month"]
+    date: S32 | None = None
+
+
+class UpdateNutritionGoal(_A):
+    type: Literal["update_nutrition_goal"]
+    goal: Literal["halten", "reduzieren", "aufbauen", "ausgewogen"]
+
+
+class UpdateActivityLevel(_A):
+    type: Literal["update_activity_level"]
+    activity: Literal["sitzend", "leicht", "moderat", "hoch"]
+
+
+class UpdateWeight(_A):
+    type: Literal["update_weight"]
+    kg: Annotated[float, Field(ge=30, le=300, allow_inf_nan=False)]
+    date: S32 | None = None
+
+
+class UpdateTargetWeight(_A):
+    type: Literal["update_target_weight"]
+    kg: Annotated[float, Field(ge=30, le=300, allow_inf_nan=False)]
+
+
 Action = Annotated[
-    Union[SwapMeal, AddMeal, RemoveMeal, SetPortion, CreateRecipe, ExcludeFood, AddShoppingItem],
+    Union[SwapMeal, AddMeal, RemoveMeal, SetPortion, CreateRecipe, ExcludeFood, AddShoppingItem,
+          UpdateCalorieTarget, UpdateMacros, SetDiets, UpdateFoodPreferences, UpdateShoppingList, RegeneratePlan,
+          UpdateNutritionGoal, UpdateActivityLevel, UpdateWeight, UpdateTargetWeight],
     Field(discriminator="type"),
 ]
 _ADAPTER: TypeAdapter = TypeAdapter(Action)
-ACTION_TYPES = {"swap_meal", "add_meal", "remove_meal", "set_portion", "create_recipe", "exclude_food", "add_shopping_item"}
+ACTION_TYPES = {
+    "swap_meal", "add_meal", "remove_meal", "set_portion", "create_recipe", "exclude_food", "add_shopping_item",
+    "update_calorie_target", "update_macros", "set_diets", "update_food_preferences", "update_shopping_list",
+    "regenerate_plan", "update_nutrition_goal", "update_activity_level", "update_weight", "update_target_weight",
+}
 
 
 def _inline(node: Any, defs: dict) -> Any:
@@ -157,7 +235,22 @@ def validate_proposals(raw_list: Any, ctx: NutritionContext | None) -> tuple[lis
 
 def _check(act: Any, ids, ctx: NutritionContext | None) -> str | None:
     t = act.type
-    if t in ("exclude_food", "add_shopping_item"):
+    if t in ("exclude_food", "add_shopping_item", "update_shopping_list", "update_food_preferences", "set_diets",
+             "update_nutrition_goal", "update_activity_level", "update_weight", "update_target_weight"):
+        return None
+    if t == "update_macros":
+        if act.reset is not True and act.protein_g is None and act.carbs_g is None and act.fat_g is None:
+            return "Kein Makroziel angegeben"
+        return None
+    if t in ("update_calorie_target", "regenerate_plan"):
+        d = act.date
+        if t == "update_calorie_target" and act.scope == "date" and not d:
+            return "Fuer ein Tagesziel an einem bestimmten Datum fehlt das Datum"
+        if d is not None:
+            if ctx is None or ctx.plan is None:
+                return "Kein Plan im Kontext uebermittelt"
+            if d not in ids.dates:
+                return f"Datum nicht im Plan: {d[:32]}"
         return None
     if t == "create_recipe":
         if not ids.foods:

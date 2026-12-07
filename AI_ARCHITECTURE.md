@@ -34,7 +34,7 @@ Einstellungen (nicht geheim, `backend/data/ai_settings.json`): `enabled` (Standa
 
 ## Kontrollierte Aktionen
 1. Nutzer fragt. 2. Frontend baut minimalen Kontext (inkl. nur **regelkonformer** Rezepte). 3. KI antwortet streamend und ruft optional das Werkzeug `propose_actions`. 4. **Backend** prüft Schema, Datum/Mahlzeit-IDs, Rezept-ID im gesendeten Katalog, Grenzen, Zutatennamen aus `food_catalog`; max. 10 Vorschläge. 5. **Engine** (Frontend) prüft Allergien/Ausschlüsse/Ernährungsweisen, Mahlzeitenart, Portionsplausibilität, berechnet Kalorien/Nährwerte selbst und zeigt die Vorschau. 6. Nutzer bestätigt. 7. **Erneute Engine-Prüfung** gegen den aktuellen Zustand, dann Speichern.
-Typen: `swap_meal`, `add_meal`, `remove_meal`, `set_portion`, `create_recipe`, `exclude_food`, `add_shopping_item`. **Kein** Typ ändert Allergien, Unverträglichkeiten, Ernährungsweisen, Regeln oder Profil.
+Typen (Stand AP3, 17): `swap_meal`, `add_meal`, `remove_meal`, `set_portion`, `create_recipe`, `exclude_food`, `add_shopping_item`, `update_calorie_target`, `update_macros`, `set_diets`, `update_food_preferences`, `update_shopping_list`, `regenerate_plan`, `update_nutrition_goal`, `update_activity_level`, `update_weight`, `update_target_weight`. **Kein** Typ ändert Allergien, Unverträglichkeiten, Ernährungsweisen, Regeln oder Profil.
 
 ## Betriebsmodi
 `cloud` (Einwilligung + KI aktiv + Schlüssel + Modell + Limit frei) sonst `local`. Der Modus und der Grund stehen im Chat-Kopf. Bei Ausfall (offline, Backend aus, Fehler) antwortet automatisch der lokale Berater, die Unterhaltung bleibt erhalten, Teilantworten werden behalten.
@@ -44,3 +44,11 @@ Zusätzlich nötig: Authentifizierung, Mandantentrennung (Ledger/Einstellungen j
 
 ## Tests
 Backend 140 (pytest, Fake-SDK-Clients mit echten SDK-Exception-Klassen, Mock); Frontend 35 (SSE, Client, Kontext, Aktionen, lokaler Berater); Browser 20 (echtes Backend + Mock). **Echte Provider-Aufrufe: keine.**
+
+
+## Update AP2/AP3 (2026-12-06)
+- **Provider-Schnittstellen** (`src/ai/providers.ts`): `IntentProvider` (Regeln implementiert; lokales Modell/Cloud-Intent als Schnittstelle vorgesehen), `IntentRouter` (Regeln zuerst; Off-Device-Provider nur mit Freigabe; Fehler brechen die Kette nicht und werden nie zur Aktion), `SpeechToTextProvider`/`TextToSpeechProvider` (Einwilligungsschutz `transcribeWithConsent`), `ProviderRegistry`. Konkrete STT/TTS-Provider: AP4.
+- **Einheitliche Action Engine:** Vorschläge der Cloud-KI und des lokalen Beraters laufen in `AiProvider.toActions` durch `engine.evaluate` (Typ-Allowlist `src/ai/cloudPolicy.ts` ↔ Backend `ACTION_TYPES`, per Test synchron). Bestätigung → `engine.commit` mit erneuter Prüfung, Änderungsprotokoll (Quelle „assistant“) und Undo. Der frühere Pfad `validateProposal`/`confirmProposal` bleibt nur für alte, gespeicherte Chat-Aktionen.
+- **Mindestrechte der KI:** nicht freigegeben sind `add_food`, `remove_food`, `update_recipe`, `update_user_profile`, `set_calorie_mode` (KI legt keine Nährwerte/Stammdaten fest); Allergien/Unverträglichkeiten haben keine Aktion.
+- **Kontext:** zusätzlich `plan.days[].target_kcal` (einmaliges Tagesziel) und `macro_goals_g` (eigene Makroziele in Gramm).
+- **Stand der Prüfung:** implementiert und statisch geprüft; neue Tests geschrieben, **nicht ausgeführt**.

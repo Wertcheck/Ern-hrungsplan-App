@@ -43,6 +43,12 @@ class Profile(_M):
     weight_kg: float | None = Field(None, ge=1, le=700, allow_inf_nan=False)
 
 
+class MacroGoalsG(_M):
+    protein_g: Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)] | None = None
+    carbs_g: Annotated[float, Field(ge=0, le=2000, allow_inf_nan=False)] | None = None
+    fat_g: Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)] | None = None
+
+
 class MacroTargets(_M):
     protein_pct: Pct | None = None
     carbs_pct: Pct | None = None
@@ -75,6 +81,7 @@ class PlanMeal(_M):
 class PlanDay(_M):
     date: S32
     total_kcal: Num | None = None
+    target_kcal: Num | None = None  # einmaliges Tagesziel, falls abweichend vom dauerhaften Ziel
     meals: list[PlanMeal] = Field(default_factory=list, max_length=20)
 
 
@@ -117,6 +124,7 @@ class NutrientGap(_M):
 class NutritionContext(_M):
     profile: Profile | None = None
     macro_targets: MacroTargets | None = None
+    macro_goals_g: MacroGoalsG | None = None  # eigene Makroziele in Gramm (falls gesetzt)
     diets: list[S200] = Field(default_factory=list, max_length=20)
     custom_rules: list[S200] = Field(default_factory=list, max_length=20)
     restrictions: list[Restriction] = Field(default_factory=list, max_length=20)
@@ -221,6 +229,11 @@ def _other_sections(ctx: NutritionContext) -> list[Section]:
         line = _kv([("Protein", m.protein_pct, " %"), ("Kohlenhydrate", m.carbs_pct, " %"), ("Fett", m.fat_pct, " %")])
         if line:
             out.append(("Makroziele", [line]))
+    if ctx.macro_goals_g:
+        g = ctx.macro_goals_g
+        line = _kv([("Protein", g.protein_g, " g"), ("Kohlenhydrate", g.carbs_g, " g"), ("Fett", g.fat_g, " g")])
+        if line:
+            out.append(("Eigene Makroziele (Gramm pro Tag)", [line]))
     if ctx.oils:
         line = _kv([("Hauptoel", ctx.oils.main, ""), ("zum Erhitzen", ctx.oils.warm, ""), ("kalt", ctx.oils.cold, "")])
         if line:
@@ -230,7 +243,8 @@ def _other_sections(ctx: NutritionContext) -> list[Section]:
         lines: list[str] = []
         for d in ctx.plan.days:
             tot = f", gesamt {_n(d.total_kcal)} kcal" if d.total_kcal is not None else ""
-            lines.append(f"Tag date={d.date}{tot}")
+            tgt = f", Tagesziel (einmalig) {_n(d.target_kcal)} kcal" if d.target_kcal is not None else ""
+            lines.append(f"Tag date={d.date}{tot}{tgt}")
             for m in d.meals:
                 bits = [f"date={d.date}", f"meal_id={m.meal_id}", m.slot or "-"]
                 if m.recipe_id:

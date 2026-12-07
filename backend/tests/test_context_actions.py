@@ -3,7 +3,7 @@ import copy
 import pytest
 from pydantic import ValidationError
 
-from backend.services.action_validator import propose_actions_tool, validate_proposals
+from backend.services.action_validator import ACTION_TYPES, propose_actions_tool, validate_proposals
 from backend.services.nutrition_context import NutritionContext, collect_valid_ids, render_context
 
 from .conftest import CTX
@@ -139,5 +139,86 @@ def test_tool_schema_inlined():
     assert "$ref" not in s and "$defs" not in s and "oneOf" not in s and "discriminator" not in s
     assert t.parameters["required"] == ["proposals"]
     kinds = {x["properties"]["type"]["const"] for x in t.parameters["properties"]["proposals"]["items"]["anyOf"]}
-    assert kinds == {"swap_meal", "add_meal", "remove_meal", "set_portion", "create_recipe", "exclude_food", "add_shopping_item"}
+    assert kinds == ACTION_TYPES and len(kinds) == 17
     assert not any("allerg" in k for k in kinds)
+    # Mindestrechte: KI darf keine Stammdaten, Lebensmittel/Naehrwerte, Rezepte bearbeiten oder den Kalorienmodus setzen
+    assert not kinds & {"update_user_profile", "add_food", "remove_food", "update_recipe", "set_calorie_mode"}
+
+
+# ---------------------------------------------------------------- AP3: erweiterte Aktionstypen
+NEW_OK = [
+    {"type": "update_calorie_target", "kcal": 4000, "scope": "today"},
+    {"type": "update_calorie_target", "kcal": 2800, "scope": "permanent"},
+    {"type": "update_calorie_target", "kcal": 3000, "scope": "date", "date": "2026-01-05"},
+    {"type": "update_macros", "protein_g": 180},
+    {"type": "update_macros", "reset": True},
+    {"type": "set_diets", "styles": ["vegetarisch"], "mode": "add"},
+    {"type": "update_food_preferences", "food_name": "Skyr", "preference": "not_preferred"},
+    {"type": "update_shopping_list", "op": "add", "name": "Milch"},
+    {"type": "regenerate_plan", "scope": "day", "date": "2026-01-05"},
+    {"type": "regenerate_plan", "scope": "week"},
+    {"type": "update_nutrition_goal", "goal": "aufbauen"},
+    {"type": "update_activity_level", "activity": "hoch"},
+    {"type": "update_weight", "kg": 82.5},
+    {"type": "update_target_weight", "kg": 75},
+]
+
+
+def test_new_actions_accepted():
+    # Das Backend erlaubt hoechstens MAX_PROPOSALS (10) Vorschlaege je Anfrage -> in Bloecken pruefen
+    for i in range(0, len(NEW_OK), 10):
+        chunk = NEW_OK[i:i + 10]
+        acc, rej = v(chunk)
+        assert rej == [] and len(acc) == len(chunk)
+
+
+def test_proposal_limit_still_enforced():
+    acc, rej = v(NEW_OK)
+    assert len(acc) == 10 and len(rej) == len(NEW_OK) - 10 and all("maximal 10" in r["reason"] for r in rej)
+
+
+@pytest.mark.parametrize("action,needle", [
+    ({"type": "update_calorie_target", "kcal": 50, "scope": "today"}, "Ungueltige"),
+    ({"type": "update_calorie_target", "kcal": 99999, "scope": "permanent"}, "Ungueltige"),
+    ({"type": "update_calorie_target", "kcal": 3000, "scope": "morgen"}, "Ungueltige"),
+    ({"type": "update_calorie_target", "kcal": 3000, "scope": "date"}, "Datum"),
+    ({"type": "update_calorie_target", "kcal": 3000, "scope": "date", "date": "1999-01-01"}, "Datum nicht im Plan"),
+    ({"type": "update_macros"}, "Kein Makroziel"),
+    ({"type": "update_macros", "protein_g": -5}, "Ungueltige"),
+    ({"type": "set_diets", "styles": []}, "Ungueltige"),
+    ({"type": "set_diets", "styles": ["rohkost"]}, "Ungueltige"),
+    ({"type": "update_food_preferences", "food_name": "X", "preference": "loeschen"}, "Ungueltige"),
+    ({"type": "update_food_preferences", "food_name": "X", "preference": "allowed"}, "Ungueltige"),
+    ({"type": "regenerate_plan", "scope": "jahr"}, "Ungueltige"),
+    ({"type": "regenerate_plan", "scope": "day", "date": "1999-01-01"}, "Datum nicht im Plan"),
+    ({"type": "update_weight", "kg": 5}, "Ungueltige"),
+    ({"type": "update_activity_level", "activity": "extrem"}, "Ungueltige"),
+])
+def test_new_actions_rejected(action, needle):
+    acc, rej = v([action])
+    assert acc == [] and len(rej) == 1 and needle in rej[0]["reason"]
+
+
+@pytest.mark.parametrize("t", ["add_food", "remove_food", "update_recipe", "update_user_profile", "set_calorie_mode",
+                               "change_allergies", "delete_all_data", "update_allergies"])
+def test_forbidden_types_rejected_as_unknown(t):
+    acc, rej = v([{"type": t, "name": "Riegel", "per100": {"kcal": 1, "protein": 1, "carbs": 1, "fat": 1}, "user_stated": True}])
+    assert acc == [] and rej[0]["reason"] == "Unbekannter Aktionstyp"
+
+
+def test_date_checks_need_plan_in_context():
+    acc, rej = v([{"type": "update_calorie_target", "kcal": 3000, "scope": "date", "date": "2026-01-05"}], NutritionContext.model_validate({}))
+    assert acc == [] and "Kein Plan" in rej[0]["reason"]
+
+
+def test_new_actions_unknown_fields_dropped():
+    acc, _ = v([{"type": "update_calorie_target", "kcal": 4000, "scope": "today", "allergies": ["weg"], "profile": {"age": 1}}])
+    assert acc == [{"type": "update_calorie_target", "kcal": 4000.0, "scope": "today"}]
+
+
+def test_context_day_target_and_macro_goals_rendered():
+    c = ctx(macro_goals_g={"protein_g": 180}, plan={"kcal_target": 2000, "days": [{"date": "2026-01-05", "total_kcal": 3900, "target_kcal": 4000, "meals": []}]})
+    t = render_context(c)
+    assert "Tagesziel (einmalig) 4000 kcal" in t and "Eigene Makroziele" in t and "180" in t
+    with pytest.raises(ValidationError):
+        ctx(macro_goals_g={"protein_g": 1, "evil": 2})

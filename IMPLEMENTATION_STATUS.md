@@ -1,5 +1,7 @@
 # Implementierungsstatus
 
+> **Hinweis (2026-12-06):** Neue Stufenskala siehe `CLAUDE.md` und `docs/AGENTIC.md`: geplant · implementiert · statisch geprüft · automatisiert getestet · auf realem Android-Gerät getestet · unabhängig geprüft · freigegeben. Die Tabelle unten stammt vom 15.11. (Stufen I/A/B/U); der Abschnitt „Stand 2026-12-06“ am Ende ergänzt den aktuellen Stand und nennt den Ausführungsstatus der Tests ehrlich.
+
 Stand: 2026-11-15, Branch `claude/nutrition-planner-app-3ixfrf`.
 Stufen: **I** implementiert · **A** automatisiert getestet (Vitest/pytest) · **B** im Browser geprüft (Playwright, Chromium) · **U** unabhängig geprüft (durch Dritte/echtes Gerät/echte Anbieter).
 **Keine Funktion hat Stufe U** – es gab keine unabhängige Prüfung, kein echtes Android-Gerät und keine Live-Aufrufe echter KI-Anbieter.
@@ -35,3 +37,19 @@ Stufen: **I** implementiert · **A** automatisiert getestet (Vitest/pytest) · *
 - **BLS-Allergene**: BLS enthält keine; Tags sind eigene Näherungen.
 - **Git-Push**: HTTP 403 (GitHub-App nicht installiert), Commits liegen lokal.
 - OpenAI-Preisliste leer (keine Preise erfunden); Kostenanzeige dann „nicht berechenbar“.
+
+
+## Stand 2026-12-07 (Ergänzung)
+**Tatsächlich ausgeführt (2026-12-07):** Vitest **333/333**, pytest **168/168**, `tsc --noEmit` ohne Fehler, Browser-Tests (Playwright, Chromium Desktop, lokaler Build + Mock-Backend) `app` **82/82**, `actions` **15/15**, `ai` **20/20**. Die erste Ausführung der neu geschriebenen Tests deckte zwei Fehler in den Tests selbst auf (falsches Lebensmittel als Fixture, Verstoß gegen das 10er-Limit des Backends); sie wurden korrigiert, Produktcode war nicht betroffen.
+
+| Bereich | Stufe | Anmerkung |
+|---|---|---|
+| Action Engine, Tagesziele, Änderungsprotokoll/Undo, Regel-NLU (14 Fälle) | automatisiert getestet | |
+| Chat → Regeln → Engine (A direkt / B Bestätigung) | automatisiert getestet + Desktop-Browser | |
+| LLM lokal (WebGPU/WebLLM) | eingestellt | `docs/ENTSCHEIDUNG_LOKALE_KI.md` |
+| AP2 Provider-Schnittstellen, Router, Einwilligungsschutz | automatisiert getestet | `providers.test.ts` |
+| AP3 Cloud-Vorschläge über die Engine, Typ-Freigabe (Backend 17 Typen), Kontext-Erweiterung | automatisiert getestet (Vitest, pytest, Mock-Provider-E2E) | echte Anbieter nie aufgerufen |
+| AP6 Profilformular + Makroziele über die Engine (Vorschau, Undo) | automatisiert getestet + Desktop-Browser | kein Gerätetest |
+| Unabhängiger Review (Agent, nur lesend) | durchgeführt | Befunde behoben, siehe Commit |
+| Sprachsteuerung | geplant | |
+| Android-App, Sync, Auth | geplant | |

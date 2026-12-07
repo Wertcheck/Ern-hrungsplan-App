@@ -102,7 +102,7 @@ describe('AiClient', () => {
 })
 
 describe('Nutrition-Context: Datenminimierung', () => {
-  const ALLOWED_TOP = ['profile', 'macro_targets', 'diets', 'custom_rules', 'restrictions', 'excluded_terms', 'excluded_foods', 'preferred_foods', 'oils', 'plan', 'recipe_catalog', 'food_catalog', 'shopping', 'progress', 'nutrient_gaps']
+  const ALLOWED_TOP = ['profile', 'macro_targets', 'macro_goals_g', 'diets', 'custom_rules', 'restrictions', 'excluded_terms', 'excluded_foods', 'preferred_foods', 'oils', 'plan', 'recipe_catalog', 'food_catalog', 'shopping', 'progress', 'nutrient_gaps']
   const ALLOWED_PROFILE = ['goal', 'activity', 'kcal_target', 'persons', 'meal_count', 'age', 'height_cm', 'weight_kg']
   it('Intent-Erkennung', () => {
     expect(scopeFor('Erkläre Keto')).toMatchObject({ plan: false, recipes: false, body: false })

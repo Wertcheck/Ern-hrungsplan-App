@@ -43,7 +43,7 @@ export function SettingsPage() {
       <Card><h2 className="text-2xl mb-3">Eigene Regeln</h2><RulesForm /></Card>
       <Card><h2 className="text-2xl mb-3">Allergien &amp; Unverträglichkeiten</h2><RestrictionForm /></Card>
       <Card><h2 className="text-2xl mb-3">Öle &amp; Fette</h2><OilForm /></Card>
-      <Notice level="info">Änderungen gelten für neu erzeugte Pläne. Ein bestehender Plan wird auf Regelverstöße geprüft und bei Bedarf markiert – er wird nicht automatisch verändert. Zum Anwenden im Plan „Neu generieren“.</Notice>
+      <Notice level="info">Profiländerungen (Kalorienziel, Makroziele, Gewicht, Mahlzeiten …) übernimmst du nach einer Vorschau; der Plan wird dann ab heute neu berechnet und die Änderung lässt sich rückgängig machen. Änderungen gelten für neu erzeugte Pläne. Ein bestehender Plan wird auf Regelverstöße geprüft und bei Bedarf markiert – er wird nicht automatisch verändert. Zum Anwenden im Plan „Neu generieren“.</Notice>
       <AiSettingsCard />
       <Card>
         <h2 className="text-2xl mb-1">Daten &amp; Datenschutz</h2>

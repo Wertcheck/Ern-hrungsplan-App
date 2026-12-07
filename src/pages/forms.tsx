@@ -1,6 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store'
-import { Card, Chip, Field, NumInput, Notice, inputCls, cx, fmt } from '../ui/kit'
+import { Btn, Card, Chip, Field, NumInput, Notice, inputCls, cx, fmt } from '../ui/kit'
+import { macroCommands, macroEnergy, profileCommands, type EngineCommand, type MacroDraft } from '../ai/profileCommands'
+import { undo as engineUndo } from '../ai/engine'
+import { lastUndoable } from '../domain/changelog'
+import { ActionPreviewSheet } from './ActionPreview'
 import { ACTIVITY_LABEL, estimateKcal } from '../domain/nutrition'
 import { profileSchema } from '../domain/schemas'
 import { analyzePrefs } from '../domain/rules'
@@ -17,10 +21,8 @@ export function profileErrors(p: Profile): Record<string, string> {
   return out
 }
 
-export function ProfileForm() {
-  const { state, update } = useStore()
-  const p = state.profile
-  const set = (patch: Partial<Profile>) => update(s => ({ ...s, profile: { ...s.profile, ...patch } }))
+/** Eingabefelder des Profils (rein darstellend). Wer sie speichert, entscheidet der Aufrufer: direkt (Ersteinrichtung) oder über die Action Engine. */
+function ProfileFields({ p, set }: { p: Profile; set: (patch: Partial<Profile>) => void }) {
   const err = profileErrors(p)
   const est = useMemo(() => estimateKcal(p), [p])
   const valid = !err.age && !err.heightCm && !err.weightKg
@@ -75,6 +77,98 @@ export function ProfileForm() {
         {p.kcalMode === 'manual' && p.kcalManual < 1500 && <div className="mt-3"><Notice level="warn">Ein sehr niedriges Kalorienziel sollte nicht ohne ärztliche Begleitung verfolgt werden.</Notice></div>}
       </Card>
     </div>
+  )
+}
+
+/**
+ * Profil: In der Ersteinrichtung (`direct`) gibt es noch keinen Plan und keinen Verlauf – dort wird direkt gespeichert.
+ * Sonst (Einstellungen) arbeitet das Formular mit einem Entwurf: „Änderungen prüfen“ → Engine-Vorschau → „Übernehmen“ (Plan ab heute neu,
+ * Änderungsprotokoll, Undo). Das Formular schreibt den Zustand nie am Action-Engine-Weg vorbei.
+ */
+export function ProfileForm({ direct = false }: { direct?: boolean }) {
+  return direct ? <DirectProfileForm /> : <EngineProfileForm />
+}
+
+function DirectProfileForm() {
+  const { state, update } = useStore()
+  const set = (patch: Partial<Profile>) => update(s => ({ ...s, profile: { ...s.profile, ...patch } }))
+  return <ProfileFields p={state.profile} set={set} />
+}
+
+function EngineProfileForm() {
+  const { state, update } = useStore()
+  const saved = state.profile, savedKey = JSON.stringify(saved)
+  const [draft, setDraft] = useState<Profile>(saved)
+  const [preview, setPreview] = useState<EngineCommand[] | null>(null)
+  const [applied, setApplied] = useState<string | null>(null)
+  useEffect(() => { setDraft(saved) }, [savedKey]) // eslint-disable-line react-hooks/exhaustive-deps -- Entwurf folgt externen Änderungen (Chat, Undo)
+  const cmds = useMemo(() => profileCommands(saved, draft), [saved, draft])
+  const hasErr = Object.keys(profileErrors(draft)).length > 0
+  const last = lastUndoable(state)
+  return (
+    <div className="space-y-4">
+      <ProfileFields p={draft} set={patch => { setApplied(null); setDraft(d => ({ ...d, ...patch })) }} />
+      {cmds.length > 0 && (
+        <Notice level="info">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>Ungespeicherte Änderungen am Profil ({cmds.length}).</span>
+            <Btn className="!px-4 !py-1.5 !min-h-9 text-sm" disabled={hasErr} onClick={() => setPreview(cmds)}>Änderungen prüfen</Btn>
+            <Btn variant="ghost" className="!px-4 !py-1.5 !min-h-9 text-sm" onClick={() => setDraft(saved)}>Verwerfen</Btn>
+          </div>
+        </Notice>
+      )}
+      {applied && last && last.label === applied && (
+        <Notice level="info">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>Übernommen: {applied}.</span>
+            <Btn variant="ghost" className="!px-4 !py-1.5 !min-h-9 text-sm" onClick={() => { update(s => engineUndo(s)?.state ?? s); setApplied(null) }}>Rückgängig</Btn>
+          </div>
+        </Notice>
+      )}
+      <MacroGoalsCard />
+      {preview && <ActionPreviewSheet title="Profiländerung prüfen" commands={preview} onClose={() => setPreview(null)} onApplied={setApplied} />}
+    </div>
+  )
+}
+
+/** Eigene Makroziele (Gramm pro Tag). Alle Änderungen laufen über `update_macros` der Action Engine (Plan ab heute neu, Undo). */
+function MacroGoalsCard() {
+  const { state, update, target } = useStore()
+  const goals = state.profile.macroGoals, key = JSON.stringify(goals ?? null)
+  const fromGoals = (): MacroDraft => ({ proteinG: goals?.proteinG, carbsG: goals?.carbsG, fatG: goals?.fatG })
+  const [d, setD] = useState<MacroDraft>(fromGoals)
+  const [preview, setPreview] = useState<EngineCommand[] | null>(null)
+  const [applied, setApplied] = useState<string | null>(null)
+  useEffect(() => { setD(fromGoals()) }, [key]) // eslint-disable-line react-hooks/exhaustive-deps -- folgt externen Änderungen (Chat, Undo)
+  const cmds = useMemo(() => macroCommands(goals, d), [goals, d])
+  const sum = macroEnergy(d), any = d.proteinG !== undefined || d.carbsG !== undefined || d.fatG !== undefined
+  const bad = [d.proteinG, d.carbsG, d.fatG].some(v => v !== undefined && (!Number.isFinite(v) || v < 0))
+  const last = lastUndoable(state)
+  const set = (patch: Partial<MacroDraft>) => { setApplied(null); setD(x => ({ ...x, ...patch })) }
+  return (
+    <Card className="!bg-moss/40">
+      <h3 className="text-lg font-semibold mb-1">Makroziele (optional)</h3>
+      <p className="text-sm text-muted mb-3">Lege Gramm pro Tag fest. Nicht ausgefüllte Werte folgen deiner Ernährungsweise. Bei Änderung wird der Plan ab heute neu berechnet (vergangene Tage bleiben unverändert).</p>
+      <div className="grid grid-cols-3 gap-3">
+        <Field label="Eiweiß (g/Tag)"><NumInput value={d.proteinG} onChange={v => set({ proteinG: v })} min={0} max={600} /></Field>
+        <Field label="Kohlenhydrate (g/Tag)"><NumInput value={d.carbsG} onChange={v => set({ carbsG: v })} min={0} max={1000} /></Field>
+        <Field label="Fett (g/Tag)"><NumInput value={d.fatG} onChange={v => set({ fatG: v })} min={0} max={500} /></Field>
+      </div>
+      {any && !bad && (
+        <p className="text-sm mt-3" data-testid="macro-energy">Energie aus diesen Zielen: <b>{fmt(sum)} kcal</b>{target > 0 && <> ({fmt((sum / target) * 100)} % deines Kalorienziels von {fmt(target)} kcal)</>}. Verbindlich prüft und rechnet die Ernährungs-Engine.</p>
+      )}
+      {bad && <div className="mt-3"><Notice level="error">Bitte nur Zahlen ab 0 eingeben.</Notice></div>}
+      <div className="flex flex-wrap gap-2 mt-3">
+        <Btn disabled={cmds.length === 0 || bad} onClick={() => setPreview(cmds)}>Makroziele prüfen</Btn>
+        {goals && <Btn variant="ghost" onClick={() => setPreview([{ type: 'update_macros', reset: true }])}>Zurücksetzen (folgt Ernährungsweise)</Btn>}
+        {cmds.length > 0 && <Btn variant="ghost" onClick={() => setD(fromGoals())}>Verwerfen</Btn>}
+      </div>
+      {applied && last && last.label === applied && (
+        <div className="mt-3"><Notice level="info"><div className="flex flex-wrap items-center gap-2"><span>Übernommen: {applied}.</span>
+          <Btn variant="ghost" className="!px-4 !py-1.5 !min-h-9 text-sm" onClick={() => { update(s => engineUndo(s)?.state ?? s); setApplied(null) }}>Rückgängig</Btn></div></Notice></div>
+      )}
+      {preview && <ActionPreviewSheet title="Makroziele prüfen" commands={preview} onClose={() => setPreview(null)} onApplied={setApplied} />}
+    </Card>
   )
 }
 
