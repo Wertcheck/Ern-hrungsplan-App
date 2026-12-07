@@ -5,9 +5,9 @@ Alle Zahlen stammen aus tatsächlich ausgeführten Läufen in der Entwicklungsum
 | Prüfung | Ergebnis | Befehl |
 |---|---|---|
 | TypeScript statisch | 0 Fehler | `npx tsc --noEmit` |
-| Vitest (Domäne, Engine, NLU, Provider, Sync, Sprache, Verbindung, Zurück-Taste) | **426 / 426 bestanden** (pytest 210/210; Browser: app 88/88, actions 15/15, ai 20/20, android 17/17, redesign 54/54) | `npm test` |
-| pytest (Backend: Auth, CORS, Sync, STT, Chat, Provider, Kosten, Sicherheit) | **208 / 208 bestanden** | `npm run backend:test` |
-| Browser-Test `app` (Desktop-/Mobil-Emulation, Offline/PWA, Persistenz, Export/Import/Löschen, Profil über Engine) | **82 / 82** | `npm run e2e:app` |
+| Vitest (Domäne, Engine, NLU, Provider, Sync, Sprache, Verbindung, Zurück-Taste) | **426 / 426 bestanden** (pytest 210/210; Browser: app 88/88, actions 15/15, ai 20/20, android 17/17, redesign 61/61) | `npm test` |
+| pytest (Backend: Auth, CORS, Sync, STT, Chat, Provider, Kosten, Sicherheit) | **210 / 210 bestanden** | `npm run backend:test` |
+| Browser-Test `app` (Desktop-/Mobil-Emulation, Offline/PWA, Persistenz, Export/Import/Löschen, Profil über Engine) | **88 / 88** | `npm run e2e:app` |
 | Browser-Test `actions` (Beispiel „4.000 kcal“, Rückfrage, Verweigerung, Undo, Mehrfachaktion) | **15 / 15** | `npm run e2e:actions` |
 | Browser-Test `ai` (Mock-Backend, Streaming, Aktionen, Ausfall) | **20 / 20** | `npm run e2e:ai` |
 | Browser-Test `android` (Token, Einwilligung, Push-to-talk mit Fake-Mikrofon, Transkript, Engine-Pfad, Abgleich A→B, Offline-Hinweis; Viewport 412×915) | **17 / 17** | `TOKEN=… npm run e2e:android` |

@@ -25,7 +25,7 @@ describe('Energiereiche Rezepte: Plausibilität der Nährwerte (berechnet von de
     for (const id of HIGH) {
       const r = BUILTIN_RECIPES.find(x => x.id === id)!; expect(r, id).toBeDefined()
       expect(r.steps.length, id).toBeGreaterThanOrEqual(1)
-      for (const i of r.ingredients) if (!i.foodId.startsWith('__')) expect(foods.has(i.foodId) || i.foodId.length > 0, `${id}/${i.foodId}`).toBe(true)
+      for (const i of r.ingredients) if (!i.foodId.startsWith('__')) expect(foods.has(i.foodId), `${id}/${i.foodId}`).toBe(true)
     }
   })
   it('Kalorien je Portion realistisch (Frühstück/Snack 400–800, Hauptgericht 650–950) und Energie ≈ 4P+4K+9F (±12 %)', () => {
@@ -44,7 +44,7 @@ describe('Energiereiche Rezepte: Plausibilität der Nährwerte (berechnet von de
       expect(recipeMacros(BUILTIN_RECIPES.find(x => x.id === id)!, foods, oils).protein, id).toBeGreaterThanOrEqual(25)
     }
     const { ctx } = mk(4000, 5)
-    for (const id of HIGH) expect(ctx.maxFactor.get(id) ?? 2, id).toBeGreaterThanOrEqual(PREF_MAX - 1e-9)
+    for (const id of HIGH) expect(ctx.maxFactor.has(id), id).toBe(true); expect(ctx.maxFactor.get(id)!, id).toBeGreaterThanOrEqual(PREF_MAX - 1e-9)
   })
 })
 

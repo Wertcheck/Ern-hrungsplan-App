@@ -114,7 +114,7 @@ const KEY = 'ernaehrungsplan-state-v1'
   const cr = p.getByRole('button', { name: /Bildnachweise/ })
   check('Mehr: Bildnachweise als Accordion (geschlossen)', (await cr.getAttribute('aria-expanded')) === 'false')
   await cr.click(); check('Bildnachweise geöffnet: Liste mit Lizenz-Links', (await p.locator('#photo-credits li').count()) >= 5 && (await p.locator('#photo-credits a[href*="creativecommons.org"]').count()) >= 5)
-  // Zwischenmahlzeiten-Option: bei 7.000 kcal und Standard (an) ergänzt der Planer Snacks, und der Plan-Hinweis erklärt es
+  // Zwischenmahlzeiten-Option: bei 4.500 kcal (mit Unverträglichkeiten) und Standard (an) ergänzt der Planer Snacks, und der Plan-Hinweis erklärt es
   await p.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); delete s.profile.extraMeals; localStorage.setItem(k, JSON.stringify(s)) }, KEY)
   await p.goto(BASE + '/#/plan'); await p.reload(); await p.waitForSelector('[data-testid=day-kcal]')
   await p.getByRole('button', { name: 'Neu generieren' }).click(); await p.getByRole('button', { name: 'Neu generieren' }).last().click(); await p.waitForTimeout(900)
