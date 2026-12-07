@@ -1,0 +1,27 @@
+# Testbericht (Stand 2026-12-07, Commit e0e527d + Dokumentation)
+
+Alle Zahlen stammen aus tatsächlich ausgeführten Läufen in der Entwicklungsumgebung (Linux, Chromium-Playwright, Mock-Anbieter, **kein echtes Android-Gerät, kein Emulator – `/dev/kvm` fehlt**).
+
+| Prüfung | Ergebnis | Befehl |
+|---|---|---|
+| TypeScript statisch | 0 Fehler | `npx tsc --noEmit` |
+| Vitest (Domäne, Engine, NLU, Provider, Sync, Sprache, Verbindung, Zurück-Taste) | **372 / 372 bestanden** | `npm test` |
+| pytest (Backend: Auth, CORS, Sync, STT, Chat, Provider, Kosten, Sicherheit) | **208 / 208 bestanden** | `npm run backend:test` |
+| Browser-Test `app` (Desktop-/Mobil-Emulation, Offline/PWA, Persistenz, Export/Import/Löschen, Profil über Engine) | **82 / 82** | `npm run e2e:app` |
+| Browser-Test `actions` (Beispiel „4.000 kcal“, Rückfrage, Verweigerung, Undo, Mehrfachaktion) | **15 / 15** | `npm run e2e:actions` |
+| Browser-Test `ai` (Mock-Backend, Streaming, Aktionen, Ausfall) | **20 / 20** | `npm run e2e:ai` |
+| Browser-Test `android` (Token, Einwilligung, Push-to-talk mit Fake-Mikrofon, Transkript, Engine-Pfad, Abgleich A→B, Offline-Hinweis; Viewport 412×915) | **17 / 17** | `TOKEN=… npm run e2e:android` |
+| Android-Lint (Debug) | 0 Fehler, 16 Warnungen (u. a. Icon-Dichten) | `npm run android:lint` |
+| Android-Unit-Tests (Vorlagentest) | bestanden | `./gradlew testDebugUnitTest` |
+| Release-APK | gebaut, Signatur v2 verifiziert, nicht debuggable, `allowBackup=false`, kein Klartext | `npm run android:release` |
+
+## Unabhängige Reviews (Agent, nur lesend)
+1. AP2/AP3/AP6: 8 Befunde (u. a. Datenverlust-Risiko durch zu lange Chat-Zusammenfassungen, Prompt-Widerspruch zur Freigabe) → behoben.
+2. Android/Backend/Sync: 13 Befunde, keinen Auth-Bypass; behoben: STT-Kostenlimit bei unbekannter Dauer, Revisionszähler nach „Server-Daten löschen“, stilles Überschreiben bei vollem Speicher, Token an geänderten Server, Token-Verlust bei vorübergehendem Keystore-Fehler, „Alle Daten löschen“ ließ Zugangsdaten zurück, Mikrofon-Race. **Nicht behoben, dokumentiert:** Start-Schutz greift nur über `python -m backend` (nicht bei `uvicorn … --host 0.0.0.0`); Sync-Sperre nur prozesslokal (Einzelprozess vorgesehen); `DELETE` ohne Revision (Absicht); Test-Schlüssel im Repository.
+
+## Nicht geprüft (ehrlich)
+- Alles auf dem **echten S23 Ultra** (Layout mit Systemleisten, WebView-Verhalten, Zurück-Taste, Mikrofon-Berechtigung, Keystore-Plugin, Performance).
+- Echte Anbieter: OpenAI/Anthropic-Chat und OpenAI-Transkription (`gpt-transcribe`) wurden nie aufgerufen; nur Fake-Clients/Mock.
+- Reverse-Proxy/TLS, Zugriff aus der App auf ein echtes HTTPS-Backend.
+- Lasttests, Penetrationstest, Barrierefreiheit mit TalkBack.
+Diese Punkte decken `docs/ABNAHMETEST_S23.md` (Praxistest) und die offenen Punkte in `IMPLEMENTATION_STATUS.md` ab.

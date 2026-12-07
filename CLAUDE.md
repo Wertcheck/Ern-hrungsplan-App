@@ -26,6 +26,7 @@ geplant → implementiert → statisch geprüft → automatisiert getestet (**ta
 
 ## Projektstruktur (Kurz)
 `src/domain` Kern · `src/ai` Engine, Regel-NLU, Provider, Chat · `src/pages`/`src/ui` UI · `backend/` FastAPI (KI, Kosten, Validierung) · `e2e/*.cjs` Browser-Tests (Playwright) · `scripts/bls` BLS-Import · `docs/` und Root-`*.md` Dokumentation.
+Android: `npm run android:release` (APK → `dist-android/`), `npm run android:lint`; Voraussetzung `ANDROID_HOME=$HOME/android-sdk` (SDK 36, Build-Tools 36.0.0, JDK 21). `npm run e2e:android` braucht Backend mit `NUTRI_AUTH_TOKENS=tester:<TOKEN>` und `TOKEN=<TOKEN>`. Kein Emulator in der Cloud-Umgebung (kein KVM).
 Befehle: `npm test` (Vitest) · `npm run typecheck` · `npm run backend:test` · `npm run e2e:app|e2e:actions|e2e:ai` (brauchen `npm run build && npm run preview`, Backend mit `NUTRI_ENABLE_MOCK_PROVIDER=1`).
 
 ## Arbeitsweise (Lead Orchestrator = Hauptsitzung)

@@ -39,17 +39,18 @@ Stufen: **I** implementiert · **A** automatisiert getestet (Vitest/pytest) · *
 - OpenAI-Preisliste leer (keine Preise erfunden); Kostenanzeige dann „nicht berechenbar“.
 
 
-## Stand 2026-12-07 (Ergänzung)
-**Tatsächlich ausgeführt (2026-12-07):** Vitest **333/333**, pytest **168/168**, `tsc --noEmit` ohne Fehler, Browser-Tests (Playwright, Chromium Desktop, lokaler Build + Mock-Backend) `app` **82/82**, `actions` **15/15**, `ai` **20/20**. Die erste Ausführung der neu geschriebenen Tests deckte zwei Fehler in den Tests selbst auf (falsches Lebensmittel als Fixture, Verstoß gegen das 10er-Limit des Backends); sie wurden korrigiert, Produktcode war nicht betroffen.
+## Stand 2026-12-07 (Ergänzung, nach Android-Entwicklung)
+Tatsächlich ausgeführt: Vitest **372/372**, pytest **208/208**, Browser-Tests app **82/82**, actions **15/15**, ai **20/20**, android **17/17**, `tsc` 0 Fehler, Android-Lint 0 Fehler (16 Warnungen). Details: `docs/TESTBERICHT.md`.
 
 | Bereich | Stufe | Anmerkung |
 |---|---|---|
-| Action Engine, Tagesziele, Änderungsprotokoll/Undo, Regel-NLU (14 Fälle) | automatisiert getestet | |
-| Chat → Regeln → Engine (A direkt / B Bestätigung) | automatisiert getestet + Desktop-Browser | |
-| LLM lokal (WebGPU/WebLLM) | eingestellt | `docs/ENTSCHEIDUNG_LOKALE_KI.md` |
-| AP2 Provider-Schnittstellen, Router, Einwilligungsschutz | automatisiert getestet | `providers.test.ts` |
-| AP3 Cloud-Vorschläge über die Engine, Typ-Freigabe (Backend 17 Typen), Kontext-Erweiterung | automatisiert getestet (Vitest, pytest, Mock-Provider-E2E) | echte Anbieter nie aufgerufen |
-| AP6 Profilformular + Makroziele über die Engine (Vorschau, Undo) | automatisiert getestet + Desktop-Browser | kein Gerätetest |
-| Unabhängiger Review (Agent, nur lesend) | durchgeführt | Befunde behoben, siehe Commit |
-| Sprachsteuerung | geplant | |
-| Android-App, Sync, Auth | geplant | |
+| Deterministische Planung, Rezepte, Einkaufsliste, Fortschritt, Persistenz | automatisiert getestet + Desktop-Browser | kein Gerätetest |
+| Action Engine (Text/Regeln/Cloud/Formulare), Undo, Makroziele | automatisiert getestet + Desktop-Browser | |
+| Provider-Schnittstellen, Cloud-Aktionsfreigabe (17 Typen, KI ohne Nährwert-/Stammdatenrechte) | automatisiert getestet | echte Anbieter nie aufgerufen |
+| Backend: Bearer-Auth, CORS, Sync mit Backups/Revisionen, Transkription (`gpt-transcribe`, offiziell verifiziert) | automatisiert getestet (Fake/Mock) | Betrieb hinter HTTPS ungeprüft |
+| Android-App (Capacitor 8): Build, Signatur, Manifest, Keystore-Plugin, Zurück-Taste (Logik) | **gebaut, statisch + automatisiert geprüft; nicht auf Gerät** | `Lexono-Nutrition-0.9.0-test.apk` |
+| Sprachsteuerung (Push-to-talk, Einwilligung, Transkript) | automatisiert getestet (Fake-Mikrofon, Mock-Transkription) | echte Erkennungsqualität/Mikrofon auf Gerät ungeprüft |
+| Geräteabgleich (Konflikt, Sicherung, Löschkonzept) | automatisiert getestet | |
+| Unabhängiger Review | 2 Durchläufe (Agent), Befunde behoben/dokumentiert | kein menschlicher Review |
+| Open Food Facts / USDA-Integration, Barcode | geplant | Lizenzprüfung in `docs/DATENQUELLEN_LIZENZEN.md` |
+| Auf realem Android-Gerät getestet / freigegeben | **nein** | Abnahmetest: `docs/ABNAHMETEST_S23.md` |
