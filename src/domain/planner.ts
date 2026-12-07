@@ -494,7 +494,7 @@ export function analyzePlan(plan: Plan, ctx: PlanContext, mealCount: 3 | 4 | 5 =
   }
   const outside = meals.filter(m => m.factor < PREF_MIN - 1e-9 || m.factor > PREF_MAX + 1e-9).length
   if (meals.length && outside / meals.length > 0.1)   // ab 10 % sichtbar (Hinweis), ab 20 % Warnung – keine stille Überschreitung
-    issues.push({ level: outside / meals.length > 0.2 ? 'warn' : 'info', text: `${outside} von ${meals.length} Mahlzeiten liegen außerhalb des empfohlenen Portionsbereichs (${PREF_MIN.toLocaleString("de-DE")}×–${PREF_MAX.toLocaleString("de-DE")}×). Das Kalorienziel passt nur eingeschränkt zu den vorhandenen Rezepten.`, code: 'portion-range', detail: portionCause(plan, ctx, days) })
+    issues.push({ level: outside / meals.length > 0.2 ? 'warn' : 'info', text: `${outside} von ${meals.length} Mahlzeiten liegen außerhalb des empfohlenen Portionsbereichs (${PREF_MIN.toLocaleString("de-DE")}×–${PREF_MAX.toLocaleString("de-DE")}×); Portionen über ${PREF_MAX.toLocaleString("de-DE")}× sind Ausnahmen (vom Planer höchstens ${FACTOR_MAX.toLocaleString("de-DE")}×) und im Plan gekennzeichnet. Das Kalorienziel passt nur eingeschränkt zu den vorhandenen Rezepten.`, code: 'portion-range', detail: portionCause(plan, ctx, days) })
   const extraDays = plan.days.filter(d => d.meals.length > mealCount)
   if (extraDays.length) {
     const counts = [...new Set(extraDays.map(d => d.meals.length))].sort().join(' bzw. ')

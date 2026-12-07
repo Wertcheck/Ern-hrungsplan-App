@@ -184,7 +184,7 @@ describe('Planer: Genauigkeit, Portionen, Determinismus', () => {
       for (const d of plan.days) expect(Math.abs(dayTotals(d, ctx).kcal - k) / k, `${meals}/${k}`).toBeLessThan(0.03)
     }
   })
-  it('keine unplausiblen Portionen: Faktoren in [0,5; 2,0], Zutatenmengen unter den Mahlzeit-Höchstwerten', () => {
+  it('keine unplausiblen Portionen: Faktoren in [0,5; 1,7], Zutatenmengen unter den Mahlzeit-Höchstwerten', () => {
     for (const style of ['mischkost', 'carnivore', 'keto', 'vegan'] as Style[]) for (const k of [1400, 3000]) {
       const p = prefs({ styles: [style] }), ctx = ctxOf(p), plan = gen(p, 5, k, 7)
       for (const x of ingredientsOf(plan, ctx)) {

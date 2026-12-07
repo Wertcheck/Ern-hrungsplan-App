@@ -1,4 +1,4 @@
-# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.9.6-test)
+# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.9.7-test)
 
 Ausfüllen: Spalte „Ergebnis“ mit ✔ / ✘ / n.a. und kurzer Notiz (Screenshot bei ✘). **Vor dem Test:** APK installieren (`docs/ANDROID_INSTALLATION.md`). Für die Blöcke F–I wird ein eingerichtetes Backend benötigt (`docs/BACKEND_MOBIL_BETRIEB.md`). Gerät notieren: One UI-Version ____, Android ____, Akkustand ____ %.
 Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
@@ -78,7 +78,7 @@ Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
 | K3 | „Meine Ernährung“ → Unverträglichkeiten | Zeile mit Anzahl; Antippen zeigt Einzelwerte mit Typ | |
 | K4 | Untere Navigation (alle 6 Tabs durchtippen) | Immer genau **ein** Tab markiert; Berater nur im Beraterbild | |
 | K5 | Rezepte | Bildkachel zeigt Zutaten-Symbole + Zutatennamen passend zum Rezept (keine Gerichtsfotos) | |
-| K6 | Plan (Tag/Woche) | Rezeptnamen vollständig lesbar; Aktions-Tasten ≥ Daumenbreite; Portionshinweis „empfohlen 0,75–1,5×“ bei 2,00× | |
+| K6 | Plan (Tag/Woche) | Rezeptnamen vollständig lesbar; Aktions-Tasten ≥ Daumenbreite; Portionshinweis „empfohlen 0,75–1,5×“ bei 1,70× (Ausnahme) | |
 | K7 | Berater-Kopfzeile antippen | Status (Cloud/Lokal) mit Ursache und Hinweis auf Fallback; ohne Server: „Lokaler Berater“ | |
 | K8 | Kühlschrank (Mehr → Kühlschrank) | Erfassen, Rezeptvorschläge, fehlende Zutaten → Einkaufsliste; Hinweis: keine Foto-Erkennung | |
 
@@ -90,7 +90,8 @@ Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
 | L5 | Profil → Option „Zwischenmahlzeiten bei hohem Kalorienziel ergänzen“ ausschalten, Plan neu | Plan bleibt bei 3 Mahlzeiten, große Portionen und Abweichungs-/Portionshinweis bleiben sichtbar | |
 | L6 | Ziel 4.000 kcal (3 Mahlzeiten, Option an) | Plan erreicht ±3 % mit Snacks; Portionen überwiegend ≤ 1,5×, restliche (> 10 % → Hinweis „empfohlen 0,75–1,5×“) gekennzeichnet; Rezepte realistisch (Burrito-Bowl, Lachs-Reis-Bowl, Pasta …) | |
 | L7 | Ziel 4.000 kcal, 5 Mahlzeiten | Mind. 70 % der Portionen im Bereich 0,75–1,5×; neue energiereiche Rezepte sichtbar (Mehr/Rezepte) | |
-| L8 | Ziel 7.000 kcal | Nicht erreichbar: Fehlerhinweis mit Ursache, Portionen höchstens 2,0×, keine künstlich exakte Zielerreichung | |
+| L8 | Ziel 7.000 kcal | Nicht erreichbar: Fehlerhinweis mit Ursache, Portionen höchstens 1,7×, keine künstlich exakte Zielerreichung | |
+| L10 | Ziel 4.000 kcal, 5 Mahlzeiten inkl. Snacks | Ziel erreicht (Abweichung ≤ 3 %), Portionen höchstens 1,7×, Karten über 1,5× tragen „Ausnahme · empfohlen 0,75–1,5×“, Planhinweis nennt Ausnahmen | |
 | L9 | App-Update über bestehende Installation | Profil, Plan, Favoriten, Kühlschrank bleiben; neue Rezepte (r-powerhafer … r-forellekartoffel) erscheinen | |
 
 ## J Qualität

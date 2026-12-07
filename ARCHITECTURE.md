@@ -31,7 +31,7 @@ Datenmodell: `AppState` v2 (`types.ts`), `dataVersion` frischt Standarddaten bei
 ## Planungsalgorithmus
 Pro Tag und Mahlzeit: zulässige Rezepte (Regeln/Allergien) → portionsunabhängiger Score (Präferenzen, Weisen-Passung, Vielfalt, Wiederholung, Reste, Verfügbarkeit) → je Slot die 4 besten + 2 kalorienpassendste Kandidaten → **erschöpfende Suche über alle Kombinationen** (≤ 6⁵) → je Kombination exakte Portionslösung (Lagrange mit Schranken, `solvePortions`) → Zielfunktion = Σ Score − Portionsstrafe − 60·Kalorienabweichung − Makroabweichung (− Flexitarisch-Strafe) → 0,05er-Rasterung + Feinabgleich.
 **Warum kein MILP/CP-Solver:** Suchraum klein, deterministisch, erklärbar, keine Abhängigkeit, <1 s für 30 Tage. Ein Solver würde erst bei Wochen-übergreifenden Restriktionen (Einkaufsmengen, Nährstoffziele je Woche) Vorteile bringen.
-**Toleranzen:** ≤ 3 % „erreicht“ (Portionsraster 0,05 ≈ 1–2 % je Mahlzeit; Nährwertdaten selbst schwanken), 3–5 % Hinweis, > 5 % Warnung, > 10 % Fehler. Portionsfaktor hart 0,5–2,0, bevorzugt 0,75–1,5.
+**Toleranzen:** ≤ 3 % „erreicht“ (Portionsraster 0,05 ≈ 1–2 % je Mahlzeit; Nährwertdaten selbst schwanken), 3–5 % Hinweis, > 5 % Warnung, > 10 % Fehler. Portionsfaktor im Planer hart 0,5–1,7 (manuelle Änderung über die Action Engine bis 3,0 bleibt Nutzerentscheidung), bevorzugt 0,75–1,5.
 **Messung (Seed 1, 14 Tage):** max. Tagesabweichung ≤ 0,8 % für alle 12 Weisen bei 2.200 kcal; 1.200–3.000 kcal (4–5 Mahlzeiten) und bis 2.600 kcal (3 Mahlzeiten) ≤ 0,7 %. Nicht erreichbar (wird gemeldet): 3 Mahlzeiten ab 3.000, 4 Mahlzeiten ab 3.500 kcal.
 
 ## Backend (`backend/`)

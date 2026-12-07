@@ -5,7 +5,7 @@ Alle Zahlen stammen aus tatsächlich ausgeführten Läufen in der Entwicklungsum
 | Prüfung | Ergebnis | Befehl |
 |---|---|---|
 | TypeScript statisch | 0 Fehler | `npx tsc --noEmit` |
-| Vitest (Domäne, Engine, NLU, Provider, Sync, Sprache, Verbindung, Zurück-Taste) | **426 / 426 bestanden** (pytest 210/210; Browser: app 88/88, actions 15/15, ai 20/20, android 17/17, redesign 61/61) | `npm test` |
+| Vitest (Domäne, Engine, NLU, Provider, Sync, Sprache, Verbindung, Zurück-Taste) | **427 / 427 bestanden** (pytest 210/210; Browser: app 88/88, actions 15/15, ai 20/20, android 17/17, redesign 61/61) | `npm test` |
 | pytest (Backend: Auth, CORS, Sync, STT, Chat, Provider, Kosten, Sicherheit) | **210 / 210 bestanden** | `npm run backend:test` |
 | Browser-Test `app` (Desktop-/Mobil-Emulation, Offline/PWA, Persistenz, Export/Import/Löschen, Profil über Engine) | **88 / 88** | `npm run e2e:app` |
 | Browser-Test `actions` (Beispiel „4.000 kcal“, Rückfrage, Verweigerung, Undo, Mehrfachaktion) | **15 / 15** | `npm run e2e:actions` |

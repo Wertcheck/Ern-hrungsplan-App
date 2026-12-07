@@ -12,21 +12,21 @@ const run = (kcal: number, mealCount: 3 | 4 | 5, extraMeals = false) => {
   return { plan, a, factors: plan.days.flatMap(d => d.meals.map(m => m.factor)) }
 }
 
-describe('Ursache von Kalorienabweichung und Portionen 2,00×', () => {
+describe('Ursache von Kalorienabweichung und Portionen über 1,5×', () => {
   it('normales Ziel: Portionen im empfohlenen Bereich, kein Kalorien-/Portionshinweis', () => {
     const { a, factors } = run(2000, 3)
     expect(factors.filter(f => f >= PREF_MIN - 1e-9 && f <= PREF_MAX + 1e-9).length / factors.length).toBeGreaterThanOrEqual(0.9)
     expect(Math.max(...factors)).toBeLessThan(FACTOR_MAX)
     expect(a.issues.some(i => i.code === 'kcal-dev' || i.code === 'portion-range')).toBe(false)
   })
-  it('unerreichbar hohes Ziel (7.000 kcal, 3 Mahlzeiten, ohne Zusatzmahlzeiten): Portionen werden hart bei 2,0× gedeckelt, die Abweichung bleibt ehrlich sichtbar', () => {
+  it('unerreichbar hohes Ziel (7.000 kcal, 3 Mahlzeiten, ohne Zusatzmahlzeiten): Portionen werden hart bei 1,7× gedeckelt, die Abweichung bleibt ehrlich sichtbar', () => {
     const { a, factors } = run(7000, 3)
     expect(Math.max(...factors)).toBeLessThanOrEqual(FACTOR_MAX + 1e-9)
     expect(Math.max(...factors)).toBe(FACTOR_MAX)
     const dev = a.issues.find(i => i.code === 'kcal-dev')!
     expect(dev.level).toBe('error')
     expect(dev.detail).toMatch(/Ziel liegt bei Ø 7\.000 kcal/)
-    expect(dev.detail).toMatch(/höchstens 2,0×/)
+    expect(dev.detail).toMatch(/höchstens 1,7×/)
     expect(a.days.every(d => d.devPct < -5)).toBe(true) // Unterversorgung, nicht Überschreitung
     expect(a.issues.find(i => i.code === 'portion-range')?.detail).toBeTruthy()
   })
@@ -58,7 +58,7 @@ describe('Zusätzliche Mahlzeiten bei hohem Kalorienziel (Planungsoption)', () =
     expect(info.level).toBe('info')
     expect(info.detail).toMatch(/zusätzliche|Snacks/)
   })
-  it('Portionen verlassen den empfohlenen Bereich seltener als ohne Option und werden nie über die harte Grenze 2,0× hinaus gedehnt', () => {
+  it('Portionen verlassen den empfohlenen Bereich seltener als ohne Option und werden nie über die harte Grenze 1,7× hinaus gedehnt', () => {
     for (const kcal of [2800, 3200, 4000]) {
       const on = run(kcal, 3, true), off = run(kcal, 3, false)
       expect(outside(on.factors), String(kcal)).toBeLessThanOrEqual(outside(off.factors))
@@ -66,7 +66,7 @@ describe('Zusätzliche Mahlzeiten bei hohem Kalorienziel (Planungsoption)', () =
       expect(Math.max(...on.factors)).toBeLessThanOrEqual(FACTOR_MAX + 1e-9)
     }
   })
-  it('4.000 kcal ist mit den energiereichen Rezepten erreichbar (≤ 3 %), Portionen außerhalb des Bereichs bleiben aber gekennzeichnet und die harte Grenze 2,0× gilt', () => {
+  it('4.000 kcal ist mit den energiereichen Rezepten erreichbar (≤ 3 %), Portionen außerhalb des Bereichs bleiben aber gekennzeichnet und die harte Grenze 1,7× gilt', () => {
     const on = run(4000, 3, true), five = run(4000, 5, false)
     expect(maxDev(on.a)).toBeLessThanOrEqual(3); expect(maxDev(five.a)).toBeLessThanOrEqual(3)
     expect(on.a.issues.find(i => i.code === 'portion-range')!.detail).toMatch(/Größte geplante Portion/)
@@ -123,5 +123,21 @@ describe('Zusätzliche Mahlzeiten bei hohem Kalorienziel (Planungsoption)', () =
     expect(m?.level).toBe('info') // nie als Fehler/Warnung: Orientierung, keine Diagnose
     const std = run(2000, 3).a.issues.find(i => i.code === 'macro-dev')
     if (std) expect(std.level).toBe('info')
+  })
+
+  it('Entscheidung 0.9.7: harte Grenze 1,7×, bevorzugt 0,75–1,5×; 4.000 kcal mit 5 Mahlzeiten ≤ 1,7× und Überschreitungen > 1,5× werden gemeldet', () => {
+    expect(FACTOR_MAX).toBe(1.7); expect(PREF_MAX).toBe(1.5)
+    const prefs = defaultPrefs()
+    const plan = generatePlan({ profile: { ...defaultProfile(), kcalMode: 'manual', kcalManual: 4000, mealCount: 5 }, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs, startDate: '2026-11-16', days: 7, seed: 3 })
+    const f = plan.days.flatMap(d => d.meals.map(m => m.factor))
+    expect(Math.max(...f)).toBeLessThanOrEqual(1.7 + 1e-9)
+    const a = analyzePlan(plan, buildContext(BUILTIN_FOODS, BUILTIN_RECIPES, prefs), 5)
+    expect(Math.max(...a.days.map(d => Math.abs(d.devPct)))).toBeLessThanOrEqual(3)
+    expect(f.some(x => x > PREF_MAX + 1e-9)).toBe(true)   // Seed 3: Ausnahmen existieren, also muss der Hinweis erscheinen
+    expect(a.issues.some(i => i.code === 'portion-range' && /Ausnahmen \(vom Planer höchstens 1,7×\)/.test(i.text))).toBe(true)
+    const three = generatePlan({ profile: { ...defaultProfile(), kcalMode: 'manual', kcalManual: 4000, mealCount: 3 }, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs, startDate: '2026-11-16', days: 7, seed: 3 })
+    const a3 = analyzePlan(three, buildContext(BUILTIN_FOODS, BUILTIN_RECIPES, prefs), 3)
+    expect(Math.max(...three.days.flatMap(d => d.meals.map(m => m.factor)))).toBeLessThanOrEqual(1.7 + 1e-9)
+    expect(a3.issues.find(i => i.code === 'portion-range')?.level).toBe('warn')   // 3 Mahlzeiten: >20 % außerhalb → Warnung statt stiller Überschreitung
   })
 })

@@ -50,7 +50,7 @@ describe('Energiereiche Rezepte: Plausibilität der Nährwerte (berechnet von de
 })
 
 describe('4.000 kcal: erreichbar mit realistischen Mahlzeiten, Portionsgrenzen und Makros', () => {
-  it('3 und 5 Mahlzeiten: Tagesziel ≤ 3 % Abweichung, nie über der harten Grenze 2,0×', () => {
+  it('3 und 5 Mahlzeiten: Tagesziel ≤ 3 % Abweichung, nie über der harten Grenze 1,7×', () => {
     for (const mc of [3, 4, 5] as const) {
       const { plan, ctx, factors } = mk(4000, mc)
       for (const d of plan.days) expect(Math.abs(dayTotals(d, ctx).kcal - 4000) / 4000, `${mc}`).toBeLessThanOrEqual(0.03)
@@ -94,7 +94,7 @@ describe('Regression: Allergien, Unverträglichkeiten und Ernährungsweisen gelt
     ['vegetarisch', { ...defaultPrefs(), styles: ['vegetarisch'] }],
   ]
   for (const [name, prefs] of cases) {
-    it(`${name} bei 4.000 kcal: kein unzulässiges Rezept, Portionen ≤ 2,0×, Abweichung erreicht oder gemeldet`, () => {
+    it(`${name} bei 4.000 kcal: kein unzulässiges Rezept, Portionen ≤ 1,7×, Abweichung erreicht oder gemeldet`, () => {
       const { plan, ctx, a, factors } = mk(4000, 5, prefs)
       for (const d of plan.days) for (const m of d.meals) expect(recipeViolation(ctx.recipes.get(m.recipeId)!, ctx.foods, prefs, plan.oils), `${name}/${m.recipeId}`).toBeNull()
       expect(Math.max(...factors)).toBeLessThanOrEqual(FACTOR_MAX + 1e-9)

@@ -66,7 +66,7 @@ const KEY = 'ernaehrungsplan-state-v1'
   check('Warn-Statussymbol klein (≤ 48 px) und ≥ 44 px Touch-Ziel', sb && sb.width <= 48 && sb.width >= 44 && sb.height >= 44, JSON.stringify(sb))
   await stat.click(); const dlg = p.getByRole('dialog', { name: 'Hinweise zu deinem Plan' }); await dlg.waitFor()
   const dt = await dlg.innerText()
-  check('Dialog nennt Hinweis, Ursache (Portionsgrenze 2,0×) und Handlungsmöglichkeiten', /Ursache/.test(dt) && /höchstens 2,0×/.test(dt) && /Das kannst du tun/.test(dt) && /Mahlzeiten & Kalorienziel im Profil/.test(dt))
+  check('Dialog nennt Hinweis, Ursache (Portionsgrenze 1,7×) und Handlungsmöglichkeiten', /Ursache/.test(dt) && /höchstens 1,7×/.test(dt) && /Das kannst du tun/.test(dt) && /Mahlzeiten & Kalorienziel im Profil/.test(dt))
   check('Dialog: Fokus liegt im Dialog', await p.evaluate(() => !!document.activeElement?.closest('[role=dialog]')))
   for (let i = 0; i < 12; i++) await p.keyboard.press('Tab')
   check('Dialog: Fokus-Trap (Tab verlässt den Dialog nicht)', await p.evaluate(() => !!document.activeElement?.closest('[role=dialog]')))
@@ -90,7 +90,7 @@ const KEY = 'ernaehrungsplan-state-v1'
   check('Plan: Rezeptnamen nicht abgeschnitten', clipped === 0)
   const planOverflow = await p.evaluate(() => document.documentElement.scrollWidth); check('Plan: kein horizontaler Überlauf', planOverflow <= 413)
   await p.waitForTimeout(500); const btnH = await p.locator('main button[aria-label="Mahlzeit austauschen"]').first().boundingBox(); check('Plan: Aktions-Buttons ≥ 44 px', btnH && btnH.width >= 44 && btnH.height >= 44)
-  check('Plan zeigt 2,00× Portion mit empfohlenem Bereich (fachliche Abweichung bleibt sichtbar)', /2,00× Portion/.test(await p.locator('main').innerText()) && /empfohlen 0,75–1,5×/.test(await p.locator('main').innerText()))
+  check('Plan zeigt 1,70× Portion als Ausnahme mit empfohlenem Bereich (fachliche Abweichung bleibt sichtbar)', /1,70× Portion/.test(await p.locator('main').innerText()) && /empfohlen 0,75–1,5×/.test(await p.locator('main').innerText()))
   // Rezepte: unterschiedliche, zur Zutat passende Symbole statt eines Platzhalters
   await p.goto(BASE + '/#/rezepte'); await p.waitForTimeout(300)
   check('Rezeptkarten ohne Foto zeigen ein ruhiges Icon statt Emoji-Collage', (await p.locator('main span.drop-shadow-sm').count()) === 0)

@@ -9,7 +9,8 @@ export const MEAL_CAP_G: Partial<Record<FoodGroup, number>> = {
 }
 
 export const FACTOR_MIN = 0.5
-export const FACTOR_MAX = 2.0
+/** Harte Obergrenze (Ausnahme: 1,5×–1,7× nur bei hohen Zielen, immer gekennzeichnet) */
+export const FACTOR_MAX = 1.7
 /** Bevorzugter Portionsbereich: außerhalb wird im Planer bestraft und im Bericht angezeigt */
 export const PREF_MIN = 0.75
 export const PREF_MAX = 1.5
