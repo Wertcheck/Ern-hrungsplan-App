@@ -1,5 +1,5 @@
 // GENERIERT von scripts/images/build_recipe_images.py – nicht von Hand ändern. Jede Zeile hat einen geprüften Lizenznachweis.
-export interface RecipeImage { title: string; page: string; source: string; author: string; license: string; licenseUrl: string; attribution: boolean; match: 'exakt' | 'ähnlich'; alt: string; sha256: string; retrieved: string }
+export interface RecipeImage { title: string; page: string; source: string; author: string; license: string; licenseUrl: string; attribution: boolean; authorUrl?: string; match: 'exakt' | 'ähnlich'; alt: string; sha256: string; retrieved: string }
 export const RECIPE_IMAGES: Record<string, RecipeImage> = {
  "r-lachsofen": {
   "title": "File:Pan roasted salmon, lemon roasted Brussels sprouts, rice with vegetables, and tomatoes サーモンのロースト、芽キャベツのレモン風味ロースト、ひじき入り混ぜ御飯(市販品)、トマト.jpg",

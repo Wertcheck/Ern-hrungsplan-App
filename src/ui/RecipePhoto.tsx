@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { RECIPE_IMAGES, type RecipeImage } from '../data/recipeImages'
+import { ALL_RECIPE_IMAGES as RECIPE_IMAGES } from '../data/photos'
+import type { RecipeImage } from '../data/recipeImages'
 
 /** Lizenziertes Foto zum Rezept (falls vorhanden und ladbar), sonst `fallback` (Zutaten-Symbole). Lazy Loading, feste Größe gegen Layoutsprünge. */
 export function RecipePhoto({ id, kind, className = '', fallback, width, height }: { id: string; kind: 'thumb' | 'hero'; className?: string; fallback: ReactNode; width?: number; height?: number }) {
@@ -14,7 +15,7 @@ export function RecipePhoto({ id, kind, className = '', fallback, width, height 
   )
 }
 
-/** Titel der Commons-Datei ohne „File:“ und Endung – für die Namensnennung. */
+/** Titel der Quelldatei (Commons: ohne „File:“ und Endung) – für die Namensnennung. */
 export const photoTitle = (img: RecipeImage) => img.title.replace(/^File:/, '').replace(/\.[A-Za-z]+$/, '').replace(/_/g, ' ')
 
 /** Namensnennung (bei CC BY / CC BY-SA erforderlich): Titel, Urheber, Lizenz, Quelle und Änderungshinweis – unter dem Foto im Rezept. */

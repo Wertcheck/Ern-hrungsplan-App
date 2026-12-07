@@ -97,10 +97,12 @@ def main():
         out[rid] = dict(title=s['title'], page=ii['descriptionurl'], source=ii['url'].split('?')[0], author=artist, license=name, licenseUrl=url,
                         attribution=attr, match=s['match'], alt=s['alt'], sha256=hashlib.sha256(raw).hexdigest()[:16], retrieved=datetime.date.today().isoformat())
         time.sleep(3)
+    px = ROOT / 'src/data/recipeImagesPexels.ts'   # Pexels-Bilder gehören dem Intake-Skript (ingest_pexels.py) und werden hier nicht gelöscht
+    pex = set(re.findall(r'^ "(r-[^"]+)": \{', px.read_text(encoding='utf-8'), re.M)) if px.exists() else set()
     for f in outdir.glob('*.webp'):
-        if re.sub(r'-t$', '', f.stem) not in out: f.unlink()
+        if re.sub(r'-t$', '', f.stem) not in out and re.sub(r'-t$', '', f.stem) not in pex: f.unlink()
     ts = ['// GENERIERT von scripts/images/build_recipe_images.py – nicht von Hand ändern. Jede Zeile hat einen geprüften Lizenznachweis.',
-          'export interface RecipeImage { title: string; page: string; source: string; author: string; license: string; licenseUrl: string; attribution: boolean; match: \'exakt\' | \'ähnlich\'; alt: string; sha256: string; retrieved: string }',
+          'export interface RecipeImage { title: string; page: string; source: string; author: string; license: string; licenseUrl: string; attribution: boolean; authorUrl?: string; match: \'exakt\' | \'ähnlich\'; alt: string; sha256: string; retrieved: string }',
           'export const RECIPE_IMAGES: Record<string, RecipeImage> = ' + json.dumps(out, ensure_ascii=False, indent=1) + '\n']
     (ROOT / 'src/data/recipeImages.ts').write_text('\n'.join(ts), encoding='utf-8')
     md = ['# Bildnachweise (Rezeptfotos)', '', 'Alle Fotos stammen von Wikimedia Commons und stehen unter Lizenzen, die kommerzielle Nutzung ausdrücklich erlauben (CC0/gemeinfrei, CC BY, CC BY-SA). Bearbeitung: Zuschnitt und Verkleinerung (WebP). Lizenztexte siehe Links. Bei CC BY-SA gelten die Bedingungen für das bearbeitete Foto weiter (Namensnennung, gleiche Lizenz für das Foto selbst; der App-Code ist davon nicht betroffen).', '',

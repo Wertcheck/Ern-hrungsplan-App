@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_RECIPES } from './recipes'
 import { RECIPE_IMAGES } from './recipeImages'
+import { PEXELS_IMAGES } from './recipeImagesPexels'
+import { ALL_RECIPE_IMAGES } from './photos'
 
 const ALLOWED = ['CC0 1.0', 'Public Domain', 'Public Domain Mark 1.0', 'CC BY 2.0', 'CC BY 2.5', 'CC BY 3.0', 'CC BY 4.0', 'CC BY-SA 2.0', 'CC BY-SA 2.5', 'CC BY-SA 3.0', 'CC BY-SA 4.0']
 const entries = Object.entries(RECIPE_IMAGES)
@@ -47,7 +49,29 @@ describe('Rezeptfotos: Lizenznachweis und Dateien', () => {
     }
   })
   it('keine verwaisten Bilddateien ohne Manifest-Eintrag; Bildnachweise nennen Urheber und Lizenz je Eintrag', () => {
-    for (const f of readdirSync('public/img/recipes')) expect(RECIPE_IMAGES[f.replace(/(-t)?\.webp$/, '')], f).toBeDefined()
+    for (const f of readdirSync('public/img/recipes')) expect(ALL_RECIPE_IMAGES[f.replace(/(-t)?\.webp$/, '')], f).toBeDefined()
     for (const [id, v] of entries) { const row = credits.split('\n').find(l => l.startsWith(`| ${id} |`))!; expect(row, id).toContain(v.author); expect(row, id).toContain(v.license) }
+  })
+})
+
+describe('Pexels-Fotos (manuell geprüft) und Gesamtregister', () => {
+  const px = Object.entries(PEXELS_IMAGES)
+  const register = readFileSync('docs/ASSET_LICENSES.md', 'utf8')
+  it('Pexels-Einträge: Pexels-Fotoseite, images.pexels.com-Datei, Fotograf mit Profil, Pexels License, Dateien vorhanden', () => {
+    for (const [id, v] of px) {
+      expect(v.page, id).toMatch(/^https:\/\/www\.pexels\.com\/(?:[a-z]{2}-[a-z]{2}\/)?photo\/[a-z0-9-]+-\d+\/$/)
+      expect(v.source, id).toMatch(/^https:\/\/images\.pexels\.com\/photos\/\d+\//)
+      expect(v.author.length, id).toBeGreaterThan(1)
+      expect(v.authorUrl, id).toMatch(/^https:\/\/www\.pexels\.com\/.*@/)
+      expect(v.license, id).toBe('Pexels License')
+      expect(v.licenseUrl, id).toBe('https://www.pexels.com/license/')
+      expect(existsSync(`public/img/recipes/${id}.webp`), id).toBe(true)
+      expect(existsSync(`public/img/recipes/${id}-t.webp`), id).toBe(true)
+    }
+  })
+  it('keine Rezept-ID gleichzeitig bei Commons und Pexels; jede Zuordnung im Register docs/ASSET_LICENSES.md', () => {
+    for (const [id] of px) expect(RECIPE_IMAGES[id], id).toBeUndefined()
+    for (const id of Object.keys(ALL_RECIPE_IMAGES)) expect(register, id).toContain(`| ${id} |`)
+    expect(register).toContain('Rezepte ohne Foto')
   })
 })
