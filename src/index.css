@@ -34,7 +34,8 @@ h1, h2, h3 { font-family: var(--font-serif); letter-spacing: -0.015em; font-weig
 /* Tastatur offen im Berater: untere Navigation ausblenden, damit das Eingabefeld Platz hat */
 body[data-typing] .bottom-nav { display: none; }
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
-button, input, select, textarea { font: inherit; }
+/* In @layer base, sonst überschreibt diese unlayered Regel alle Tailwind-Utilities (text-xs/font-semibold …) auf Buttons und Eingaben */
+@layer base { button, input, select, textarea { font: inherit; } }
 .safe-b { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
 /* Android (Edge-to-Edge ab Ziel-SDK 35): Statusleiste/Notch/seitliche Ränder – im Browser ohne Wirkung */
 #root { padding-top: env(safe-area-inset-top, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }

@@ -83,7 +83,7 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
   await sec('Einkaufsliste: Gruppen, Abhaken, Entfernen, manuell, Update nach Planänderung', async () => {
     await p.goto(BASE + '/#/einkauf'); const items0 = await p.locator('li input[type=checkbox]').count(); check('Einkaufsliste enthält gruppierte Zutaten', items0 > 10 && (await p.locator('h2').count()) > 3, items0)
     await p.locator('li input[type=checkbox]').first().check(); check('Abhaken', (await st(p)).shopping.checked.length === 1)
-    await p.getByLabel('Produkt').fill('Spülmittel'); await p.getByLabel('Menge').fill('1 Fl.'); await p.getByRole('button', { name: 'Hinzufügen' }).click(); check('manuell ergänzt', (await p.getByText('Spülmittel').count()) > 0)
+    await p.getByLabel('Produkt', { exact: true }).fill('Spülmittel'); await p.getByLabel('Menge', { exact: true }).fill('1 Fl.'); await p.getByRole('button', { name: 'Produkt hinzufügen' }).click(); check('manuell ergänzt', (await p.getByText('Spülmittel').count()) > 0)
     await p.locator('button[aria-label$="entfernen"]').first().click(); check('Produkt entfernt', (await p.locator('li input[type=checkbox]').count()) === items0)
     const txt0 = await p.locator('main').innerText()
     await p.goto(BASE + '/#/plan'); await p.getByRole('button', { name: /Neu generieren/ }).click(); await p.getByRole('button', { name: 'Neu generieren' }).last().click(); await p.waitForSelector('[data-testid=day-kcal]'); await p.goto(BASE + '/#/einkauf')

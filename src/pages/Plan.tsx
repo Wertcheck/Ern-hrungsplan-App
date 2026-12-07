@@ -12,7 +12,6 @@ import { analyzePrefs } from '../domain/rules'
 import { analyzeGaps, type GapStatus } from '../domain/nutrients'
 
 type View = 'tag' | 'woche' | 'monat'
-const SLOT_ICON: Record<MealSlot, string> = { fruehstueck: '☕', mittag: '🍴', abend: '🌙', snack: '🍎' }
 
 export function PlanPage() {
   const { state, update, ctx, analysis, target } = useStore()
@@ -98,18 +97,16 @@ export function PlanPage() {
                 const bad = ctx.rejected.get(r.id)
                 return (
                   <Card key={m.id} className={cx('rise !p-3', bad && 'border-danger/50')}>
-                    <div className="flex gap-3 items-start">
-                      <button className="flex gap-3 items-start text-left flex-1 min-w-0" onClick={() => setOpen({ date: day.date, id: m.id })}>
-                        <RecipeThumb r={r} size={60} />
-                        <div className="min-w-0">
-                          <div className="text-xs text-forest font-medium">{SLOT_ICON[m.slot]} {SLOT_LABEL[m.slot]}</div>
-                          <div className="font-semibold leading-snug break-words">{r.name}</div>
-                        </div>
-                      </button>
-                      <div className="rounded-full bg-moss px-2.5 py-1 text-sm font-medium text-forest-dark whitespace-nowrap shrink-0 tnum">≈ {fmt(mealKcal(m))} kcal</div>
-                    </div>
-                    <div className="flex gap-2 mt-2 pt-2 border-t border-line items-center">
-                      <p className="flex-1 min-w-0 text-xs text-muted leading-snug">{fmt(m.factor, 2)}× Portion{(m.factor > PREF_MAX + 1e-9 || m.factor < PREF_MIN - 1e-9) && <span className="block whitespace-nowrap">empfohlen {fmt(PREF_MIN, 2)}–{fmt(PREF_MAX, 1)}×</span>}{bad && <span className="block text-danger">⚠ verletzt Einstellungen</span>}</p>
+                    <button className="flex gap-3 items-center text-left w-full min-w-0" onClick={() => setOpen({ date: day.date, id: m.id })}>
+                      <RecipeThumb r={r} size={56} />
+                      <div className="min-w-0">
+                        <div className="text-xs text-forest font-semibold uppercase tracking-wide">{SLOT_LABEL[m.slot]}</div>
+                        <div className="font-semibold leading-snug break-words">{r.name}</div>
+                      </div>
+                    </button>
+                    <div className="flex gap-2 mt-1.5 items-center">
+                      <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className="rounded-full bg-moss px-2.5 py-0.5 text-sm font-medium text-forest-dark whitespace-nowrap tnum">≈ {fmt(mealKcal(m))} kcal</span>
+                      <p className="text-xs text-muted leading-snug">{fmt(m.factor, 2)}× Portion{(m.factor > PREF_MAX + 1e-9 || m.factor < PREF_MIN - 1e-9) && <span className="block whitespace-nowrap">empfohlen {fmt(PREF_MIN, 2)}–{fmt(PREF_MAX, 1)}×</span>}{bad && <span className="block text-danger">⚠ verletzt Einstellungen</span>}</p></div>
                       <button title="Gegessen" aria-label="Als gegessen markieren" aria-pressed={!!state.eaten[m.id]} onClick={() => update(s => ({ ...s, eaten: { ...s.eaten, [m.id]: !s.eaten[m.id] } }))} className={cx('h-11 w-11 rounded-full border grid place-items-center', state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'border-sand bg-paper text-forest')}><Icon name="check" size={18} /></button>
                       <button title="Austauschen" aria-label="Mahlzeit austauschen" onClick={() => setSwap({ date: day.date, id: m.id })} className="h-11 w-11 rounded-full border border-sand bg-paper text-forest grid place-items-center"><Icon name="refresh" size={18} /></button>
                       <button title="Löschen" aria-label="Mahlzeit löschen" onClick={() => patch(p => removeMeal(p, day.date, m.id))} className="h-11 w-11 rounded-full border border-sand bg-paper text-muted grid place-items-center"><Icon name="trash" size={18} /></button>

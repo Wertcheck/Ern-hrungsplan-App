@@ -80,10 +80,10 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
   )
 }
 
-export function Ring({ value, max, label, sub }: { value: number; max: number; label: string; sub: string }) {
+export function Ring({ value, max, label, sub, className = 'w-40 h-40' }: { value: number; max: number; label: string; sub: string; className?: string }) {
   const r = 52, c = 2 * Math.PI * r, p = Math.min(1, max ? value / max : 0)
   return (
-    <svg viewBox="0 0 130 130" className="w-40 h-40 shrink-0" role="img" aria-label={`${label} ${sub}`}>
+    <svg viewBox="0 0 130 130" className={`${className} shrink-0`} role="img" aria-label={`${label} ${sub}`}>
       <circle cx="65" cy="65" r={r} fill="none" stroke="#e3ead2" strokeWidth="11" />
       <circle cx="65" cy="65" r={r} fill="none" stroke="#2f5d2a" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 65 65)" style={{ transition: 'stroke-dasharray .6s ease' }} />
       <text x="65" y="63" textAnchor="middle" fontSize="22" fontWeight="700" fill="#1d2b1a" fontFamily="Georgia, serif">{label}</text>
@@ -152,7 +152,7 @@ export function MenuRow({ icon, label, sub, onClick }: { icon: IconName; label: 
   return (
     <button onClick={onClick} className="w-full flex items-center gap-3.5 px-4 min-h-16 text-left active:bg-moss/50">
       <span className="h-10 w-10 rounded-2xl bg-moss text-forest grid place-items-center shrink-0"><Icon name={icon} size={21} /></span>
-      <span className="flex-1 min-w-0"><span className="block font-semibold">{label}</span>{sub && <span className="block text-sm text-muted truncate">{sub}</span>}</span>
+      <span className="flex-1 min-w-0"><span className="block font-semibold">{label}</span>{sub && <span className="block text-sm text-muted leading-snug line-clamp-2">{sub}</span>}</span>
       <Icon name="chevronRight" size={20} className="text-muted shrink-0" />
     </button>
   )

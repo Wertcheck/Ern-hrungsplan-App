@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Btn, Notice, Sheet, cx } from '../ui/kit'
+import { Icon } from '../ui/Icon'
 import { useAi } from '../ai/AiProvider'
 import type { useVoiceInput } from './useVoiceInput'
 
@@ -16,7 +17,7 @@ export function VoiceButton({ v, disabled }: { v: Voice; disabled?: boolean }) {
       onKeyDown={e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); void v.press() } }}
       onKeyUp={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); void v.release() } }}
       className={cx('h-11 w-11 shrink-0 rounded-full grid place-items-center text-xl select-none touch-none transition', rec ? 'bg-danger text-white scale-110 animate-pulse' : 'bg-moss text-forest-dark', (disabled || busy) && 'opacity-50')}>
-      {busy ? '…' : '🎤'}
+      {busy ? '…' : <Icon name="mic" size={20} />}
     </button>
   )
 }

@@ -43,6 +43,16 @@ Es wurden keine Agenten, Skills, Hooks oder Commands hinzugefügt.
 ### Fachliche Ursache: „2,00× Portion“ und Kalorienabweichung
 Kein Darstellungsfehler. Der Planer (`src/domain/planner.ts`) begrenzt Portionsfaktoren hart auf 0,5–2,0× (`FACTOR_MAX`, zusätzlich Höchstmengen je Zutat in `plausibility.ts`); 0,75–1,5× ist nur der bevorzugte Bereich (weiche Strafe). Bei hohem Kalorienziel (Beispiel 4.000 kcal, 3 Mahlzeiten) liefern die Rezepte bei 1× nur ≈ 1.560 kcal/Tag; nötig wären ≈ 2,6×. Der Planer deckelt bei 2,0×, das Ziel bleibt unerreicht (Unterversorgung, hier −26 bis −32 %). Der Hinweis zeigt dies jetzt mit Zahlen (`PlanIssue.detail`) und Abhilfen (mehr Mahlzeiten, Ziel prüfen, eigene Rezepte). Test: `src/domain/planIssues.test.ts`. Die Planlogik selbst wurde **nicht** geändert.
 
+## UI/UX-Optimierung 0.9.6 (visuelle Produktreife)
+- **Ursache für „zu große“ Beschriftungen:** ein unlayered `button { font: inherit }` überschrieb in Tailwind v4 alle `text-*`/`font-*`-Utilities auf Buttons (Nav-Labels waren 16 px). Jetzt in `@layer base` – Utilities greifen wieder.
+- **Übersicht:** Tagesfortschritt kompakt (Ring 112 px neben den Makrobalken, Prozent per `aria-label`).
+- **Plan:** Mahlzeitenkarte kompakt – Name vollständig lesbar (Umbruch statt Abschneiden), Portionsangabe neben dem kcal-Chip, drei 44-px-Aktionen in einer Zeile.
+- **Rezepte ohne Foto:** ruhige Icon-Kachel mit Zutatennamen statt Emoji-Collage; Fotos nur mit geprüfter Lizenz.
+- **Einkauf:** einzeilige Eingabe (Produkt, Menge, Plus-Button), engere Listenzeilen.
+- **Berater:** kompakte Einwilligungs- und Intro-Karten, Vorschläge als Chips, einzeiliger, wachsender Eingabebereich, Mikrofon als Icon.
+- **Nicht geändert:** Action Engine, Nutrition Engine, Datenmodelle, Provider, Navigation (sechs Tabs, keine zusätzliche Leiste).
+- **Prüfung:** Unit-Tests, E2E (app/redesign inkl. neuer Layout-Prüfungen/actions/ai/android) und Screenshots in Cloud-Chromium (412×915). **Echter S23-Ultra-Test: offen.**
+
 ## Offene Punkte und Grenzen (Stand 0.9.3-test)
 - Fotos nur für 15 von 115 Rezepten (Rest: Symbole der Hauptzutaten); gemischte Listen sind bewusst in Kauf genommen, bis weitere Fotos lizenziert geprüft sind.
 - Kühlschrank: nur manuelle Erfassung; keine Kamera-/Bilderkennung.

@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store'
-import { Btn, Card, PageTitle, fmt, inputCls, cx } from '../ui/kit'
+import { Btn, PageTitle, fmt, inputCls, cx } from '../ui/kit'
 import { buildShoppingList } from '../domain/shopping'
 import { CATEGORY_LABEL } from '../domain/types'
 import { CAT_EMOJI } from '../ui/kit'
 import { Icon } from '../ui/Icon'
+
+const inputNoW = inputCls.replace('w-full ', '')
 
 export function ShoppingPage() {
   const { state, update, ctx } = useStore()
@@ -38,23 +40,21 @@ export function ShoppingPage() {
       <PageTitle title="Einkaufsliste" sub={state.plan ? `Für ${state.plan.days.length} Tage · ${state.plan.persons} Person(en) · ${done}/${list.total} erledigt` : 'Erstelle zuerst einen Ernährungsplan.'}
         right={sh.removed.length > 0 ? <Btn variant="ghost" onClick={() => update(s => ({ ...s, shopping: { ...s.shopping, removed: [] } }))}>Entfernte wiederherstellen</Btn> : undefined} />
       {list.total > 0 && <div className="h-2.5 rounded-full bg-sand/60 mb-4 overflow-hidden" role="img" aria-label={`${done} von ${list.total} erledigt`}><div className="h-full rounded-full bg-forest transition-all" style={{ width: `${(done / list.total) * 100}%` }} /></div>}
-      <Card className="mb-4">
-        <div className="flex gap-2 flex-wrap">
-          <input className={cx(inputCls, 'flex-1 min-w-40')} placeholder="Eigenes Produkt…" value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addManual()} aria-label="Produkt" />
-          <input className={cx(inputCls, 'w-32')} placeholder="Menge" value={amount} onChange={e => setAmount(e.target.value)} onKeyDown={e => e.key === 'Enter' && addManual()} aria-label="Menge" />
-          <Btn onClick={addManual}>Hinzufügen</Btn>
-        </div>
-      </Card>
+      <div className="flex gap-2 mb-4 items-center">
+        <input className={cx(inputNoW, 'flex-1 min-w-0')} placeholder="Eigenes Produkt…" value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addManual()} aria-label="Produkt" />
+        <input className={cx(inputNoW, 'w-24 shrink-0')} placeholder="Menge" value={amount} onChange={e => setAmount(e.target.value)} onKeyDown={e => e.key === 'Enter' && addManual()} aria-label="Menge" />
+        <button onClick={addManual} aria-label="Produkt hinzufügen" className="h-11 w-11 shrink-0 rounded-full bg-forest text-white grid place-items-center shadow-(--shadow-card) active:bg-forest-dark"><Icon name="plus" size={22} /></button>
+      </div>
       {list.groups.map(g => (
         <section key={g.category} className="mb-4 rise">
           <h2 className="text-xl mb-2 flex items-center gap-2"><span className="h-8 w-8 rounded-xl bg-moss grid place-items-center text-base" aria-hidden>{CAT_EMOJI[g.category]}</span>{CATEGORY_LABEL[g.category]}</h2>
           <ul className="rounded-[1.5rem] bg-paper border border-line shadow-(--shadow-card) divide-y divide-line overflow-hidden">
             {g.items.map(i => (
-              <li key={i.key} className="flex items-center gap-3 px-4 py-2.5">
+              <li key={i.key} className="flex items-center gap-3 px-4 py-1">
                 <input type="checkbox" className="h-6 w-6 accent-[#2f5d2a]" checked={i.checked} onChange={() => toggle(i.key, i.manual)} aria-label={`${i.name} erledigt`} />
                 <span className={cx('flex-1', i.checked && 'line-through text-muted')}>{i.name}{i.manual && <span className="text-xs text-muted"> (manuell)</span>}</span>
                 <span className="text-sm text-muted">{i.manual ? i.amount : <>{fmt(i.grams)} g{i.hint ? ` (${i.hint})` : ''}</>}</span>
-                <button className="text-muted hover:text-danger px-2 h-9" aria-label={`${i.name} entfernen`} onClick={() => remove(i.key, i.manual)}>×</button>
+                <button className="text-muted hover:text-danger h-11 w-11 -mr-3 text-lg" aria-label={`${i.name} entfernen`} onClick={() => remove(i.key, i.manual)}>×</button>
               </li>
             ))}
           </ul>

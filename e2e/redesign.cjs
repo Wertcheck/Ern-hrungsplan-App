@@ -93,8 +93,7 @@ const KEY = 'ernaehrungsplan-state-v1'
   check('Plan zeigt 2,00× Portion mit empfohlenem Bereich (fachliche Abweichung bleibt sichtbar)', /2,00× Portion/.test(await p.locator('main').innerText()) && /empfohlen 0,75–1,5×/.test(await p.locator('main').innerText()))
   // Rezepte: unterschiedliche, zur Zutat passende Symbole statt eines Platzhalters
   await p.goto(BASE + '/#/rezepte'); await p.waitForTimeout(300)
-  const emojiSets = await p.locator('main button:has(span.drop-shadow-sm)').evaluateAll(els => els.slice(0, 12).map(e => e.querySelector('span.drop-shadow-sm').innerText))
-  check('Rezeptbilder: Zutaten-Symbole variieren und sind beschriftet', new Set(emojiSets).size >= 4 && (await p.getByText(/Haferflocken|Skyr|Hähnchen|Naturjoghurt|Haferdrink/).count()) > 0, [...new Set(emojiSets)].join(' | '))
+  check('Rezeptkarten ohne Foto zeigen ein ruhiges Icon statt Emoji-Collage', (await p.locator('main span.drop-shadow-sm').count()) === 0)
   // Berater: dezenter Status mit Details
   await p.locator('nav[aria-label=Hauptnavigation]').getByRole('button', { name: /Ernährungsberater/ }).click(); await p.waitForTimeout(300)
   const am = p.getByTestId('ai-mode'); const amb = await am.boundingBox(); check('Berater-Status ist ein kleiner Chip (Höhe ≤ 32 px)', amb && amb.height <= 32, JSON.stringify(amb))
@@ -107,7 +106,7 @@ const KEY = 'ernaehrungsplan-state-v1'
   await p.goto(BASE + '/#/rezepte'); await p.waitForTimeout(600)
   const photos = await p.$$eval('main img', is => is.map(i => ({ lazy: i.loading, dec: i.decoding, w: i.width, h: i.height, alt: i.alt })))
   check('Rezeptliste zeigt Fotos (lazy, async, feste Größe)', photos.length >= 5 && photos.every(i => i.lazy === 'lazy' && i.dec === 'async' && i.w > 0 && i.h > 0), `${photos.length} Fotos`)
-  check('Rezepte ohne Foto behalten das Zutaten-Symbol (gemischte Liste)', (await p.locator('main [aria-hidden=true] .drop-shadow-sm').count()) > 0)
+  check('Rezepte ohne Foto zeigen das einheitliche Platzhalter-Icon', (await p.locator('main svg').count()) > 0 && (await p.locator('main span.drop-shadow-sm').count()) === 0)
   await p.getByText('Chia-Pudding mit Himbeeren').first().click(); await p.waitForTimeout(500)
   check('Rezeptdetail: Namensnennung mit Urheber, Lizenz-Link und Quelle', /Foto.*CC BY/.test(await p.getByText(/^Foto/).first().innerText()) && (await p.locator('a[href*="creativecommons.org"]').count()) > 0 && (await p.locator('a[href*="commons.wikimedia.org/wiki/File:"]').count()) > 0)
   await p.getByRole('button', { name: /Schließen|Zurück/ }).first().click().catch(() => {}); await p.goto(BASE + '/#/mehr'); await p.waitForTimeout(300)
@@ -123,6 +122,14 @@ const KEY = 'ernaehrungsplan-state-v1'
   check('Plan-Hinweis erklärt zusätzliche Mahlzeiten (Option an)', /mehr Mahlzeiten geplant als im Profil/.test(dt2) && /Ausschalten: Profil/.test(dt2))
   check('Plan hat Tage mit mehr als 3 Mahlzeiten', (await st()).plan.days.some(d => d.meals.length > 3))
   await p.keyboard.press('Escape')
+  // UI-Konsistenz (0.9.6): Navigationsschrift, Einkauf-Eingabezeile, Berater-Eingabe, kein Überlauf
+  await p.goto(BASE + '/#/einkauf'); await p.waitForTimeout(400)
+  const navFs = await p.evaluate(() => { const l = document.querySelector('nav button span, nav a span'); return l ? parseFloat(getComputedStyle(l).fontSize) : 0 })
+  check('Navigation: Beschriftung ≤ 13 px (kein globales Font-Override)', navFs > 0 && navFs <= 13, String(navFs))
+  const rowBox = async l => (await p.getByLabel(l, { exact: true }).boundingBox())
+  const bp = await rowBox('Produkt'), bm = await rowBox('Menge')
+  check('Einkauf: Eingabezeile – Produktfeld breiter als Mengenfeld, beide im Viewport', bp && bm && bp.width > bm.width && bm.x + bm.width <= 412 && bp.height >= 44, JSON.stringify([bp && bp.width, bm && bm.width]))
+  for (const r of ['uebersicht', 'plan', 'rezepte', 'einkauf', 'mehr']) { await p.goto(BASE + '/#/' + (r === 'uebersicht' ? '' : r)); await p.waitForTimeout(300); const w = await p.evaluate(() => document.documentElement.scrollWidth); check('Kein horizontaler Überlauf: ' + r, w <= 413, String(w)) }
   check('keine JavaScript-Fehler', errs.length === 0, errs.join(' | '))
   await b.close()
   const ok = results.filter(Boolean).length; console.log(`\n${ok}/${results.length} Prüfungen bestanden`); process.exit(ok === results.length ? 0 : 1)

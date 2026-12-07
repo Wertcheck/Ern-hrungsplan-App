@@ -17,8 +17,7 @@ export function RecipeThumb({ r, size = 56 }: { r: Recipe; size?: number }) {
   const v = recipeVisual(r, ctx.foods)
   const fallback = (
     <div aria-hidden className={`relative shrink-0 grid place-items-center rounded-2xl bg-gradient-to-br ${TINT[v.cat] ?? TINT.sonstige}`} style={{ width: size, height: size }}>
-      <span className="drop-shadow-sm leading-none" style={{ fontSize: size * 0.5, transform: v.emoji[1] ? 'translate(-8%,-8%)' : undefined }}>{v.emoji[0]}</span>
-      {v.emoji[1] && <span className="absolute leading-none" style={{ fontSize: size * 0.3, right: size * 0.1, bottom: size * 0.08 }}>{v.emoji[1]}</span>}
+      <Icon name="pot" size={Math.round(size * 0.46)} className="text-forest/55" />
     </div>
   )
   return <RecipePhoto id={r.id} kind="thumb" width={size} height={size} className="shrink-0 rounded-2xl" fallback={fallback} />
@@ -28,8 +27,8 @@ export function RecipeHero({ r, className = '' }: { r: Recipe; className?: strin
   const v = recipeVisual(r, ctx.foods)
   const fallback = (
     <div aria-hidden className={`flex flex-col items-center justify-end gap-0.5 pb-2.5 bg-gradient-to-br ${TINT[v.cat] ?? TINT.sonstige} ${className}`}>
-      <span className="flex gap-2 text-4xl leading-none drop-shadow-sm">{v.emoji.map(e => <span key={e}>{e}</span>)}</span>
-      <span className="text-[11px] font-medium text-forest-dark px-3 text-center leading-tight line-clamp-1">{v.names.slice(0, 2).join(' · ')}</span>
+      <Icon name="pot" size={34} className="text-forest/55" />
+      <span className="text-[11px] font-medium text-forest-dark/80 px-3 text-center leading-tight line-clamp-1">{v.names.slice(0, 2).join(' · ')}</span>
     </div>
   )
   return <RecipePhoto id={r.id} kind="hero" className={`w-full ${className}`} fallback={fallback} />
@@ -46,7 +45,7 @@ export function RecipeDetail({ recipe, factor, onFactor }: { recipe: Recipe; fac
   const viol = ctx.rejected.get(recipe.id)
   return (
     <div className="space-y-4">
-      <div><RecipeHero r={recipe} className="h-32 rounded-3xl" /><PhotoCredit id={recipe.id} className="mt-1 px-1" /></div>
+      <div><RecipeHero r={recipe} className="h-28 rounded-3xl" /><PhotoCredit id={recipe.id} className="mt-1 px-1" /></div>
       <div className="flex flex-wrap gap-2 items-center text-sm text-muted">
         {recipe.slots.map(s => <Chip key={s}>{SLOT_LABEL[s]}</Chip>)}<span className="inline-flex items-center gap-1"><Icon name="clock" size={15} />{recipe.minutes} Min.</span>
       </div>

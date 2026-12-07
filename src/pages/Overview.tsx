@@ -44,20 +44,20 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
       )}
       {plan && !day && <Notice level="info">Heute liegt außerhalb des Plans (Planzeitraum {dateLabel(plan.days[0].date)} – {dateLabel(plan.days.at(-1)!.date)}). <button className="underline" onClick={() => go('plan')}>Zum Plan</button></Notice>}
       {day && planned && eaten && (
-        <Card className="!p-5">
-          <div className="flex justify-between items-baseline mb-3"><h2 className="text-xl">Tagesfortschritt</h2><span className="text-sm text-muted">{WEEKDAYS_LONG[parseISO(day.date).getDay()]}, {dateLabel(day.date)}</span></div>
-          <div className="flex flex-wrap justify-center gap-x-5 gap-y-4 items-center">
-            <Ring value={eaten.k} max={target} label={fmt(eaten.k)} sub={`von ${fmt(target)} kcal`} />
-            <ul className="flex-1 basis-full space-y-3.5">
+        <Card className="!p-4">
+          <div className="flex justify-between items-baseline mb-2"><h2 className="text-lg">Tagesfortschritt</h2><span className="text-xs text-muted">{WEEKDAYS_LONG[parseISO(day.date).getDay()]}, {dateLabel(day.date)}</span></div>
+          <div className="flex gap-4 items-center">
+            <Ring value={eaten.k} max={target} label={fmt(eaten.k)} sub={`von ${fmt(target)} kcal`} className="w-28 h-28" />
+            <ul className="flex-1 min-w-0 space-y-2.5">
               {([['Eiweiß', eaten.p, pT, '#2f5d2a', 'leaf'], ['Kohlenhydrate', eaten.c, cT, '#d18a1c', 'food'], ['Fett', eaten.f, fT, '#7d52b8', 'flame']] as const).map(([l, v, t, col]) => (
                 <li key={l}>
-                  <div className="flex justify-between text-sm"><span className="font-semibold">{l}</span><span className="tnum text-muted">{fmt(v)} / {fmt(t)} g · {pct(v, t)} %</span></div>
-                  <div className="h-2.5 rounded-full bg-sand/60 mt-1 overflow-hidden"><div className="h-full rounded-full" style={{ width: `${Math.min(100, pct(v, t))}%`, background: col, transition: 'width .5s' }} /></div>
+                  <div className="flex justify-between gap-2 text-sm"><span className="font-semibold">{l}</span><span className="tnum text-muted whitespace-nowrap">{fmt(v)} / {fmt(t)} g</span></div>
+                  <div className="h-2 rounded-full bg-sand/60 mt-1 overflow-hidden" role="img" aria-label={`${l} ${pct(v, t)} Prozent`}><div className="h-full rounded-full" style={{ width: `${Math.min(100, pct(v, t))}%`, background: col, transition: 'width .5s' }} /></div>
                 </li>
               ))}
             </ul>
           </div>
-          <p className="text-xs text-muted mt-3.5">Gezählt werden Mahlzeiten, die du im Plan als gegessen markierst. Geplant für heute: ≈ {fmt(planned.kcal)} kcal. Makroziele sind Orientierungswerte ({mt.protein}/{mt.carbs}/{mt.fat} % Energieanteil).</p>
+          <p className="text-xs text-muted mt-3">Gezählt werden Mahlzeiten, die du im Plan als gegessen markierst. Geplant für heute: ≈ {fmt(planned.kcal)} kcal. Makroziele sind Orientierungswerte ({mt.protein}/{mt.carbs}/{mt.fat} % Energieanteil).</p>
         </Card>
       )}
       <section aria-label="Schnellaktionen">

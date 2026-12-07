@@ -17,7 +17,7 @@ const results = []; const check = (name, ok, extra = '') => { results.push([name
   await p.getByRole('button', { name: 'Ernährungsberater öffnen' }).click()
   await p.getByRole('heading', { name: 'Ernährungsberater' }).waitFor()
   check('Einwilligungskarte sichtbar (kein Cloud-Zugriff ohne Zustimmung)', await p.getByText('Bevor die Cloud-KI antwortet').isVisible())
-  check('Modus lokal ohne Einwilligung', /Lokaler Berater/.test(await p.getByTestId('ai-mode').textContent()))
+  check('Modus lokal ohne Einwilligung', /Lokal · keine Datenübertragung/.test(await p.getByTestId('ai-mode').textContent()))
   // 2) Lokaler Tauschvorschlag + Übernahme
   const before = await dayMeal('mittag')
   await p.getByRole('textbox', { name: 'Nachricht an den Berater' }).fill('Tausche das Mittagessen heute'); await p.getByRole('button', { name: 'Senden' }).click()
@@ -65,7 +65,7 @@ const results = []; const check = (name, ok, extra = '') => { results.push([name
   await p.getByRole('textbox', { name: 'Nachricht an den Berater' }).fill('Erkläre mein Kalorienziel'); await p.getByRole('button', { name: 'Senden' }).click()
   await p.getByText('Die KI war nicht verfügbar – hier die Antwort des lokalen Beraters').waitFor({ timeout: 15000 })
   const st = await state(); check('Unterhaltung nach Ausfall erhalten und erweitert', st.ai.chat.length > convoBefore)
-  await p.waitForFunction(() => /nicht erreichbar|Lokaler Berater/.test(document.querySelector('[data-testid=ai-mode]')?.textContent || ''))
+  await p.waitForFunction(() => /nicht erreichbar|Lokal · keine/.test(document.querySelector('[data-testid=ai-mode]')?.textContent || ''))
   check('Modus wechselt auf lokal, restliche App bleibt nutzbar', true, await p.getByTestId('ai-mode').textContent())
   await p.screenshot({ path: OUT + '/ai-04-offline-fallback.png' })
   await p.getByRole('button', { name: 'Berater schließen' }).click()
