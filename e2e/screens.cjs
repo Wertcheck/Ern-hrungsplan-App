@@ -14,7 +14,7 @@ fs.mkdirSync(OUT, { recursive: true })
   }
   await p.goto(BASE + '/#/rezepte'); await p.waitForTimeout(300)
   await p.locator('main li, main [role=button], main button').filter({ hasText: /Lachs|Haferflocken|Bowl/ }).first().click().catch(() => {}); await shot('rezept-detail')
-  await p.goto(BASE + '/#/uebersicht'); await p.locator('nav[aria-label=Hauptnavigation]').getByRole('button', { name: 'Ernährungsberater öffnen' }).click(); await p.waitForTimeout(600); await shot('berater')
+  await p.goto(BASE + '/#/uebersicht'); await p.getByRole('button', { name: 'Ernährungsberater öffnen' }).click(); await p.waitForTimeout(600); await shot('berater')
   // Rezepte mit Unverträglichkeit: inkompatible Rezepte dezent gekennzeichnet
   await p.evaluate(() => { const k = 'ernaehrungsplan-state-v1', st = JSON.parse(localStorage.getItem(k)); st.prefs.restrictions = ['laktose', 'gluten'].map(a => ({ allergen: a, severity: 'intolerance' })); localStorage.setItem(k, JSON.stringify(st)) })
   await p.goto(BASE + '/#/rezepte'); await p.reload(); await p.waitForTimeout(500); await shot('rezepte-unvertraeglichkeit')

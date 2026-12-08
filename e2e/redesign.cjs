@@ -14,12 +14,23 @@ const KEY = 'ernaehrungsplan-state-v1'
 
   // Navigation: sechs Ziele, Berater im Zentrum, keine zweite Navigation
   const nav = p.locator('nav[aria-label=Hauptnavigation] button')
-  check('untere Navigation hat 6 Ziele', (await nav.count()) === 6)
+  check('untere Navigation hat 5 Ziele ohne Coach-Tab', (await nav.count()) === 5 && (await nav.allInnerTexts()).join('|').replace(/\n/g, '') === 'Übersicht|Plan|Rezepte|Einkauf|Mehr')
+  {
+    const fabL = p.getByRole('button', { name: 'Ernährungsberater öffnen' }); const fb = await fabL.boundingBox(); const nb = await p.locator('nav[aria-label=Hauptnavigation]').boundingBox(); const vw = p.viewportSize().width
+    check('Coach-Button: rund, ≥ 48 px, mittig, vollständig über der Navigation', fb && fb.width >= 48 && Math.abs(fb.width - fb.height) < 1 && Math.abs(fb.x + fb.width / 2 - vw / 2) <= 2 && fb.y + fb.height <= nb.y, JSON.stringify({ fb, nb }))
+  }
   check('Touch-Ziele ≥ 44 px', (await nav.evaluateAll(els => els.every(e => { const r = e.getBoundingClientRect(); return r.width >= 44 && r.height >= 44 }))))
   check('genau eine Hauptnavigation sichtbar (Seitenleiste mobil ausgeblendet)', (await p.locator('aside:visible').count()) === 0 && (await p.locator('nav[aria-label=Hauptnavigation]:visible').count()) === 1)
   for (const [tab, hash] of [['Plan', '#/plan'], ['Rezepte', '#/rezepte'], ['Einkauf', '#/einkauf'], ['Mehr', '#/mehr'], ['Übersicht', '#/uebersicht']]) {
     await p.locator('nav[aria-label=Hauptnavigation]').getByRole('button', { name: tab, exact: true }).click(); await p.waitForTimeout(150)
     check(`Tab „${tab}“ → ${hash}, aktiv markiert`, (await p.evaluate(() => location.hash)) === hash && (await p.locator('nav button[aria-current=page]').innerText()).includes(tab))
+  }
+  {
+    await p.goto(BASE + '/#/uebersicht'); await p.waitForTimeout(200)
+    const tip = p.getByRole('button', { name: 'Hinweis zum Tagesfortschritt' })
+    check('InfoTip: Hinweis zunächst verborgen, per Tipp sichtbar', (await tip.getAttribute('aria-expanded')) === 'false' && (await p.getByRole('note').count()) === 0 && (await tip.click(), await p.getByRole('note').count()) === 1)
+    await tip.click()
+    check('Übersicht: keine Roboter-/Emoji-Symbole, Schnellaktionen ohne Untertitel', (await p.getByText('Schnellaktionen').count()) === 0 && (await p.getByRole('button', { name: 'Kühlschrank' }).count()) >= 1)
   }
   // Kein horizontaler Überlauf in allen sieben Bereichen + Kühlschrank
   for (const r of ['uebersicht', 'plan', 'rezepte', 'einkauf', 'fortschritt', 'mehr', 'kuehlschrank', 'lebensmittel', 'einstellungen/profil', 'einstellungen/ernaehrung', 'einstellungen/server', 'einstellungen/daten']) {
@@ -45,11 +56,11 @@ const KEY = 'ernaehrungsplan-state-v1'
   check('Rückgängig stellt die Einkaufsliste wieder her', (await st()).shopping.manual.length === nManual)
   await p.getByRole('button', { name: /Skyr \(natur\) entfernen/ }).click(); check('Entfernen aus dem Kühlschrank', (await st()).pantry.length === 1)
   await p.getByLabel('Lebensmittel hinzufügen').fill('Zauberpulver'); check('unbekanntes Lebensmittel: kein Vorschlag, Hinweis „keine Nährwerte ausdenken“', (await p.getByText(/Nährwerte denke ich mir nicht aus/).count()) > 0)
-  check('keine Foto-Erkennung vorgetäuscht', (await p.getByText(/Foto-Erkennung für den Kühlschrank ist noch nicht eingebaut/).count()) === 1)
+  check('keine Foto-Erkennung vorgetäuscht', (await p.getByText(/Foto-Erkennung folgt später/).count()) === 1)
 
   // Berater: Kühlschrank-Befehl per Regel-NLU (ohne KI), Navigation bleibt sichtbar
   await p.goto(BASE + '/#/uebersicht'); await p.getByRole('button', { name: 'Ernährungsberater öffnen' }).first().click()
-  check('Berater offen, Navigation bleibt sichtbar, Berater-Tab aktiv', (await p.locator('nav[aria-label=Hauptnavigation]').isVisible()) && (await p.locator('nav button[aria-current=page]').innerText()).includes('Berater'))
+  check('Coach offen: Vollbild-Chat, Coach-Button ausgeblendet', (await p.getByRole('button', { name: 'Zurück zur App' }).isVisible()) && !(await p.getByRole('button', { name: 'Ernährungsberater öffnen' }).isVisible()))
   await p.getByRole('textbox', { name: 'Nachricht an den Berater' }).fill('Ich habe Magerquark im Kühlschrank'); await p.getByRole('button', { name: 'Senden' }).click(); await p.waitForTimeout(500)
   s = await st(); check('Berater-Regel: Magerquark im Kühlschrank (Engine, Undo möglich)', s.pantry.length === 2 && s.changeLog.at(-1).source === 'user')
   await p.getByRole('textbox', { name: 'Nachricht an den Berater' }).fill('Ich habe Zauberpulver im Kühlschrank'); await p.getByRole('button', { name: 'Senden' }).click(); await p.waitForTimeout(500)
@@ -113,7 +124,7 @@ const KEY = 'ernaehrungsplan-state-v1'
   check('Inkompatible Rezepte nennen den Grund auf der Karte (Passt nicht: …)', (await p.getByText(/Passt nicht: /).count()) > 0)
   check('Rezeptkarten ohne Foto zeigen ein ruhiges Icon statt Emoji-Collage', (await p.locator('main span.drop-shadow-sm').count()) === 0)
   // Berater: dezenter Status mit Details
-  await p.locator('nav[aria-label=Hauptnavigation]').getByRole('button', { name: /Ernährungsberater/ }).click(); await p.waitForTimeout(300)
+  await p.getByRole('button', { name: 'Ernährungsberater öffnen' }).click(); await p.waitForTimeout(300)
   const am = p.getByTestId('ai-mode'); const amb = await am.boundingBox(); check('Berater-Status ist ein kompakter Chip (Höhe ≤ 44 px) und vollständig sichtbar (nicht abgeschnitten)', amb && amb.height <= 44 && await am.evaluate(e => [...e.querySelectorAll('span')].every(x => x.scrollWidth <= x.clientWidth + 1) && e.getBoundingClientRect().right <= innerWidth) && /Lokal · keine Datenübertragung|Cloud/.test(await am.innerText()), JSON.stringify(amb))
   await am.click(); check('Status-Details nennen Modus/Ursache und Fallback', /Lokaler Berater|Cloud-KI/.test(await p.getByTestId('ai-status-detail').innerText()) && /Engine/.test(await p.getByTestId('ai-status-detail').innerText()))
   await p.getByRole('button', { name: 'Zurück zur App' }).click()

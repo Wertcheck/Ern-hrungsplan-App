@@ -26,11 +26,10 @@ const NAV: { id: string; label: string; icon: IconName }[] = [
   { id: 'lebensmittel', label: 'Meine Lebensmittel', icon: 'food' },
   { id: 'einstellungen', label: 'Einstellungen', icon: 'settings' },
 ]
-/** Untere Hauptnavigation (mobil): sechs Ziele, der Berater ist das zentrale Ziel. Alles Weitere liegt unter „Mehr“. */
+/** Untere Hauptnavigation (mobil): fünf Ziele. Der Coach ist ein schwebender Button über der Leiste (kein Tab). Alles Weitere liegt unter „Mehr“. */
 const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'uebersicht', label: 'Übersicht', icon: 'home' },
   { id: 'plan', label: 'Plan', icon: 'calendar' },
-  { id: 'berater', label: 'Berater', icon: 'bot' },
   { id: 'rezepte', label: 'Rezepte', icon: 'pot' },
   { id: 'einkauf', label: 'Einkauf', icon: 'cart' },
   { id: 'mehr', label: 'Mehr', icon: 'menu' },
@@ -53,7 +52,7 @@ export default function App() {
     einkauf: <ShoppingPage />, fortschritt: <ProgressPage />, einstellungen: <SettingsPage section={sub} go={go} />, kuehlschrank: <FridgePage />,
     mehr: <MorePage go={go} />,
   }[page] ?? <OverviewPage go={go} />
-  const activeTab = ai.open ? 'berater' : TAB_IDS.has(page) ? page : 'mehr'
+  const activeTab = TAB_IDS.has(page) ? page : 'mehr'
   return (
     <div className="min-h-screen lg:flex">
       <aside className="hidden lg:flex flex-col w-64 shrink-0 p-5 gap-1 sticky top-0 h-screen border-r border-line bg-paper/70">
@@ -63,7 +62,7 @@ export default function App() {
             className={cx('flex items-center gap-3 text-left rounded-2xl px-4 py-2.5 transition', page === n.id && !ai.open ? 'bg-forest text-white' : 'hover:bg-moss/60')}><Icon name={n.icon} size={20} />{n.label}</button>
         ))}
       </aside>
-      <main className="flex-1 min-w-0 overflow-x-clip px-4 sm:px-8 pt-5 pb-28 lg:pb-10 max-w-5xl mx-auto w-full">
+      <main className="flex-1 min-w-0 overflow-x-clip px-4 sm:px-8 pt-5 pb-40 lg:pb-24 max-w-5xl mx-auto w-full">
         <OfflineBanner />
         {warnings.length > 0 && (
           <div role="alert" className="mb-4 rounded-2xl border border-warn/40 bg-[#fbeedd] text-warn px-4 py-3 text-sm flex gap-3 justify-between">
@@ -74,20 +73,20 @@ export default function App() {
         {body}
       </main>
       {ai.open && (
-        <aside aria-label="Berater" className="fixed inset-x-0 top-0 bottom-[calc(4.25rem+1px+env(safe-area-inset-bottom))] z-50 pt-[env(safe-area-inset-top)] lg:z-auto lg:pt-0 lg:bottom-auto lg:sticky lg:inset-auto lg:top-0 lg:h-screen lg:w-[420px] lg:shrink-0 border-l border-line bg-cream"><ChatPanel /></aside>
+        <aside aria-label="Berater" className="fixed inset-0 z-50 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:z-auto lg:p-0 lg:bottom-auto lg:sticky lg:inset-auto lg:top-0 lg:h-screen lg:w-[420px] lg:shrink-0 border-l border-line bg-cream"><ChatPanel /></aside>
       )}
       {!ai.open && (
         <button onClick={() => ai.setOpen(true)} aria-label="Ernährungsberater öffnen"
-          className="hidden lg:grid fixed z-40 right-6 bottom-6 h-14 w-14 rounded-full bg-forest text-white shadow-(--shadow-lift) place-items-center hover:bg-forest-dark"><Icon name="bot" size={26} /></button>
+          className="coach-fab grid fixed z-40 h-14 w-14 rounded-full bg-forest text-white shadow-(--shadow-lift) ring-4 ring-cream place-items-center active:scale-95 hover:bg-forest-dark left-1/2 -translate-x-1/2 bottom-[calc(4.25rem+env(safe-area-inset-bottom)+0.75rem)] lg:left-auto lg:translate-x-0 lg:right-6 lg:bottom-6 lg:ring-0"><Icon name="coach" size={28} /></button>
       )}
-      <nav aria-label="Hauptnavigation" className="bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-40 bg-paper/95 backdrop-blur border-t border-line safe-b pb-[env(safe-area-inset-bottom)]">
-        <ul className="grid grid-cols-6">
+      <nav aria-label="Hauptnavigation" className="bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-40 bg-paper border-t border-line safe-b pb-[env(safe-area-inset-bottom)]">
+        <ul className="grid grid-cols-5">
           {TABS.map(t => {
             const active = activeTab === t.id
-            const click = () => (t.id === 'berater' ? ai.setOpen(true) : go(t.id))
+            const click = () => go(t.id)
             return (
               <li key={t.id}>
-                <button onClick={click} aria-current={active ? 'page' : undefined} aria-label={t.id === 'berater' ? 'Ernährungsberater öffnen' : undefined}
+                <button onClick={click} aria-current={active ? 'page' : undefined}
                   className={cx('w-full min-h-[4.25rem] pt-2 pb-1.5 flex flex-col items-center gap-0.5 text-[10px] leading-tight tracking-tight', active ? 'text-forest font-semibold' : 'text-muted')}>
                   <span className={cx('h-8 w-12 grid place-items-center rounded-full transition', active ? 'bg-moss' : '')}><Icon name={t.icon} size={22} /></span>
                   {t.label}

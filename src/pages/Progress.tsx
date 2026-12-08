@@ -43,7 +43,7 @@ export function ProgressPage() {
   const maxK = Math.max(1, ...eatenKcal.map(e => Math.max(e.kcal, e.planned)))
   return (
     <div>
-      <PageTitle title="Fortschritt" sub="Ruhig und sachlich – ohne Punkte und Abzeichen." />
+      <PageTitle title="Fortschritt" />
       <div className="grid grid-cols-3 gap-2.5 mb-4">
         {([['flame', 'Ø Kalorien', avgK === null ? '–' : fmt(avgK), `Ziel ${fmt(target)}`], ['scale', 'Gewicht', ws.length ? `${fmt(ws.at(-1)!.kg, 1)} kg` : '–', ws.length > 1 ? `${fmt(ws.at(-1)!.kg - ws[0].kg, 1)} kg gesamt` : 'noch kein Verlauf'], ['check', 'Plan-Einhaltung', adherence === null ? '–' : `${adherence} %`, `${eaten}/${meals.length} Mahlzeiten`]] as const).map(([ic, l, v, sub]) => (
           <Card key={l} className="!p-3 text-center"><span className="mx-auto h-9 w-9 rounded-xl bg-moss text-forest grid place-items-center mb-1"><Icon name={ic} size={19} /></span>
@@ -69,8 +69,7 @@ export function ProgressPage() {
         </Card>
         <Card>
           <h2 className="text-xl mb-1">Einhaltung des Plans</h2>
-          <p className="text-sm text-muted mb-3">Markiere im Plan Mahlzeiten mit ✓, sobald du sie gegessen hast.</p>
-          {!plan ? <p className="text-sm text-muted">Kein Plan vorhanden.</p> : (
+                    {!plan ? <p className="text-sm text-muted">Kein Plan vorhanden.</p> : (
             <>
               <p className="font-serif text-4xl text-forest-dark">{adherence === null ? '–' : `${adherence} %`}</p>
               <p className="text-sm text-muted mb-3">{eaten} von {meals.length} bisher geplanten Mahlzeiten</p>
@@ -80,7 +79,7 @@ export function ProgressPage() {
         </Card>
         <Card className="lg:col-span-2">
           <h2 className="text-xl mb-1">Makros im Durchschnitt pro Tag</h2>
-          <p className="text-sm text-muted mb-3">Nur Mahlzeiten, die du als gegessen markiert hast; Ziele sind Orientierungswerte.</p>
+          <p className="text-sm text-muted mb-3">Nur als gegessen markierte Mahlzeiten; Ziele sind Orientierungswerte.</p>
           {daysWithEaten.length === 0 ? <p className="text-sm text-muted">Noch keine gegessenen Mahlzeiten markiert.</p> : (
             <ul className="space-y-3">{macroRows.map(([l, v, t, col]) => (
               <li key={l}><div className="flex justify-between text-sm"><span className="font-semibold">{l}</span><span className="tnum text-muted">{fmt(v)} / {fmt(t)} g</span></div>

@@ -46,7 +46,7 @@ export function SettingsPage({ section, go }: { section?: string; go?: (p: strin
   }
   return (
     <div className="space-y-5">
-      <PageTitle title="Einstellungen" sub="Profil, Ernährungsweise, KI & Server, Daten und Datenschutz" />
+      <PageTitle title="Einstellungen" />
       <div className="overflow-x-auto no-scrollbar -mx-1 px-1"><Segmented label="Bereich" value={sec} onChange={setSec} options={SECTIONS} /></div>
       {saveError && <Notice level="error">Speichern im Browser fehlgeschlagen (Speicher voll oder blockiert). Bitte exportiere deine Daten.</Notice>}
       {sec === 'profil' && <>

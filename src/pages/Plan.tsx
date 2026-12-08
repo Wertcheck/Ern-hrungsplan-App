@@ -37,7 +37,7 @@ export function PlanPage() {
   if (!plan) {
     return (
       <div>
-        <PageTitle title="Ernährungsplan" sub="Wähle den Zeitraum – der Plan wird aus deinen Einstellungen berechnet." />
+        <PageTitle title="Ernährungsplan" />
         <Card className="max-w-xl space-y-4">
           <div><p className="font-medium mb-2">Planzeitraum</p><div className="flex flex-wrap gap-2">{PERIODS.map(p => <Chip key={p.days} active={days === p.days} onClick={() => setDays(p.days)}>{p.label}</Chip>)}</div></div>
           <label className="block"><span className="text-sm font-medium">Startdatum</span><input type="date" value={start} onChange={e => e.target.value && setStart(e.target.value)} className="block mt-1 rounded-2xl border border-sand bg-white px-3.5 py-2.5 min-h-11" /></label>

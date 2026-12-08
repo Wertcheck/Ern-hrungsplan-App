@@ -25,22 +25,22 @@ export function MorePage({ go }: { go: (p: string) => void }) {
         <h2 className="text-lg text-muted mb-2 px-1">Planen &amp; Kochen</h2>
         <Card className="!p-0 divide-y divide-line overflow-hidden">
           <MenuRow icon="fridge" label="Kühlschrank" sub={`${(state.pantry ?? []).length} Zutaten · Rezepte daraus`} onClick={() => go('kuehlschrank')} />
-          <MenuRow icon="chart" label="Fortschritt" sub="Gewicht, Kalorien, Makros" onClick={() => go('fortschritt')} />
-          <MenuRow icon="food" label="Meine Lebensmittel" sub="Datenbank & BLS-Suche" onClick={() => go('lebensmittel')} />
+          <MenuRow icon="chart" label="Fortschritt" onClick={() => go('fortschritt')} />
+          <MenuRow icon="food" label="Meine Lebensmittel" onClick={() => go('lebensmittel')} />
         </Card>
       </section>
       <section>
         <h2 className="text-lg text-muted mb-2 px-1">Profil &amp; Ernährung</h2>
         <Card className="!p-0 divide-y divide-line overflow-hidden">
-          <MenuRow icon="user" label="Profil & Ziele" sub="Körperdaten, Kalorien- & Makroziele" onClick={() => go('einstellungen/profil')} />
+          <MenuRow icon="user" label="Profil & Ziele" onClick={() => go('einstellungen/profil')} />
           <MenuRow icon="leaf" label="Ernährungseinstellungen" sub={`${styles}${restr ? ` · ${restr} Allergie(n)/Unverträglichkeit(en)` : ''}`} onClick={() => go('einstellungen/ernaehrung')} />
         </Card>
       </section>
       <section>
         <h2 className="text-lg text-muted mb-2 px-1">App</h2>
         <Card className="!p-0 divide-y divide-line overflow-hidden">
-          <MenuRow icon="spark" label="KI, Server & Geräteabgleich" sub="Anbieter, Server, Sprache, Sync" onClick={() => go('einstellungen/server')} />
-          <MenuRow icon="shield" label="Daten & Datenschutz" sub="Export, Import, alle Daten löschen" onClick={() => go('einstellungen/daten')} />
+          <MenuRow icon="spark" label="KI, Server & Geräteabgleich" onClick={() => go('einstellungen/server')} />
+          <MenuRow icon="shield" label="Daten & Datenschutz" onClick={() => go('einstellungen/daten')} />
           <MenuRow icon="settings" label="Alle Einstellungen" onClick={() => go('einstellungen/profil')} />
         </Card>
       </section>
@@ -64,7 +64,7 @@ export function MorePage({ go }: { go: (p: string) => void }) {
           </Card>
         </section>
       )}
-      <p className="text-xs text-muted text-center pb-2">Version 0.9.10-test · Informations- und Planungshilfe, keine medizinische Beratung.</p>
+      <p className="text-xs text-muted text-center pb-2">Version 0.10.0-test · Informations- und Planungshilfe, keine medizinische Beratung.</p>
     </div>
   )
 }

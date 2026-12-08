@@ -4,7 +4,7 @@ import { Btn, PageTitle, fmt, inputCls, cx } from '../ui/kit'
 import { buildShoppingList } from '../domain/shopping'
 import { nameViolation } from '../domain/rules'
 import { CATEGORY_LABEL } from '../domain/types'
-import { CAT_EMOJI } from '../ui/kit'
+import { CatIcon } from '../ui/kit'
 import { Icon } from '../ui/Icon'
 
 const inputNoW = inputCls.replace('w-full ', '')
@@ -50,7 +50,7 @@ export function ShoppingPage() {
       </div>
       {list.groups.map(g => (
         <section key={g.category} className="mb-4 rise">
-          <h2 className="text-xl mb-2 flex items-center gap-2"><span className="h-8 w-8 rounded-xl bg-moss grid place-items-center text-base" aria-hidden>{CAT_EMOJI[g.category]}</span>{CATEGORY_LABEL[g.category]}</h2>
+          <h2 className="text-xl mb-2 flex items-center gap-2"><span className="h-8 w-8 rounded-xl bg-moss grid place-items-center text-forest" aria-hidden><CatIcon category={g.category} /></span>{CATEGORY_LABEL[g.category]}</h2>
           <ul className="rounded-[1.5rem] bg-paper border border-line shadow-(--shadow-card) divide-y divide-line overflow-hidden">
             {g.items.map(i => (
               <li key={i.key} className="flex items-center gap-3 px-4 py-1">
@@ -66,7 +66,7 @@ export function ShoppingPage() {
       {list.total === 0 && <p className="text-center text-muted py-10">Die Liste ist leer.</p>}
       {list.total > 0 && <Btn className="w-full mb-3" onClick={shareList}><Icon name="share" size={19} />Liste teilen</Btn>}
       {shared && <p className="text-sm text-forest-dark mb-2" role="status">{shared}</p>}
-      <p className="text-xs text-muted">Mengen sind Rohgewichte laut Rezepten und aktualisieren sich automatisch, wenn der Plan geändert wird.</p>
+      <p className="text-xs text-muted">Rohgewichte laut Rezepten, automatisch aktuell.</p>
     </div>
   )
 }

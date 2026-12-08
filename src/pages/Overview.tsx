@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { useStore } from '../store'
 import { PlanStatusButton } from '../ui/PlanStatus'
-import { Btn, Card, Notice, Ring, SectionHead, Tile, fmt, todayISO, WEEKDAYS_LONG, parseISO, dateLabel } from '../ui/kit'
+import { Btn, Card, InfoTip, Notice, Ring, SectionHead, Tile, fmt, todayISO, WEEKDAYS_LONG, parseISO, dateLabel } from '../ui/kit'
 import { Icon, Logo } from '../ui/Icon'
-import { useAi } from '../ai/AiProvider'
 import { dayTotals } from '../domain/planner'
 import { mealMacros } from '../domain/nutrition'
 import { ALLERGEN_LABEL, SLOT_LABEL, STYLE_LABEL } from '../domain/types'
@@ -12,7 +11,6 @@ import { macroTarget } from '../domain/rules'
 
 export function OverviewPage({ go }: { go: (p: string) => void }) {
   const { state, update, ctx, target } = useStore()
-  const ai = useAi()
   const plan = state.plan
   const day = plan?.days.find(d => d.date === todayISO())
   const planned = day ? dayTotals(day, ctx) : null
@@ -28,12 +26,11 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
     <div className="space-y-5">
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0"><Logo size={40} />
-          <div className="min-w-0"><div className="font-serif font-bold text-[1.35rem] text-forest-dark leading-tight">James Nutrition</div><div className="text-sm text-muted leading-tight">Der smarte Ernährungscoach</div></div></div>
+          <div className="font-serif font-bold text-[1.35rem] text-forest-dark leading-tight min-w-0 truncate">James Nutrition</div></div>
         <div className="flex items-center gap-2 shrink-0"><PlanStatusButton go={go} />
           <button onClick={() => go('einstellungen/profil')} aria-label="Profil öffnen" className="h-11 w-11 rounded-full bg-paper border border-line shadow-(--shadow-card) grid place-items-center text-forest"><Icon name="user" size={22} /></button></div>
       </header>
-      <div><h1 className="text-[1.75rem] leading-tight">{greet}!</h1>
-        <p className="text-muted">{plan && day ? 'So läuft dein Tag bisher.' : 'Dein Ernährungsplan wartet auf dich.'}</p></div>
+      <h1 className="text-[1.75rem] leading-tight">{greet}!</h1>
       {!plan && (
         <Card className="bg-gradient-to-br from-moss/70 to-paper text-center py-8">
           <span className="mx-auto h-14 w-14 rounded-full bg-forest text-white grid place-items-center mb-3"><Icon name="calendar" size={28} /></span>
@@ -45,7 +42,7 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
       {plan && !day && <Notice level="info">Heute liegt außerhalb des Plans (Planzeitraum {dateLabel(plan.days[0].date)} – {dateLabel(plan.days.at(-1)!.date)}). <button className="underline" onClick={() => go('plan')}>Zum Plan</button></Notice>}
       {day && planned && eaten && (
         <Card className="!p-4">
-          <div className="flex justify-between items-baseline mb-2"><h2 className="text-lg">Tagesfortschritt</h2><span className="text-xs text-muted">{WEEKDAYS_LONG[parseISO(day.date).getDay()]}, {dateLabel(day.date)}</span></div>
+          <div className="flex justify-between items-center mb-2"><h2 className="text-lg flex items-center gap-1.5">Tagesfortschritt<InfoTip label="Hinweis zum Tagesfortschritt">Gezählt werden Mahlzeiten, die du im Plan als gegessen markierst. Geplant für heute: ≈ {fmt(planned.kcal)} kcal. Makroziele sind Orientierungswerte ({mt.protein}/{mt.carbs}/{mt.fat} % Energieanteil).</InfoTip></h2><span className="text-xs text-muted">{WEEKDAYS_LONG[parseISO(day.date).getDay()]}, {dateLabel(day.date)}</span></div>
           <div className="flex gap-4 items-center">
             <Ring value={eaten.k} max={target} label={fmt(eaten.k)} sub={`von ${fmt(target)} kcal`} className="w-28 h-28" />
             <ul className="flex-1 min-w-0 space-y-2.5">
@@ -57,16 +54,14 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
               ))}
             </ul>
           </div>
-          <p className="text-xs text-muted mt-3">Gezählt werden Mahlzeiten, die du im Plan als gegessen markierst. Geplant für heute: ≈ {fmt(planned.kcal)} kcal. Makroziele sind Orientierungswerte ({mt.protein}/{mt.carbs}/{mt.fat} % Energieanteil).</p>
         </Card>
       )}
       <section aria-label="Schnellaktionen">
-        <SectionHead title="Schnellaktionen" />
         <div className="grid grid-cols-2 gap-2.5">
-          <Tile tone="accent" icon="bot" label="Berater fragen" sub="Plan & Rezepte" onClick={() => ai.setOpen(true)} />
-          <Tile icon="fridge" label="Kühlschrank" sub={`${(state.pantry ?? []).length} Zutaten`} onClick={() => go('kuehlschrank')} />
-          <Tile icon="cart" label="Einkaufsliste" sub="Aus dem Plan" onClick={() => go('einkauf')} />
-          <Tile icon="chart" label="Fortschritt" sub="Gewicht, Verlauf" onClick={() => go('fortschritt')} />
+          <Tile icon="fridge" label="Kühlschrank" onClick={() => go('kuehlschrank')} />
+          <Tile icon="chart" label="Fortschritt" onClick={() => go('fortschritt')} />
+          <Tile icon="food" label="Lebensmittel" onClick={() => go('lebensmittel')} />
+          <Tile icon="settings" label="Einstellungen" onClick={() => go('einstellungen')} />
         </div>
       </section>
       {day && (

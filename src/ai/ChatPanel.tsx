@@ -73,7 +73,7 @@ function Consent() {
       <p className="font-semibold">Bevor die Cloud-KI antwortet</p>
       <p>Mit deiner Einwilligung gehen Fragen und ein <b>minimal nötiger Ernährungskontext</b> über dein Backend an OpenAI oder Claude.</p>
       <details className="text-[13px]"><summary className="cursor-pointer font-semibold text-forest">Was wird gesendet?</summary><div className="mt-1.5"><p>Fragen und der <b>minimal nötige Ernährungskontext</b> (Ernährungsweisen, Allergien/Ausschlüsse, Kalorienziel – und nur bei Bedarf Plan-Ausschnitt, Rezeptnamen usw.) werden über deinen Server (Backend) an den gewählten Anbieter (OpenAI oder Claude) gesendet – bei aktivem Ersatzanbieter im Fehlerfall auch an diesen. Körperdaten, Einkaufsliste und Gewichtsverlauf nur, wenn du sie unter Einstellungen freigibst. <b>Zusätzlich</b> gehen die letzten bis zu 12 Chat-Nachrichten mit (auch frühere Antworten, die Plan- oder Gewichtsangaben enthalten können) sowie bei passenden Fragen Lebensmittelnamen und Nährstoffbilanz. Freitext (eigene Regeln, Ausschlüsse, deine Nachrichten) wird nicht gefiltert – schreibe keine Namen oder Kontaktdaten hinein. Löschen kannst du den Verlauf in den KI-Einstellungen.</p></div></details>
-      <p className="text-muted">Ohne Einwilligung antwortet der lokale Berater (ohne KI, ohne Datenübertragung).</p>
+      <p className="text-muted">Sonst antwortet der lokale Berater ohne Datenübertragung.</p>
       <div className="flex gap-2 pt-1"><Btn onClick={() => update(s => ({ ...s, ai: { ...s.ai, consent: true } }))}>Einverstanden</Btn><Btn variant="ghost" onClick={() => ai.setOpen(true)}>Lokal bleiben</Btn></div>
     </div>
   )
@@ -97,7 +97,7 @@ export function ChatPanel() {
     <section aria-label="Ernährungsberater" className="flex flex-col h-full bg-cream">
       <header className="flex items-center gap-2 px-3 py-2.5 border-b border-line bg-paper/90">
         <button className="lg:hidden h-10 w-10 rounded-full bg-moss text-forest-dark grid place-items-center" aria-label="Zurück zur App" onClick={() => ai.setOpen(false)}><Icon name="chevronLeft" size={22} /></button>
-        <span className="hidden min-[440px]:grid h-10 w-10 rounded-2xl bg-forest text-white place-items-center shrink-0" aria-hidden><Icon name="bot" size={22} /></span>
+        <span className="hidden min-[440px]:grid h-10 w-10 rounded-2xl bg-forest text-white place-items-center shrink-0" aria-hidden><Icon name="coach" size={22} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[1.05rem] leading-tight truncate">Ernährungsberater</h2>
           <button onClick={() => setShowStatus(v => !v)} aria-expanded={showStatus} aria-controls="ai-status" data-testid="ai-mode"
@@ -136,7 +136,7 @@ export function ChatPanel() {
           <div className="py-1 space-y-3">
             <div className="rounded-2xl bg-moss/50 border border-line px-3.5 py-3">
               <h3 className="text-base mb-0.5">Wobei kann ich helfen?</h3>
-              <p className="text-[13px] text-muted leading-snug">Frag mich zu Plan, Nährwerten und Rezepten oder sag, was sich ändern soll. Änderungen schlage ich nur vor: Die Engine prüft, du bestätigst, und du kannst alles rückgängig machen.</p>
+              <p className="text-[13px] text-muted leading-snug">Frag zu Plan, Nährwerten, Rezepten – Änderungen erst nach deiner Bestätigung, jederzeit rückgängig.</p>
             </div>
             <ul className="flex flex-wrap gap-2">{SUGGESTIONS.map(s => <li key={s.text}><button onClick={() => void ai.send(s.text)} className="flex items-center gap-1.5 rounded-full bg-white border border-line pl-2.5 pr-3.5 min-h-9 text-left text-[13px] leading-tight hover:border-forest active:bg-moss/50"><span className="text-forest shrink-0"><Icon name={s.icon} size={16} /></span>{s.text}</button></li>)}</ul>
           </div>

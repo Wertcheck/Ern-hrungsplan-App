@@ -31,7 +31,7 @@ export function RecipesPage() {
   }
   return (
     <div>
-      <PageTitle title="Rezepte" sub={`${state.recipes.length} Rezepte · ${ctx.eligible.length} passen zu deinen Einstellungen`} right={<Btn className="shrink-0 whitespace-nowrap" onClick={() => setEdit({ id: '', name: '', slots: ['mittag'], minutes: 20, ingredients: [], steps: [''], tags: [], custom: true })}><Icon name="plus" size={18} />Neu</Btn>} />
+      <PageTitle title="Rezepte" sub={`${ctx.eligible.length} von ${state.recipes.length} passend`} right={<Btn className="shrink-0 whitespace-nowrap" onClick={() => setEdit({ id: '', name: '', slots: ['mittag'], minutes: 20, ingredients: [], steps: [''], tags: [], custom: true })}><Icon name="plus" size={18} />Neu</Btn>} />
       <div className="relative mb-3"><Icon name="search" size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
         <input className={`${inputCls} pl-10`} placeholder="Rezept oder Zutat suchen…" value={q} onChange={e => setQ(e.target.value)} aria-label="Rezepte suchen" /></div>
       <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1">

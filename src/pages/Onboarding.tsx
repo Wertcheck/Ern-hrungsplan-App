@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Btn, Card } from '../ui/kit'
+import { Icon } from '../ui/Icon'
 import { OilForm, ProfileForm, RestrictionForm, StyleForm, profileErrors } from './forms'
 import { useStore } from '../store'
 
@@ -12,7 +13,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   return (
     <div className="min-h-screen max-w-2xl mx-auto px-4 py-8 safe-b">
       <div className="text-center mb-6 rise">
-        <div className="mx-auto h-14 w-14 rounded-2xl bg-forest grid place-items-center text-3xl mb-3" aria-hidden>🌿</div>
+        <div className="mx-auto h-14 w-14 rounded-2xl bg-forest grid place-items-center text-white mb-3" aria-hidden><Icon name="leaf" size={30} /></div>
         <h1 className="text-4xl font-semibold text-forest-dark">Willkommen</h1>
         <p className="text-muted mt-1">Dein persönlicher Plan für eine ausgewogene Ernährung</p>
       </div>

@@ -28,3 +28,6 @@ Diese Punkte decken `docs/ABNAHMETEST_S23.md` (Praxistest) und die offenen Punkt
 
 ## Nachtrag 0.9.9-test (Berater-Modi, 2026-12-08, tatsächlich ausgeführt)
 Vitest 436/436 (neu: `src/ai/mode.test.ts` für Lokal/Cloud/Fehler, NLU-/Engine-Tests für Profilangaben und Öle), pytest 211/211, E2E ai 25/25 (neu: kurze lokale Antwort, Profilangabe erst nach Bestätigung, Fehlerzustand bei beendetem Backend), app 88/88, redesign 72/72, actions ohne Fehlschlag, `qa:gate` Exit 0. Geräteabnahme M1–M5 offen.
+
+## 0.10.0-test – Mobile-UX-Redesign (2026-12-08)
+Tatsächlich ausgeführt: tsc sauber; Vitest 442/442; pytest 211/211; `qa:gate` 0; E2E redesign 75/75, app 88/88, ai 25/25 (Mock-Backend), actions alle PASS. E2E android nicht neu ausgeführt (Coach-Einstieg per Button angepasst, ungetestet). Unabhängiger Visual-QA-Agent (Playwright 412×915@2× und Desktop): 5-Tab-Nav, runder mittiger Coach-Button, Vollbild-Chat, kein Überlauf, keine Emojis bestätigt; Befunde (Desktop-Bodenabstand, 28-px-Info-Button) behoben; offen: Filter-Chips 36 px, Checkbox-Optik, Makroziel-Feldausrichtung. **Keine echten S23-Screenshots, keine Geräteabnahme.** APK `James-Nutrition-0.10.0-test.apk`, SHA-256 `64cd5a9d85b102109e150b68ebc9257e8aa8b4cbe509814e51f3280d10084eed`, apksigner verify ok.

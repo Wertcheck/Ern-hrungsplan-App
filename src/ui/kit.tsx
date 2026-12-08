@@ -1,11 +1,15 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import type { Category } from '../domain/types'
 import { Icon, type IconName } from './Icon'
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
 
-export const CAT_EMOJI: Record<Category, string> = {
-  gemuese: '🥦', obst: '🍎', fleisch: '🍗', fisch: '🐟', milch: '🥛', getreide: '🌾', nuesse: '🥜', oele: '🫒', gewuerze: '🌿', getraenke: '🥤', sonstige: '🍯',
+const CAT_ICON: Record<Category, IconName> = {
+  gemuese: 'leaf', obst: 'heart', fleisch: 'food', fisch: 'fish', milch: 'cup', getreide: 'grain', nuesse: 'grain', oele: 'drop', gewuerze: 'leaf', getraenke: 'cup', sonstige: 'pot',
+}
+/** Linien-Icon je Lebensmittelkategorie (statt Emojis, einheitliche Icon-Sprache). */
+export function CatIcon({ category, size = 18 }: { category: Category; size?: number }) {
+  return <Icon name={CAT_ICON[category]} size={size} className="shrink-0" />
 }
 
 export function Card({ children, className, onClick }: { children: ReactNode; className?: string; onClick?: () => void }) {
@@ -175,5 +179,17 @@ export function EmptyState({ icon, title, text, action }: { icon: IconName; titl
       <p className="text-muted max-w-sm mx-auto mb-4">{text}</p>
       {action}
     </div>
+  )
+}
+
+/** Kleines Info-Symbol: zeigt die Erklärung nur bei Bedarf (statt dauerhaftem Hilfetext). */
+export function InfoTip({ label = 'Info', children, className }: { label?: string; children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <span className={cx('inline-flex flex-col', className)}>
+      <button type="button" aria-expanded={open} aria-label={label} onClick={() => setOpen(o => !o)} data-info
+        className={cx('h-11 w-11 -m-2.5 grid place-items-center rounded-full text-muted hover:text-forest', open && 'text-forest')}><Icon name="info" size={18} /></button>
+      {open && <span role="note" className="block mt-2 text-xs leading-snug text-muted font-normal">{children}</span>}
+    </span>
   )
 }

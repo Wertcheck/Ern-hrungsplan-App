@@ -32,7 +32,7 @@ body {
 h1, h2, h3 { font-family: var(--font-serif); letter-spacing: -0.015em; font-weight: 650; }
 .tnum { font-variant-numeric: tabular-nums; }
 /* Tastatur offen im Berater: untere Navigation ausblenden, damit das Eingabefeld Platz hat */
-body[data-typing] .bottom-nav { display: none; }
+body[data-typing] .bottom-nav, body[data-typing] .coach-fab { display: none; }
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 /* In @layer base, sonst überschreibt diese unlayered Regel alle Tailwind-Utilities (text-xs/font-semibold …) auf Buttons und Eingaben */
 @layer base { button, input, select, textarea { font: inherit; } }

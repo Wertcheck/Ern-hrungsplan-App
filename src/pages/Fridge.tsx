@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store'
-import { Btn, Card, Chip, EmptyState, Notice, PageTitle, SectionHead, Sheet, CAT_EMOJI, cx, inputCls } from '../ui/kit'
+import { Btn, Card, Chip, EmptyState, InfoTip, Notice, PageTitle, SectionHead, Sheet, CatIcon, cx, inputCls } from '../ui/kit'
 import { Icon } from '../ui/Icon'
 import { commit as engineCommit, undo as engineUndo } from '../ai/engine'
 import { matchRecipes, missingToShoppingActions } from '../domain/pantry'
@@ -53,7 +53,7 @@ export function FridgePage() {
 
   return (
     <div className="space-y-5">
-      <PageTitle title="Kühlschrank" sub="Was hast du da? Daraus schlage ich passende Rezepte vor." />
+      <PageTitle title="Kühlschrank" />
 
       <Card>
         <label className="block text-sm font-semibold mb-1.5" htmlFor="fridge-q">Lebensmittel hinzufügen</label>
@@ -63,7 +63,7 @@ export function FridgePage() {
             onKeyDown={e => { if (e.key === 'Enter' && suggestions[0]) add(suggestions[0].name) }} autoComplete="off" />
         </div>
         {q.trim() && suggestions.length === 0 && <p className="text-sm text-muted mt-2">Kein passendes Lebensmittel in deiner Liste. Eigene Lebensmittel legst du unter „Meine Lebensmittel“ an – Nährwerte denke ich mir nicht aus.</p>}
-        {suggestions.length > 0 && <ul className="flex flex-wrap gap-2 mt-3" aria-label="Vorschläge">{suggestions.map(f => <li key={f.id}><Chip onClick={() => add(f.name)}>{CAT_EMOJI[f.category]} {f.name} <Icon name="plus" size={14} /></Chip></li>)}</ul>}
+        {suggestions.length > 0 && <ul className="flex flex-wrap gap-2 mt-3" aria-label="Vorschläge">{suggestions.map(f => <li key={f.id}><Chip onClick={() => add(f.name)}><CatIcon category={f.category} size={16} /> {f.name} <Icon name="plus" size={14} /></Chip></li>)}</ul>}
       </Card>
 
       {msg && (
@@ -78,7 +78,7 @@ export function FridgePage() {
         {pantry.length === 0
           ? <EmptyState icon="fridge" title="Noch nichts erfasst" text="Tippe oben ein Lebensmittel ein – oder schreibe dem Berater: „Ich habe Skyr und Brokkoli im Kühlschrank.“" />
           : <ul className="flex flex-wrap gap-2">{pantry.map(id => { const f = byId.get(id); return f ? (
-              <li key={id}><span className="inline-flex items-center gap-1.5 rounded-full bg-moss text-forest-dark pl-3.5 pr-1.5 min-h-10 text-sm font-medium">{CAT_EMOJI[f.category]} {f.name}
+              <li key={id}><span className="inline-flex items-center gap-1.5 rounded-full bg-moss text-forest-dark pl-3.5 pr-1.5 min-h-10 text-sm font-medium"><CatIcon category={f.category} size={16} /> {f.name}
                 <button aria-label={`${f.name} entfernen`} onClick={() => remove(f.name)} className="h-8 w-8 grid place-items-center rounded-full hover:bg-white/60"><Icon name="close" size={16} /></button></span></li>
             ) : null })}</ul>}
       </section>
@@ -106,13 +106,13 @@ export function FridgePage() {
               )
             })}
           </div>
-          <p className="text-xs text-muted mt-3">Abgeglichen wird nur, ob ein Lebensmittel vorhanden ist, nicht wie viel. Öle und Gewürze zählen als Grundausstattung. Nur Rezepte, die zu deinen Allergien und Ernährungsweisen passen.</p>
+          <div className="mt-3"><InfoTip label="Hinweis zum Abgleich">Abgeglichen wird nur, ob ein Lebensmittel vorhanden ist, nicht die Menge. Öle und Gewürze zählen als Grundausstattung. Es erscheinen nur Rezepte, die zu deinen Allergien und Ernährungsweisen passen.</InfoTip></div>
         </section>
       )}
 
       <Card className="text-sm text-muted flex gap-3 items-start">
         <Icon name="camera" size={20} className="shrink-0 mt-0.5" />
-        <p>Foto-Erkennung für den Kühlschrank ist noch nicht eingebaut. Erfassen geht von Hand oder per Nachricht an den Berater.</p>
+        <p>Foto-Erkennung folgt später. Erfassen: von Hand oder per Nachricht an den Coach.</p>
       </Card>
 
       {open && (

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store'
-import { Btn, Card, Chip, Field, NumInput, Notice, PageTitle, Sheet, fmt, inputCls, cx, CAT_EMOJI } from '../ui/kit'
+import { Btn, Card, Chip, Field, NumInput, Notice, PageTitle, Sheet, fmt, inputCls, cx, CatIcon } from '../ui/kit'
 import { BlsBrowser } from './BlsBrowser'
 import { foodInputSchema } from '../domain/schemas'
 import { foodViolation } from '../domain/rules'
@@ -43,7 +43,7 @@ export function FoodsPage() {
 
   return (
     <div>
-      <PageTitle title="Meine Lebensmittel" sub={`${state.foods.length} Lebensmittel · Richtwerte pro 100 g`} right={<Btn className="shrink-0 whitespace-nowrap" onClick={() => setEdit(blank())}>+ Neu</Btn>} />
+      <PageTitle title="Meine Lebensmittel" sub={`${state.foods.length} Lebensmittel`} right={<Btn className="shrink-0 whitespace-nowrap" onClick={() => setEdit(blank())}>+ Neu</Btn>} />
       <div className="flex gap-2 mb-3" role="tablist" aria-label="Datenbestand">
         <Chip active={tab === 'meine'} onClick={() => setTab('meine')}>Meine Lebensmittel</Chip>
         <Chip active={tab === 'bls'} onClick={() => setTab('bls')}>BLS-Datenbank (7.140)</Chip>
@@ -52,7 +52,7 @@ export function FoodsPage() {
       <input className={cx(inputCls, 'mb-3')} placeholder="Lebensmittel suchen…" value={q} onChange={e => setQ(e.target.value)} aria-label="Lebensmittel suchen" />
       <div className="flex gap-2 overflow-x-auto pb-2 items-start">
         <Chip active={cat === 'alle'} onClick={() => setCat('alle')}>Alle</Chip>
-        {CATEGORIES.map(c => <Chip key={c} active={cat === c} onClick={() => setCat(c)}>{CAT_EMOJI[c]} {CATEGORY_LABEL[c]}</Chip>)}
+        {CATEGORIES.map(c => <Chip key={c} active={cat === c} onClick={() => setCat(c)}><span className="inline-flex items-center gap-1.5"><CatIcon category={c} size={16} />{CATEGORY_LABEL[c]}</span></Chip>)}
       </div>
       <div className="flex gap-2 flex-wrap mb-4">
         {(['alle', 'favoriten', 'bevorzugt', 'ausgeschlossen', 'eigene'] as Filter[]).map(f => <Chip key={f} active={filter === f} onClick={() => setFilter(f)}>{f[0].toUpperCase() + f.slice(1)}</Chip>)}
@@ -64,7 +64,7 @@ export function FoodsPage() {
           return (
             <Card key={f.id} className={cx('!p-3', ex && 'opacity-70')}>
               <div className="flex gap-3">
-                <div aria-hidden className="h-12 w-12 shrink-0 rounded-2xl bg-gradient-to-br from-moss to-sand grid place-items-center text-2xl">{CAT_EMOJI[f.category]}</div>
+                <div aria-hidden className="h-12 w-12 shrink-0 rounded-2xl bg-gradient-to-br from-moss to-sand grid place-items-center text-forest"><CatIcon category={f.category} size={24} /></div>
                 <div className="flex-1 min-w-0">
                   <button onClick={() => setEdit(f)} className="font-semibold text-left hover:underline">{f.name}</button>
                   <div className="text-xs text-muted">{fmt(f.kcal)} kcal · E {fmt(f.protein, 1)} · KH {fmt(f.carbs, 1)} · F {fmt(f.fat, 1)} · Bst {fmt(f.fiber, 1)}</div>
@@ -80,9 +80,9 @@ export function FoodsPage() {
                 </div>
               </div>
               <div className="flex gap-1.5 mt-2 flex-wrap">
-                <Chip active={prefs.favoriteFoods.includes(f.id)} onClick={() => toggle('favoriteFoods', f.id)}>★ Favorit</Chip>
-                <Chip active={prefs.preferredFoods.includes(f.id)} onClick={() => toggle('preferredFoods', f.id)}>👍 Bevorzugen</Chip>
-                <Chip active={ex} tone="danger" onClick={() => toggle('excludedFoods', f.id)}>🚫 Ausschließen</Chip>
+                <Chip active={prefs.favoriteFoods.includes(f.id)} onClick={() => toggle('favoriteFoods', f.id)}>Favorit</Chip>
+                <Chip active={prefs.preferredFoods.includes(f.id)} onClick={() => toggle('preferredFoods', f.id)}>Bevorzugen</Chip>
+                <Chip active={ex} tone="danger" onClick={() => toggle('excludedFoods', f.id)}>Ausschließen</Chip>
                 <button className="ml-auto text-sm text-muted hover:text-danger px-2" onClick={() => remove(f)} aria-label={`${f.name} löschen`}>Löschen</button>
               </div>
             </Card>
@@ -142,7 +142,7 @@ function FoodEditor({ food, onClose, onSave }: { food: Food; onClose: () => void
         </div>
         <details className="rounded-2xl border border-sand/70 bg-white/60 px-3 py-2">
           <summary className="cursor-pointer text-sm font-medium">Mikronährstoffe pro 100 g (optional)</summary>
-          <p className="text-xs text-muted my-2">Nur ausfüllen, wenn dir verlässliche Werte vorliegen. Leere Felder bedeuten „keine Daten“ – sie werden nie als 0 gerechnet.</p>
+          <p className="text-xs text-muted my-2">Leer = „keine Daten“, nie als 0 gerechnet.</p>
           <div className="grid grid-cols-2 gap-2">
             {MICRO_KEYS.map(k => <Field key={k} label={`${MICRO_INFO[k].label} (${MICRO_INFO[k].unit})`}><NumInput value={micros[k]} min={0} step={0.1} onChange={v => setMicros(m => { const n = { ...m }; if (v === undefined) delete n[k]; else n[k] = v; return n })} /></Field>)}
           </div>

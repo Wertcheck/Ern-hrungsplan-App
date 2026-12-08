@@ -23,7 +23,7 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
     }
     if (label === 'phone') {
       const nav = await p.locator('nav[aria-label=Hauptnavigation] button').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return [r.width, r.height] }))
-      check('phone: Touch-Ziele der Navigation ≥ 44 px', nav.length === 6 && nav.every(([ww, hh]) => ww >= 44 && hh >= 44), JSON.stringify(nav))
+      check('phone: Touch-Ziele der Navigation ≥ 44 px', nav.length === 5 && nav.every(([ww, hh]) => ww >= 44 && hh >= 44), JSON.stringify(nav))
     } else if (label === 'desktop') check('desktop: Seitenleiste mit allen 7 Bereichen', (await p.locator('aside button').count()) >= 7)
     else check('tablet: Navigation sichtbar', (await p.locator('nav[aria-label=Hauptnavigation] button, aside button').count()) >= 5)
     await ctx.close()
@@ -60,7 +60,7 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
     await p.goto(BASE + '/#/lebensmittel'); await p.getByRole('button', { name: '+ Neu' }).click(); await p.getByLabel('Bezeichnung').fill('Testriegel'); await p.getByLabel('Kalorien (kcal)').fill('375')
     await p.getByLabel('Eiweiß (g)').fill('10'); await p.getByLabel('Kohlenhydrate, verfügbar (g)').fill('50'); await p.getByLabel('Fett (g)').fill('15'); await p.getByRole('button', { name: 'Speichern' }).click()
     await p.getByPlaceholder('Lebensmittel suchen…').fill('Testriegel'); check('eigenes Lebensmittel angelegt (Eigene Angabe, Allergene unbekannt)', (await p.getByText('Eigene Angabe').count()) > 0 && (await p.getByText('Allergene unbekannt').count()) > 0)
-    await p.getByRole('button', { name: '★ Favorit' }).click(); await p.getByRole('button', { name: /🚫 Ausschließen/ }).click()
+    await p.getByRole('button', { name: 'Favorit', exact: true }).click(); await p.getByRole('button', { name: 'Ausschließen', exact: true }).click()
     const s = await st(p); check('Favorit und Ausschluss gespeichert', s.prefs.favoriteFoods.some(x => x.startsWith('custom')) && s.prefs.excludedFoods.some(x => x.startsWith('custom')))
     await p.getByRole('button', { name: 'Testriegel löschen' }).click(); check('löschen', !(await st(p)).foods.some(f => f.name === 'Testriegel'))
     await p.getByRole('button', { name: /BLS-Datenbank/ }).click(); await p.getByLabel('BLS durchsuchen').fill('Hafer Flocken'); await p.getByText('C133000').first().waitFor()

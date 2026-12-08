@@ -1,4 +1,4 @@
-# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.9.10-test)
+# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.10.0-test)
 
 Ausfüllen: Spalte „Ergebnis“ mit ✔ / ✘ / n.a. und kurzer Notiz (Screenshot bei ✘). **Vor dem Test:** APK installieren (`docs/ANDROID_INSTALLATION.md`). Für die Blöcke F–I wird ein eingerichtetes Backend benötigt (`docs/BACKEND_MOBIL_BETRIEB.md`). Gerät notieren: One UI-Version ____, Android ____, Akkustand ____ %.
 Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
@@ -112,3 +112,10 @@ Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
 | M3 | „Erdnussöl und Olivenöl sind meine präferierten Öle“ | Bestätigungskarte; erst nach „Bestätigen“ gespeichert; „Rückgängig“ funktioniert | |
 | M4 | KI aktivieren, Backend nicht erreichbar (z. B. WLAN aus/Server aus) | roter Chip „Cloud-KI nicht verfügbar · …“ + Banner, nicht „Lokal“ | |
 | M5 | Backend erreichbar, KI aktiv | „Cloud · Anbieter“; freie Frage und Planänderung über Vorschau/Bestätigung | |
+
+## N Mobile-UX-Redesign 0.10.0 (externe Geräteabnahme – offen)
+- [ ] Untere Leiste zeigt 5 Ziele (Übersicht, Plan, Rezepte, Einkauf, Mehr); Beschriftungen vollständig, Touch zuverlässig.
+- [ ] Coach-Button mittig über der Leiste, rund, verdeckt auf Übersicht/Plan/Rezepte/Einkauf/Mehr am Seitenende keine Bedienelemente; Gesten-/Tasten-Navigation des S23 überlappt ihn nicht.
+- [ ] Tipp auf den Coach-Button öffnet den Chat als Vollbild; Zurück-Pfeil und Android-Zurück-Taste schließen ihn; Tastatur verdeckt Eingabe und Senden nicht.
+- [ ] Info-Symbole (z. B. Tagesfortschritt, Kühlschrank) öffnen/schließen den Hinweis.
+- [ ] Kategorie-Symbole (Einkauf, Lebensmittel, Kühlschrank) einheitlich als Linien-Icons; keine Emojis.
