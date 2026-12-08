@@ -3,7 +3,7 @@ import { CASE_TODAY, baseState } from '../local/cases'
 import { IntentRouter, RulesIntentProvider } from '../providers'
 import { evaluateBatch } from '../engine'
 import { __setPluginForTests, type LocalLlmPlugin, type NativeStatus } from './bridge'
-import { MODEL, loadSettings, saveSettings } from './config'
+import { MODEL, MIN_MODEL_BYTES, loadSettings, modelHealth, saveSettings } from './config'
 import { getHost, releaseHost, resetHostForTests } from './nativeEngine'
 import { LocalModelIntentProvider, chatLocal, guardChatText, numbersGrounded, parseWithAmount, systemPrompt } from './provider'
 
@@ -36,6 +36,36 @@ const mem = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v) }, removeItem: (k: string) => { mem.delete(k) }, clear: () => mem.clear() })
 beforeEach(() => { localStorage.clear(); resetHostForTests(); enable(true) })
 afterEach(() => { __setPluginForTests(null); resetHostForTests() })
+
+describe('Modelldatei: fehlend, unvollständig, beschädigt', () => {
+  it('Dateiname ist die vorgegebene SM8550-Variante', () => {
+    expect(MODEL.file).toBe('Gemma3-1B-IT_q4_ekv1280_sm8550.litertlm')
+    expect(MODEL.defaultUrl.endsWith('/' + MODEL.file)).toBe(true)
+  })
+  it('modelHealth unterscheidet fehlend / unvollständig / verdächtig klein / ok', () => {
+    expect(modelHealth({ modelPresent: false, modelBytes: 0, partialBytes: 0 })).toBe('missing')
+    expect(modelHealth({ modelPresent: false, modelBytes: 0, partialBytes: 1e8 })).toBe('incomplete')
+    expect(modelHealth({ modelPresent: true, modelBytes: 1024, partialBytes: 0 })).toBe('suspect')
+    expect(modelHealth({ modelPresent: true, modelBytes: MIN_MODEL_BYTES, partialBytes: 0 })).toBe('ok')
+  })
+  it('abgeschnittene Datei gilt als nicht verfügbar (kein Ladeversuch)', async () => {
+    const m = mock([]); m.status = async () => st({ modelPresent: true, modelBytes: 4096 })
+    __setPluginForTests(m)
+    expect(await new LocalModelIntentProvider().isAvailable()).toBe(false)
+    expect(m.calls.load).toBe(0)
+  })
+  it('beschädigte Datei: Ladefehler des Plugins wird gemeldet, Router läuft weiter (keine Aktion)', async () => {
+    const m = mock([]); m.load = async () => { throw Object.assign(new Error('Modell konnte nicht geladen werden'), { code: 'load_failed' }) }
+    __setPluginForTests(m)
+    const r = await new IntentRouter([new RulesIntentProvider(), new LocalModelIntentProvider()]).route(req('Mir ist heute nach etwas Besonderem zumute'))
+    expect(JSON.stringify(r)).not.toMatch(/"commands"/)
+  })
+  it('unvollständiger Download: Teildatei, Modell nicht verfügbar', async () => {
+    const m = mock([]); m.status = async () => st({ modelPresent: false, partialBytes: 3e8 })
+    __setPluginForTests(m)
+    expect(await new LocalModelIntentProvider().isAvailable()).toBe(false)
+  })
+})
 
 describe('LocalModelIntentProvider – Verfügbarkeit und Datenschutz', () => {
   it('ist lokal deklariert (kein Datenabfluss) und vom Typ local-model', () => {

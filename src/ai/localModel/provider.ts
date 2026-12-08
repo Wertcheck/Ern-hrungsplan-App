@@ -13,7 +13,7 @@ import type { IntentProvider, IntentRequest, IntentResult } from '../providers'
 import { HostError, type ChatMessage } from '../local/host'
 import { buildSystemPrompt, llmActionSchema, parseModelOutput, resolveLlmAction, type LlmAction } from '../local/llmAction'
 import { toOutcome } from '../local/runner'
-import { MODEL, loadSettings } from './config'
+import { MODEL, loadSettings, modelHealth } from './config'
 import { errorCode, errorText, isLocalModelSupported, plugin } from './bridge'
 import { getHost } from './nativeEngine'
 
@@ -96,7 +96,7 @@ export class LocalModelIntentProvider implements IntentProvider {
   readonly sendsDataOffDevice = false
   async isAvailable(): Promise<boolean> {
     if (!isLocalModelSupported() || !loadSettings().enabled) return false
-    try { return (await plugin().status({ file: MODEL.file })).modelPresent } catch { return false }
+    try { return modelHealth(await plugin().status({ file: MODEL.file })) === 'ok' } catch { return false }
   }
   interpret(req: IntentRequest): Promise<IntentResult> { return interpretLocal(req.text, req.state, req.today, req.signal) }
 }

@@ -6,14 +6,23 @@ export const MODEL = {
   name: 'Gemma 3 1B Instruct',
   quant: '4-Bit (int4)',
   runtime: 'Google LiteRT-LM',
-  file: 'gemma3-1b-it-int4.litertlm',
-  /** Standard-Adresse (Hugging Face, lizenzpflichtig). Dateiname/Pfad ist anhand der Repository-Seite noch NICHT verifiziert → in der App änderbar. */
-  defaultUrl: 'https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm',
+  file: 'Gemma3-1B-IT_q4_ekv1280_sm8550.litertlm',
+  /** Standard-Adresse (Hugging Face, lizenzpflichtig). Dateiname vom Nutzer vorgegeben (SM8550-Variante, 4 Bit, ekv1280); aus der Cloud NICHT abrufbar/verifiziert → in der App änderbar. */
+  defaultUrl: 'https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/Gemma3-1B-IT_q4_ekv1280_sm8550.litertlm',
   /** ungefähre Größe laut Modellseite/Drittangaben (Anzeige „ca.“), nicht verbindlich */
   approxBytes: 560 * 1024 * 1024,
   license: 'Gemma Terms of Use',
   licenseUrl: 'https://ai.google.dev/gemma/terms',
 } as const
+
+/** Plausibilitätsgrenze: kleinere Dateien sind sicher abgeschnitten/beschädigt (das 4-Bit-Modell hat mehrere hundert MB). */
+export const MIN_MODEL_BYTES = 200 * 1024 * 1024
+export type ModelHealth = 'missing' | 'incomplete' | 'suspect' | 'ok'
+/** Zustand der lokalen Modelldatei aus dem nativen Status: fehlt / Teildatei vorhanden / verdächtig klein / ok. */
+export function modelHealth(st: { modelPresent: boolean; modelBytes: number; partialBytes: number }): ModelHealth {
+  if (!st.modelPresent) return st.partialBytes > 0 ? 'incomplete' : 'missing'
+  return st.modelBytes < MIN_MODEL_BYTES ? 'suspect' : 'ok'
+}
 
 export interface LocalModelSettings { enabled: boolean; idleSeconds: number; url: string }
 const KEY = 'james-local-model'
