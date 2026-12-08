@@ -12,6 +12,7 @@ import { buildContext } from '../domain/planner'
 import { commit as engineCommit, evaluate as engineEvaluate, evaluateBatch, undo as engineUndo } from './engine'
 import type { NluResult, Pending } from './nlu'
 import { IntentRouter, RulesIntentProvider } from './providers'
+import { LOCAL_PROVIDER_ID, LocalModelIntentProvider, chatLocal, localModelReady } from './localModel/provider'
 import { lastUndoable } from '../domain/changelog'
 import { APP_BACK_EVENT } from '../native'
 import { apiBase, subscribeConnection } from '../connection'
@@ -55,9 +56,10 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   const [draft, setDraft] = useState<Draft | null>(null)
   const [lastContext, setLast] = useState<BuiltContext | null>(null)
   const abort = useRef<AbortController | null>(null)
+  const sendLock = useRef(false)   // sofort wirksame Sperre gegen parallele Sendungen (busy rendert erst später)
   const pendingNlu = useRef<Pending | null>(null)
-  // Absichtserkennung über austauschbare Provider (AP2). Aktuell nur Tier 0 (Regeln); Cloud-Chat läuft weiter über AiClient + Engine-Prüfung.
-  const router = useMemo(() => new IntentRouter([new RulesIntentProvider()]), [])
+  // Absichtserkennung über austauschbare Provider (AP2): Tier 0 Regeln, danach optional das lokale Modell (nur wenn heruntergeladen und aktiviert, nie off-device). Cloud-Chat läuft weiter über AiClient + Engine-Prüfung.
+  const router = useMemo(() => new IntentRouter([new RulesIntentProvider(), new LocalModelIntentProvider()]), [])
   const stateRef = useRef(state); stateRef.current = state
 
   const refreshStatus = useCallback(async () => {
@@ -106,11 +108,14 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
 
 
   /** Tier 0: deterministische Regel-Erkennung (kein Netz, keine KI). Liefert true, wenn die Nachricht damit vollständig behandelt wurde. */
-  const handleRules = useCallback(async (text: string): Promise<boolean> => {
+  const handleRules = useCallback(async (text: string, signal?: AbortSignal): Promise<boolean> => {
     const st = stateRef.current, today = todayISO()
-    const say = (content: string, actions?: ChatAction[]) => commit({ id: uid(), role: 'assistant', content, ts: new Date().toISOString(), provider: 'local', model: 'Regel-Erkennung (lokal, ohne KI)', actions })
+    let label = 'Regel-Erkennung (lokal, ohne KI)'
+    const say = (content: string, actions?: ChatAction[]) => commit({ id: uid(), role: 'assistant', content, ts: new Date().toISOString(), provider: 'local', model: label, actions })
     const pend = pendingNlu.current; pendingNlu.current = null
-    const r: NluResult = (await router.route({ text, state: st, today, pending: pend })).result
+    const route = await router.route({ text, state: st, today, pending: pend, signal })
+    if (route.providerId === LOCAL_PROVIDER_ID) label = 'Gemma 3 1B (lokal auf dem Gerät)'
+    const r: NluResult = route.result
     const mkAction = (label: string, cmds: unknown[]): ChatAction => {
       const b = evaluateBatch(cmds, st, today)
       if (!b.ok) { const bad = b.items.find(i => !i.ev.ok)!.ev as { reason: string }; return { id: uid(), proposal: { type: 'batch', actions: cmds }, status: 'rejected', note: bad.reason, summary: { title: label, lines: [] } } }
@@ -135,17 +140,43 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
           update(() => c.state)
           const pv = b.items.map(i => (i.ev as { preview: { lines: string[] } }).preview.lines).flat()
           say(`✓ Erledigt: ${c.label}\n${pv.slice(0, 4).map(l => `• ${l}`).join('\n')}${r.notes.length ? `\n${r.notes.join('\n')}` : ''}\nMit „Rückgängig“ kannst du die Änderung zurücknehmen.`)
-        } else say(`${r.confirm ? 'Das klingt nach einer dauerhaften Angabe für dein Profil. ' : ''}Bitte prüfen und bestätigen – ich speichere erst nach deiner Bestätigung.${r.notes.length ? `\n${r.notes.join('\n')}` : ''}`, [mkAction('', r.commands)])
+        } else say(`${r.confirm ? (route.providerId === LOCAL_PROVIDER_ID ? 'Das lokale Modell hat folgende Änderung erkannt. ' : 'Das klingt nach einer dauerhaften Angabe für dein Profil. ') : ''}Bitte prüfen und bestätigen – ich speichere erst nach deiner Bestätigung.${r.notes.length ? `\n${r.notes.join('\n')}` : ''}`, [mkAction('', r.commands)])
         return true
       }
     }
   }, [commit, update, router])
 
+  /** Freies Gespräch mit dem lokalen Modell, nur wenn der regelbasierte Berater nichts Passendes hat und das Modell aktiviert/geladen werden kann. */
+  const tryLocalModelChat = useCallback(async (text: string): Promise<boolean> => {
+    const st = stateRef.current, c = buildContext(st.foods, st.recipes, st.prefs)
+    if (!localAnswer(text, st, c, analysis, target, todayISO()).fallback) return false
+    if (!(await localModelReady())) return false
+    const ctl = new AbortController(); abort.current = ctl; setBusy(true); setDraft({ content: '', provider: 'local', model: 'Gemma 3 1B (lokal)' })
+    try {
+      // Verlauf ohne die soeben geschriebene Nutzernachricht, mit alternierenden Rollen (Chat-Template des Modells)
+      const prior = st.ai.chat.filter(m => !m.error && m.content.trim())
+      if (prior.length && prior[prior.length - 1].role === 'user' && prior[prior.length - 1].content === text) prior.pop()
+      const alt: { role: 'user' | 'assistant'; content: string }[] = []
+      for (const m of [...prior.slice(-6), { role: 'user' as const, content: text }]) { if (alt.length && alt[alt.length - 1].role === m.role) alt[alt.length - 1] = { role: m.role, content: m.content }; else alt.push({ role: m.role, content: m.content }) }
+      const reply = await chatLocal(alt[0]?.role === 'assistant' ? alt.slice(1) : alt, ctl.signal)
+      if (!reply.trim() || ctl.signal.aborted) return ctl.signal.aborted
+      commit({ id: uid(), role: 'assistant', content: reply, ts: new Date().toISOString(), provider: 'local', model: 'Gemma 3 1B (lokal auf dem Gerät)' })
+      return true
+    } catch { return ctl.signal.aborted } finally { setBusy(false); setDraft(null); abort.current = null }
+  }, [analysis, target, commit])
+
   const send = useCallback(async (raw: string) => {
     const text = raw.trim().slice(0, 4000)
-    if (!text || busy) return
+    if (!text || busy || sendLock.current) return
+    sendLock.current = true
+    try {
     commit({ id: uid(), role: 'user', content: text, ts: new Date().toISOString() })
-    if (await handleRules(text)) return
+    // Absichtserkennung (Regeln, dann lokales Modell) – abbrechbar, mit Ladeanzeige, weil das lokale Modell einige Sekunden brauchen kann
+    const rctl = new AbortController(); abort.current = rctl; setBusy(true)
+    let handled = false
+    try { handled = await handleRules(text, rctl.signal) } catch { handled = false } finally { setBusy(false); abort.current = null }
+    if (handled || rctl.signal.aborted) return
+    if (mode === 'local' && await tryLocalModelChat(text)) return
     if (mode === 'local') { answerLocally(text, aiMode.kind === 'error' ? `Cloud-KI nicht verfügbar (${aiMode.reason}) – der lokale Berater antwortet:` : undefined); return }
     const built = buildAiContext(stateRef.current, ctx, text, todayISO(), target)
     setLast(built)
@@ -175,7 +206,8 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
       actions: pending ? toActions((pending as { proposals: ProposalLike[] }).proposals, (pending as { rejected: { type: string; reason: string }[] }).rejected) : undefined })
     // Ohne KI-Antwort (Offline/Backend aus/Fehler): lokaler Berater antwortet, damit die Unterhaltung nicht ins Leere läuft
     if (!hadText && errMsg && errMsg !== 'Abgebrochen.') answerLocally(text, 'Die KI war nicht verfügbar – hier die Antwort des lokalen Beraters:')
-  }, [busy, mode, aiMode, ctx, target, cl, commit, handleRules, answerLocally, toActions, refreshStatus])
+    } finally { sendLock.current = false }
+  }, [busy, mode, aiMode, ctx, target, cl, commit, handleRules, answerLocally, toActions, refreshStatus, tryLocalModelChat])
 
   const stop = useCallback(() => abort.current?.abort(), [])
   const newConversation = useCallback(() => update(s => ({ ...s, ai: { ...s.ai, chat: [] } })), [update])

@@ -8,6 +8,7 @@ import { SyncCard } from './SyncCard'
 import { saveConnection } from '../connection'
 import { defaultState } from '../domain/defaults'
 import { AiSettingsCard } from '../ai/AiSettings'
+import { LocalModelCard } from '../ai/localModel/LocalModelCard'
 
 type Section = 'profil' | 'ernaehrung' | 'server' | 'daten'
 const SECTIONS: { id: Section; label: string }[] = [{ id: 'profil', label: 'Profil' }, { id: 'ernaehrung', label: 'Ernährung' }, { id: 'server', label: 'KI & Server' }, { id: 'daten', label: 'Daten' }]
@@ -63,6 +64,7 @@ export function SettingsPage({ section, go }: { section?: string; go?: (p: strin
       <ServerConnectionCard />
       <SyncCard />
       <AiSettingsCard />
+      <LocalModelCard />
       </>}
       {sec === 'daten' && <>
       <Card>

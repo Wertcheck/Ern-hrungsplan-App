@@ -10,7 +10,7 @@ Fertige, produktionsvorbereitende **Android-App** (Priorität 1, Samsung Galaxy 
 - **Weiterhin gesperrt (ausdrückliche Freigabe nötig):** kostenpflichtige externe Dienste/Verträge aktivieren, produktive Infrastruktur verändern, produktive Daten migrieren oder löschen, Play-Store-Veröffentlichung, öffentliche Releases, iOS-Entwicklung.
 - Vor jedem Eingriff: `git status`, Branch, HEAD, Upstream prüfen; fremde/ungetrackte Änderungen nie überschreiben oder bereinigen (kein `git clean`); keine destruktiven Git-Befehle ohne konkreten Grund. Stop-Hooks/Agenten/Skills ändern nichts an diesen Grenzen; Hooks, Commands, Agents, Skills nicht ohne Auftrag ändern.
 - Keine Schlüssel/`.env`-Werte ausgeben, committen oder an Dritte senden. Keine personenbezogenen Daten an externe Dienste. API-Schlüssel nur im Backend.
-- Lokale KI (WebGPU/WebLLM) bleibt **eingestellt**; nichts in `src/ai/local/*`, `src/bench/*`, `llm-bench.html` ändern. FunctionGemma/LiteRT-LM nur als dokumentierte Option, keine native Integration ohne neue Freigabe.
+- Lokale KI über WebGPU/WebLLM bleibt **eingestellt**; nichts in `src/ai/local/*`, `src/bench/*`, `llm-bench.html` ändern. Die native Integration von **Gemma 3 1B über LiteRT-LM** ist seit 2026-12-08 vom Nutzer freigegeben (`docs/LOKALE_KI_GEMMA3.md`, Code in `src/ai/localModel/*` und `LocalLlmPlugin.kt`); FunctionGemma nur als dokumentierte Option.
 - Keine Gerätekompatibilität behaupten, die nicht auf dem echten S23 Ultra geprüft wurde.
 
 ## Stop-Hooks / /goal

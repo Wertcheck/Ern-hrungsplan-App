@@ -1,5 +1,7 @@
 # Architekturentscheidung: Lokale KI vorerst zurückgestellt
 
+> **Update 2026-12-08:** Der Nutzer hat für die **native Android-App** ausdrücklich Gemma 3 1B Instruct über LiteRT-LM freigegeben (Umsetzung: `docs/LOKALE_KI_GEMMA3.md`). Die **WebGPU/WebLLM-Variante bleibt eingestellt**; `src/ai/local/*`, `src/bench/*`, `llm-bench.html` bleiben unverändert. FunctionGemma 270M bleibt eine nicht freigegebene Option.
+
 Stand: 2026-12-06 (Entscheidung des Nutzers) · Status: **eingefroren, nicht gelöscht**.
 
 ## Entscheidung

@@ -11,7 +11,7 @@ import { analyzeGaps } from '../domain/nutrients'
 import { macroTarget } from '../domain/rules'
 import type { Proposal } from './types'
 
-export interface LocalAnswer { text: string; proposals: Proposal[] }
+export interface LocalAnswer { text: string; proposals: Proposal[]; /** true: nur die allgemeine Rückfallantwort (nichts Passendes gefunden) */ fallback?: boolean }
 const has = (t: string, rx: RegExp) => rx.test(t.toLowerCase())
 const SLOT_WORDS: [RegExp, MealSlot][] = [[/frühstück|fruehstueck/, 'fruehstueck'], [/mittag/, 'mittag'], [/abend/, 'abend'], [/snack|zwischenmahlzeit/, 'snack']]
 
@@ -86,5 +86,5 @@ export function localAnswer(text: string, state: AppState, ctx: PlanContext, ana
   if (analysis && has(t, /plan.*(gut|bewert|analys)|bewert|analys/)) {
     return { text: `Plan-Qualität: ${Math.round(analysis.score.total)}/100.\n${analysis.issues.length ? analysis.issues.map(i => `• ${i.text}`).join('\n') : 'Keine Auffälligkeiten.'}\nAktive Ernährungsweisen: ${state.prefs.styles.map(x => STYLE_LABEL[x]).join(', ')}.`, proposals: [] }
   }
-  return { text: fallbackText(mode), proposals: [] }
+  return { text: fallbackText(mode), proposals: [], fallback: true }
 }

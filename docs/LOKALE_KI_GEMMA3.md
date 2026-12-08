@@ -1,0 +1,57 @@
+# Lokale KI: Gemma 3 1B Instruct über LiteRT-LM (Android)
+
+Stand: 2026-12-08 · Version 0.11.0-test (Code 14) · Qualitätsstufe: **implementiert, statisch geprüft, automatisiert getestet (Mock-Plugin), Android-Build erfolgreich – NICHT auf einem realen Gerät geprüft** (kein Modell-Download und keine Inferenz in der Cloud-Umgebung möglich, siehe „Einschränkungen“).
+
+Auftrag (Nutzer, 2026-12-08): Gemma 3 1B Instruct (4-Bit) als lokales Modell für das Galaxy S23 Ultra (8 GB RAM) mit Google LiteRT-LM. Löst für die **native** App die Zurückstellung aus `ENTSCHEIDUNG_LOKALE_KI.md` ab; die **WebGPU/WebLLM-Variante bleibt eingestellt** (`src/ai/local/*`, `src/bench/*`, `llm-bench.html` unverändert).
+
+## 1. Modellartefakt, Runtime, Lizenz
+| | |
+|---|---|
+| Modell | Google **Gemma 3 1B Instruct** (`google/gemma-3-1b-it`) |
+| Artefakt | `litert-community/Gemma3-1B-IT` (Hugging Face), 4-Bit-Quantisierung, LiteRT-LM-Format (`.litertlm`). Erwarteter Dateiname in der App: `gemma3-1b-it-int4.litertlm`; Größe laut Modellseite/Drittangaben ca. 0,5–0,6 GB. **Exakter Dateiname und Größe sind NICHT verifiziert** (Hugging Face war aus der Cloud-Umgebung nicht erreichbar); die Download-Adresse ist deshalb in der App änderbar. Das Repository führt außerdem `.task`-Dateien (MediaPipe-Format) – für LiteRT-LM wird die `.litertlm`-Datei benötigt. |
+| Runtime | **LiteRT-LM** `com.google.ai.edge.litertlm:litertlm-android:0.20.1` (Apache-2.0, gepinnt; Google-Maven). Native Bibliotheken nur `arm64-v8a`. CPU-Backend (Standard); GPU-Backend im Plugin vorbereitet, nicht aktiviert. |
+| Modell-Lizenz | **Gemma Terms of Use** (https://ai.google.dev/gemma/terms) inkl. Prohibited-Use-Policy. Das Hugging-Face-Repository ist „gated“: Lizenz mit Konto akzeptieren. Weitergabe: Das Modell wird **nicht** in die APK eingebettet und nicht vom Projekt verteilt; jeder Nutzer lädt es selbst unter eigener Lizenzannahme. Bei einer Weitergabe der Datei wären die Weitergabebedingungen (Terms-Hinweis, Nutzungsbeschränkungen weiterreichen) einzuhalten – rechtliche Bewertung durch den Nutzer. |
+| Runtime-Lizenz | Apache-2.0 (LiteRT-LM, im AAR mitgeliefert: `LICENSE`, `THIRD_PARTY_NOTICE.txt`) |
+| Öffentliche Benchmarks | Keine eigene Benchmark-Kampagne (Vorgabe). Herstellerangaben/Modellkarten sind Grundlage; konkrete Messwerte auf dem S23 stehen aus. |
+
+## 2. Architektur (keine Parallelstruktur)
+```
+Berater-Chat (ChatPanel/AiProvider)  ── bestehend
+   └─ IntentRouter [ RulesIntentProvider (Tier 0) → LocalModelIntentProvider (neu, kind 'local-model') ]
+        └─ interpretLocal() → NativeLlmEngine → LlmEngineHost (bestehend, src/ai/local/host.ts)
+             └─ Capacitor-Plugin LocalLlm (Kotlin, neu) → LiteRT-LM Engine/Conversation → Modelldatei (filesDir/models)
+   Ergebnis: NluResult (commands, confirm: true) → Vorschau/Bestätigung → Action Engine (evaluate/commit, Klassen A/B/C, Undo)
+```
+- **Wiederverwendet:** `IntentProvider/IntentRouter`, `LlmEngineHost` (Lebenszyklus, Zeitlimit, Abbruch, Wiederherstellung), Schema/Parser/Auflösung (`llmAction.ts`: strenges JSON, Zod, Auflösung deterministisch in Engine-Befehle), `toOutcome` (Engine-Prüfung), Action Engine, Chat-Panel. Kein zweites Chat-System, keine zweite Action Engine.
+- **Neu:** `android/.../LocalLlmPlugin.kt`; `src/ai/localModel/` (`bridge`, `config`, `nativeEngine`, `provider`, `LocalModelCard`); Einstellungskarte „Lokale KI (Gemma 3 1B)“ unter *Mehr → Einstellungen*.
+- **Erweiterung außerhalb der gesperrten Pfade:** zusätzliche Prompt-Beispiele und das optionale Feld `amount` (Menge) bei `update_shopping_list` (die Engine kennt `amount` bereits); `LocalAnswer.fallback` in `src/ai/local.ts`.
+
+## 3. Verhalten
+- **Aufgaben:** (a) Absichtserkennung für freie deutsche Formulierungen (Kalorien-/Makroziele, Ernährungsweisen, Lebensmittelpräferenzen, Mahlzeit tauschen, Einkaufsliste mit Menge) → strukturierte Daten; (b) freies Gespräch (Ernährungsfragen, Rezept-/Mahlzeitenideen **in Worten ohne Mengen**), nur im lokalen Modus (ohne Cloud-KI) und nur, wenn der regelbasierte Berater nichts Passendes hat.
+- **Reihenfolge:** Regeln zuerst (deterministisch, Klasse C wird dort abgelehnt) → lokales Modell (nur wenn aktiviert **und** heruntergeladen) → Cloud (nur mit eigener Freigabe, wie bisher) → regelbasierter Berater.
+- **Bestätigung:** Jede vom Modell erkannte Aktion wird mit `confirm: true` weitergegeben: Vorschau und ausdrückliche Bestätigung, auch bei Klasse A. Danach prüft die Action Engine erneut; Modell-„undo“ wird ignoriert (Rückgängig nur über Regeln/Button).
+- **Keine Nährwerte vom Modell:** Das Intent-Schema enthält keine Nährwerte; `chatLocal` verwirft Antworten mit Zahlen + Einheit (kcal, g, mg, %, …) und verweist auf die Ernährungs-Engine (`guardChatText`, getestet). Medizinische Fragen: Prompt verweist auf Fachpersonen, Allergien sind Klasse C (keine Aktion).
+- **Datenschutz:** Inferenz vollständig auf dem Gerät; das Plugin hat **keinen** Netzzugriff außer dem vom Nutzer ausgelösten Modell-Download (nur HTTPS, Weiterleitungen nur auf HTTPS). Ein optionales Zugangstoken (Hugging-Face-Lesetoken) wird nur im Speicher für diesen Download gehalten, nur an den ursprünglichen Host gesendet, nie gespeichert oder geloggt. Keine API-Schlüssel im Client/Modell.
+- **Lebenszyklus/Speicher:** Download mit Fortschritt, Fortsetzung (Range), Speicherprüfung (Modell + 150 MB Reserve), optionaler SHA-256-Vergleich, Teildatei bleibt für Fortsetzung. Laden bei Bedarf mit RAM-Prüfung (Modellgröße + ca. 700 MB); Entladen nach Inaktivität (Standard 5 Min., einstellbar 1–30 Min.), manuell, bei Fehlern und beim Beenden. Inferenz mit Zeitlimit (Watchdog → `cancelProcess`), Abbruch durch Nutzer; Fehler (kein RAM, Inferenzfehler, Zeitüberschreitung) beenden kontrolliert, entladen das Modell und fallen auf den regelbasierten Berater zurück. Die Modelldatei liegt in `filesDir/models` (kein Cloud-Backup: `allowBackup=false`).
+- **Anzeige:** Status, Downloadfortschritt, Modellgröße, freier Speicher/RAM, Ladezeit, Fehler; Aktionen: herunterladen/fortsetzen/abbrechen, laden, entladen, löschen, Quelle/Token/Inaktivitätszeit (Erweitert).
+
+## 4. Tests (tatsächlich ausgeführt, Cloud-Umgebung)
+- `src/ai/localModel/localModel.test.ts`: 24 Tests mit Mock-Plugin (Verfügbarkeit, Deaktiviert/ohne Modell, Absicht → Engine-Befehle mit `confirm`, Menge in `amount`, ungültiges JSON/Prosa/Schema-Verstoß, Engine-Ablehnung, Inferenzfehler im Router, Nachladen nach Inaktivität, Regeln-zuerst, Nährwertzahlen-Guard, Konfiguration). Gesamt: Vitest 466/466, pytest 211/211, `tsc` sauber, `npm run qa:gate` bestanden.
+- Android: `npm run android:release` erfolgreich (Kotlin kompiliert, R8/Lint-Vital ok), APK `James-Nutrition-0.11.0-test.apk` signiert (apksigner), enthält `libliterlm_jni.so`/`libLiteRt.so` (arm64-v8a), **keine** Modelldatei.
+- **Nicht getestet:** reale Inferenz, Download vom echten Server, RAM/Temperatur/Akku, Latenz, Qualität der deutschen Ausgabe, Absturzverhalten – nur auf dem S23 möglich (Abschnitt O in `ABNAHMETEST_S23.md`).
+
+### Unabhängiger Review (Agent, nur Code-Lektüre) und Nachbesserung
+Befunde, behoben und getestet bzw. kompiliert: „Entladen“ machte die lokale KI bis zum Neustart unbrauchbar (Host `disposed`); Stopp löste den Fallback aus; doppelte Nutzernachricht/nicht alternierende Rollen im Modellverlauf; Race in `load`, Ressourcenleck bei fehlgeschlagenem `initialize`, `close()` auf dem Main-Thread, `unload`/`delete`/`download` während der Inferenz; Nutzerabbruch/Eingabefehler entluden das Modell; Download ohne `Accept-Encoding: identity`/`Content-Range`-Prüfung; Lücken im Zahlen-Guard; vom Modell erfundene Zahlenwerte (jetzt nur akzeptiert, wenn sie im Nutzertext stehen); parallele Sendungen (Sperre per Ref).
+**Bewusst offen:** Download ohne feste SHA-256/Größe (Wert nicht verifizierbar, solange das Repository nicht erreichbar ist; Plugin unterstützt `sha256`/`expectedBytes`); Modell prüft jeden freien Satz zuerst (Latenz im Cloud-Modus ungemessen); Kotlin ohne Unit-Tests; Google-Maven-Spiegel für Maven Central im Build (nur Cloud-Drosselung, gleiche Artefakte).
+
+## 5. Einschränkungen und offene Punkte (ehrlich)
+1. **Modell-Download ungeprüft:** Dateiname/Größe unverifiziert; HF-Repository ist lizenzpflichtig (Konto, Lizenzannahme, ggf. Lesetoken). Alternative: `.litertlm`-Datei auf eigenem HTTPS-Server (z. B. dem privaten Backend) bereitstellen und die Adresse eintragen.
+2. **Funktion auf dem S23 offen:** Ob Gemma 3 1B die deutschen Beispielsätze zuverlässig als gültiges JSON liefert, ist unbekannt. Die Absicherung (strenges Schema, Wiederholung, Engine-Prüfung, Bestätigung) verhindert falsche Änderungen, aber nicht „keine Erkennung“. LiteRT-LM-Plugin-API wurde gegen das AAR kompiliert, nicht ausgeführt.
+3. **Kein Streaming** in der Oberfläche (Antwort erscheint am Stück); kein Tool-Calling (bewusst: Schema-JSON statt Tools).
+4. **APK-Größe** wuchs von ≈ 4,8 MB auf ≈ 28 MB (native Bibliotheken); Mindest-Android bleibt 7 (SDK 24), die lokale KI benötigt in der Praxis ein aktuelles 64-Bit-Gerät mit ≥ 4 GB freiem RAM.
+5. GPU/NPU-Beschleunigung nicht aktiviert (CPU, vorhersagbarer); Gerätevergleich ausdrücklich nicht Teil des Auftrags.
+6. Maven Central drosselt in der Cloud-Umgebung (HTTP 429); `android/build.gradle` nutzt zusätzlich den Google-Spiegel `maven-central.storage-download.googleapis.com` (gleiche Artefakte).
+7. Play-Store-Veröffentlichung ausdrücklich nicht vorgesehen (Gemma-Lizenzprüfung vorher nötig).
+
+## 6. Bedienung
+*Mehr → Einstellungen → Lokale KI (Gemma 3 1B)* → „Modell herunterladen“ (WLAN, ca. 0,5–0,6 GB frei halten) → „Lokale KI im Berater verwenden“ aktivieren. Berater: freie Sätze wie „Setz bitte 500 g Hähnchenbrust auf die Einkaufsliste“ → Vorschau → bestätigen.

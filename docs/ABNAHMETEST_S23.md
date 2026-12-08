@@ -1,4 +1,4 @@
-# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.10.0-test)
+# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.11.0-test)
 
 Ausfüllen: Spalte „Ergebnis“ mit ✔ / ✘ / n.a. und kurzer Notiz (Screenshot bei ✘). **Vor dem Test:** APK installieren (`docs/ANDROID_INSTALLATION.md`). Für die Blöcke F–I wird ein eingerichtetes Backend benötigt (`docs/BACKEND_MOBIL_BETRIEB.md`). Gerät notieren: One UI-Version ____, Android ____, Akkustand ____ %.
 Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
@@ -119,3 +119,21 @@ Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
 - [ ] Tipp auf den Coach-Button öffnet den Chat als Vollbild; Zurück-Pfeil und Android-Zurück-Taste schließen ihn; Tastatur verdeckt Eingabe und Senden nicht.
 - [ ] Info-Symbole (z. B. Tagesfortschritt, Kühlschrank) öffnen/schließen den Hinweis.
 - [ ] Kategorie-Symbole (Einkauf, Lebensmittel, Kühlschrank) einheitlich als Linien-Icons; keine Emojis.
+
+## O Lokale KI Gemma 3 1B 0.11.0 (externe Geräteabnahme – offen, nicht in der Cloud prüfbar)
+Gezielter Funktionstest (kein Benchmark). Vorher WLAN, ≥ 1,5 GB freier Speicher, Akku > 50 %. Hintergrund und Grenzen: `docs/LOKALE_KI_GEMMA3.md`. Alle Punkte **noch nicht ausgeführt**.
+| ID | Schritt | Erwartung | Ergebnis |
+|---|---|---|---|
+| O1 | *Mehr → Einstellungen → Lokale KI*: Karte sichtbar, Status „Nicht heruntergeladen“, Größe/Speicher/RAM angezeigt | Werte plausibel | |
+| O2 | „Modell herunterladen“ (Standardadresse; bei Fehler 401/403: Lizenz auf der Hugging-Face-Modellseite akzeptieren, Lesetoken unter *Erweitert* eintragen; bei 404: Adresse der `.litertlm`-Datei korrigieren) | Fortschrittsbalken mit MB/%, danach „Modell heruntergeladen“ | |
+| O3 | Download mit Flugmodus unterbrechen, wieder einschalten, „Download fortsetzen“ | Teildatei wird fortgesetzt, nicht neu begonnen | |
+| O4 | „Lokale KI im Berater verwenden“ aktivieren, „Jetzt laden“ | Status „Geladen“, Ladezeit in s notieren: ____; freier RAM vorher/nachher: ____ / ____ | |
+| O5 | Flugmodus an, Berater: „Setz bitte 500 g Hähnchenbrust auf die Einkaufsliste“ | Vorschau mit Bestätigung (nicht automatisch angewendet); nach Bestätigung auf der Liste mit Menge | |
+| O6 | „Ich will dauerhaft 2600 kcal am Tag“ und „Ich mag keinen Fisch mehr“ | Vorschau; Werte nur nach Bestätigung; Engine-Grenzen greifen | |
+| O7 | „Was koche ich heute Abend vegetarisch?“ (ohne Cloud-KI) | Antwort in Worten, **keine** Kalorien-/Gramm-Zahlen; Antwortzeit notieren: ____ s | |
+| O8 | „Wie viele Kalorien hat ein Apfel?“ | Keine vom Modell erfundene Zahl (Hinweis auf die Engine bzw. Regel-Antwort) | |
+| O9 | 10 Anfragen hintereinander; Gerät danach anfassen | Keine Abstürze; Erwärmung grob: kühl / warm / heiß: ____ ; Akku-Verbrauch ____ % | |
+| O10 | App 6 Min. im Hintergrund lassen, Berater öffnen und erneut fragen | Modell wurde entladen (Status), lädt bei Bedarf neu, Antwort kommt | |
+| O11 | „Entladen“, dann „Modell löschen“ | Speicher wird frei, Aktivierung wieder gesperrt | |
+| O12 | Während einer Antwort „Stopp“ drücken | Abbruch ohne Absturz, nächste Anfrage funktioniert | |
+Zusätzlich notieren: Android-/One UI-Version, freier RAM beim Start, ob ein anderer Prozess beendet wurde, deutsche Ausgabequalität (JSON gültig ja/nein je Satz).
