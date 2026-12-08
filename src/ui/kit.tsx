@@ -139,7 +139,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
 /** Kachel mit Symbol (Schnellaktionen, Menüeinträge). */
 export function Tile({ icon, label, sub, onClick, tone = 'default' }: { icon: IconName; label: string; sub?: string; onClick: () => void; tone?: 'default' | 'accent' }) {
   return (
-    <button onClick={onClick} className={cx('flex items-center gap-2.5 rounded-2xl border px-3 py-2 text-left min-h-14 min-w-0 transition active:scale-[.98]', tone === 'accent' ? 'bg-forest text-white border-forest shadow-(--shadow-lift)' : 'bg-paper border-line shadow-(--shadow-card)')}>
+    <button onClick={onClick} className={cx('flex items-center gap-2.5 rounded-2xl border px-3 py-1.5 text-left min-h-12 min-w-0 transition active:scale-[.98]', tone === 'accent' ? 'bg-forest text-white border-forest shadow-(--shadow-lift)' : 'bg-paper border-line shadow-(--shadow-card)')}>
       <span className={cx('h-8 w-8 shrink-0 rounded-xl grid place-items-center', tone === 'accent' ? 'bg-white/15' : 'bg-moss text-forest')}><Icon name={icon} size={18} /></span>
       <span className="min-w-0"><span className="block font-semibold text-[0.95rem] leading-tight truncate">{label}</span>
         {sub && <span className={cx('block text-[11.5px] leading-tight truncate', tone === 'accent' ? 'text-white/80' : 'text-muted')}>{sub}</span>}</span>

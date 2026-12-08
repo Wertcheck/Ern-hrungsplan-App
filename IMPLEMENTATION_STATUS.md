@@ -40,9 +40,11 @@ Stufen: **I** implementiert · **A** automatisiert getestet (Vitest/pytest) · *
 
 
 ## Stand 2026-12-07 (Ergänzung, nach Android-Entwicklung)
-Tatsächlich ausgeführt: Vitest **427/427**, pytest **210/210**, Browser-Tests app **88/88**, redesign **68/68**, actions **15/15**, ai **20/20**, android **17/17**, `tsc` 0 Fehler, Android-Lint 0 Fehler (16 Warnungen). Details: `docs/TESTBERICHT.md`.
+Tatsächlich ausgeführt: Vitest **428/428**, pytest **210/210**, Browser-Tests app **88/88**, redesign **72/72**, actions **15/15**, ai **21/21**, android **17/17**, `tsc` 0 Fehler, Android-Lint 0 Fehler (16 Warnungen). Details: `docs/TESTBERICHT.md`.
 
 **0.9.4-test (Ergänzung):** Planer ergänzt bei hohem Kalorienziel Zwischenmahlzeiten (Option im Profil, abschaltbar; einmalige Tagesziele wie bisher), neue Plan-Hinweise `extra-meals`/`macro-dev`, Portions-/Makrogewichtung angepasst (Tests in `src/domain/planIssues.test.ts`, `engine.test.ts`); 15 lizenzgeprüfte Rezeptfotos (`docs/BILDKONZEPT_LIZENZEN.md`, manueller Commons-Abgleich offen); `npm run qa:gate`; Ursachenanalyse der Stop-Blockaden `docs/AGENTIC.md` §5a. Stufe: automatisiert getestet (Vitest 408/408, pytest 210/210, Browser app 88/88, redesign 61/61, actions 15/15, ai 20/20, android 17/17), unabhängig gelesen (Planer, Bildlizenzen); **nicht auf dem Gerät geprüft**.
+
+**0.9.8-test (UI/UX-Feinschliff):** Plan-Karten ohne Überlagerung, Portions-Badges (Ausnahme >1,5×, manuell >1,7× mit Planwarnung), vollständiger Berater-Status, kein durchscheinender Inhalt über der Navigation, Grund-Anzeige bei inkompatiblen Rezepten, kompaktere Schnellaktionen/Mehr. Tatsächlich ausgeführt: Vitest 428/428, E2E app 88/88, redesign 72/72, ai 21/21, android 17/17, actions ohne Fehlschlag; unabhängige visuelle QA per Screenshots (2 Runden). **Realer S23-Ultra-Test offen.**
 
 **0.9.7-test (Produktentscheidung Portionen):** Planer-Obergrenze 1,7× (`FACTOR_MAX`, vorher 2,0×); bevorzugt 0,75–1,5×; Portionen über 1,5× sind Ausnahmen und werden in Plan-Karte („Ausnahme · empfohlen …“) und Planhinweis `portion-range` gekennzeichnet. 4.000 kcal mit 5 Mahlzeiten (inkl. Snacks): Abweichung ≤ 0,5 %, max. 1,7×, 6–14 % der Portionen über 1,5× (Seeds 1/3/7); mit 3 Mahlzeiten 23–46 % (Hinweis „Warnung“, Alternative: 5 Mahlzeiten). Fehlende Food-Fotos bleiben beim Zutaten-Icon und blockieren nichts; Pexels-API bleibt aus, 15 lizenzdokumentierte Fotos erhalten. Geräteabnahme S23 Ultra weiterhin **extern offen**.
 

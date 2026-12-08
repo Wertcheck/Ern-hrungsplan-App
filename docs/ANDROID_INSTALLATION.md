@@ -1,9 +1,9 @@
-# Installation auf dem Samsung Galaxy S23 Ultra (Testversion 0.9.7-test)
+# Installation auf dem Samsung Galaxy S23 Ultra (Testversion 0.9.8-test)
 
 **Wichtig:** Diese APK wurde **nicht auf einem echten Gerät getestet** (in der Entwicklungsumgebung gibt es keinen Emulator: kein `/dev/kvm`). Der Praxistest auf deinem S23 Ultra ist der erste Gerätetest; dafür gibt es `docs/ABNAHMETEST_S23.md`.
 
 ## 1. Datei
-`James-Nutrition-0.9.7-test.apk` (≈ 3,8 MB), Paketname `de.jamesnutrition.app`, Version 0.9.7-test (Code 9), Ziel-SDK 36, mindestens Android 7 (SDK 24).
+`James-Nutrition-0.9.8-test.apk` (≈ 3,8 MB), Paketname `de.jamesnutrition.app`, Version 0.9.8-test (Code 10), Ziel-SDK 36, mindestens Android 7 (SDK 24).
 Prüfsumme der Signatur (Zertifikat, SHA-256): `be78b2de42b18627839cc47908e3b4846ca45a3be39814caee80485643cf6dde`. Die APK ist mit einem **Test-Schlüssel** signiert (nicht für den Play Store).
 
 ## 2. Installieren (Sideloading)
@@ -31,7 +31,7 @@ James Nutrition ist ein eigenständiges Produkt mit eigener Application ID (`de.
 Voraussetzungen: Node ≥ 22, JDK 21, Android SDK (Plattform 36, Build-Tools 36.0.0), `ANDROID_HOME` gesetzt.
 ```bash
 npm ci
-npm run android:release     # baut Web-App, synchronisiert Capacitor, assembleRelease → dist-android/James-Nutrition-0.9.7-test.apk
+npm run android:release     # baut Web-App, synchronisiert Capacitor, assembleRelease → dist-android/James-Nutrition-0.9.8-test.apk
 npm run android:lint        # Android-Lint
 ```
 **Signatur:** `android/app/james-test.jks` ist ein **öffentlich im Repository liegender Test-Schlüssel** (Passwort in `android/app/build.gradle`), damit Updates über bestehende Test-Installationen funktionieren. Wer Zugriff auf das Repository hat, kann damit APKs signieren, die sich über deine Test-Installation installieren lassen. Für eine echte Verteilung **muss** ein eigener, geheimer Schlüssel (`keytool -genkeypair …`, Passwort nicht ins Repository) verwendet und die Test-Installation deinstalliert werden.

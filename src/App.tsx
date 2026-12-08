@@ -74,7 +74,7 @@ export default function App() {
         {body}
       </main>
       {ai.open && (
-        <aside aria-label="Berater" className="fixed inset-x-0 top-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 pt-[env(safe-area-inset-top)] lg:z-auto lg:pt-0 lg:bottom-auto lg:sticky lg:inset-auto lg:top-0 lg:h-screen lg:w-[420px] lg:shrink-0 border-l border-line bg-cream"><ChatPanel /></aside>
+        <aside aria-label="Berater" className="fixed inset-x-0 top-0 bottom-[calc(4.25rem+1px+env(safe-area-inset-bottom))] z-50 pt-[env(safe-area-inset-top)] lg:z-auto lg:pt-0 lg:bottom-auto lg:sticky lg:inset-auto lg:top-0 lg:h-screen lg:w-[420px] lg:shrink-0 border-l border-line bg-cream"><ChatPanel /></aside>
       )}
       {!ai.open && (
         <button onClick={() => ai.setOpen(true)} aria-label="Ernährungsberater öffnen"

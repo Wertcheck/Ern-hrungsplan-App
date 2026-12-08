@@ -97,13 +97,13 @@ export function ChatPanel() {
     <section aria-label="Ernährungsberater" className="flex flex-col h-full bg-cream">
       <header className="flex items-center gap-2 px-3 py-2.5 border-b border-line bg-paper/90">
         <button className="lg:hidden h-10 w-10 rounded-full bg-moss text-forest-dark grid place-items-center" aria-label="Zurück zur App" onClick={() => ai.setOpen(false)}><Icon name="chevronLeft" size={22} /></button>
-        <span className="h-10 w-10 rounded-2xl bg-forest text-white grid place-items-center shrink-0" aria-hidden><Icon name="bot" size={22} /></span>
+        <span className="hidden min-[440px]:grid h-10 w-10 rounded-2xl bg-forest text-white place-items-center shrink-0" aria-hidden><Icon name="bot" size={22} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[1.05rem] leading-tight truncate">Ernährungsberater</h2>
           <button onClick={() => setShowStatus(v => !v)} aria-expanded={showStatus} aria-controls="ai-status" data-testid="ai-mode"
-            className="flex items-center gap-1.5 text-[11.5px] text-muted max-w-full min-h-6 -ml-0.5 rounded-full">
+            className="flex items-center gap-1.5 text-[12px] leading-tight text-muted text-left max-w-full min-h-6 py-0.5 -ml-0.5 rounded-full">
             <span aria-hidden className={cloud ? 'h-2 w-2 rounded-full bg-forest shrink-0' : 'h-2 w-2 rounded-full bg-warn/80 shrink-0'} />
-            <span className="truncate">{cloud ? `Cloud · ${PROVIDER_LABEL[provider ?? ''] ?? provider}` : 'Lokal · keine Datenübertragung'}</span>
+            <span>{cloud ? `Cloud · ${PROVIDER_LABEL[provider ?? ''] ?? provider}` : 'Lokal · keine Datenübertragung'}</span>
             <Icon name="chevronDown" size={14} className={showStatus ? 'rotate-180 transition shrink-0' : 'transition shrink-0'} />
           </button>
         </div>

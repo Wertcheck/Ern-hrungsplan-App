@@ -104,13 +104,21 @@ export function PlanPage() {
                         <div className="font-semibold leading-snug break-words">{r.name}</div>
                       </div>
                     </button>
-                    <div className="flex gap-2 mt-1.5 items-center">
-                      <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5"><span className="rounded-full bg-moss px-2.5 py-0.5 text-sm font-medium text-forest-dark whitespace-nowrap tnum">≈ {fmt(mealKcal(m))} kcal</span>
-                      <p className="text-xs text-muted leading-snug">{fmt(m.factor, 2)}× Portion{(m.factor > PREF_MAX + 1e-9 || m.factor < PREF_MIN - 1e-9) && <span className="block whitespace-nowrap">{m.factor > FACTOR_MAX + 1e-9 ? 'manuell über Planergrenze · ' : m.factor > PREF_MAX + 1e-9 ? 'Ausnahme · ' : ''}empfohlen {fmt(PREF_MIN, 2)}–{fmt(PREF_MAX, 1)}×</span>}{bad && <span className="block text-danger">⚠ verletzt Einstellungen</span>}</p></div>
+                    <div className="flex gap-2 mt-1.5 items-center justify-between">
+                      <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1"><span className="rounded-full bg-moss px-2.5 py-0.5 text-sm font-medium text-forest-dark whitespace-nowrap tnum">≈ {fmt(mealKcal(m))} kcal</span>
+                      <span className="text-xs text-muted whitespace-nowrap tnum">{fmt(m.factor, 2)}× Portion</span></div>
+                      <div className="flex gap-1.5 shrink-0">
                       <button title="Gegessen" aria-label="Als gegessen markieren" aria-pressed={!!state.eaten[m.id]} onClick={() => update(s => ({ ...s, eaten: { ...s.eaten, [m.id]: !s.eaten[m.id] } }))} className={cx('h-11 w-11 rounded-full border grid place-items-center', state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'border-sand bg-paper text-forest')}><Icon name="check" size={18} /></button>
                       <button title="Austauschen" aria-label="Mahlzeit austauschen" onClick={() => setSwap({ date: day.date, id: m.id })} className="h-11 w-11 rounded-full border border-sand bg-paper text-forest grid place-items-center"><Icon name="refresh" size={18} /></button>
                       <button title="Löschen" aria-label="Mahlzeit löschen" onClick={() => patch(p => removeMeal(p, day.date, m.id))} className="h-11 w-11 rounded-full border border-sand bg-paper text-muted grid place-items-center"><Icon name="trash" size={18} /></button>
                     </div>
+                    </div>
+                    {(m.factor > PREF_MAX + 1e-9 || m.factor < PREF_MIN - 1e-9 || bad) && <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {m.factor > PREF_MAX + 1e-9 && <span className={cx('rounded-full px-2 py-0.5 text-[11px] leading-snug', m.factor > FACTOR_MAX + 1e-9 ? 'bg-danger/10 text-danger' : 'bg-[#fbeedd] text-warn')}>{m.factor > FACTOR_MAX + 1e-9 ? 'Manuell über Planergrenze 1,7×' : 'Ausnahme über 1,5×'} · empfohlen {fmt(PREF_MIN, 2)}–{fmt(PREF_MAX, 1)}×</span>}
+                      {m.factor < PREF_MIN - 1e-9 && <span className="rounded-full bg-moss px-2 py-0.5 text-[11px] leading-snug text-forest-dark">Kleine Portion · empfohlen {fmt(PREF_MIN, 2)}–{fmt(PREF_MAX, 1)}×</span>}
+                      {bad && <span className="rounded-full bg-danger/10 px-2 py-0.5 text-[11px] leading-snug text-danger">⚠ verletzt Einstellungen</span>}
+                    </div>}
+
                   </Card>
                 )
               })}

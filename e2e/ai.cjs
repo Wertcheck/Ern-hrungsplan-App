@@ -77,6 +77,7 @@ const results = []; const check = (name, ok, extra = '') => { results.push([name
   const fab = mp.getByRole('button', { name: 'Ernährungsberater öffnen' }); check('mobil: Chat-Einstieg sichtbar', await fab.isVisible())
   await fab.click(); await mp.getByRole('heading', { name: 'Ernährungsberater' }).waitFor()
   const box = await mp.locator('aside[aria-label=Berater]').boundingBox(); check('mobil: Chat füllt den Bildschirm', box.width >= 388 && box.height >= 700, JSON.stringify(box))
+  const gap = await mp.evaluate(() => { const nav = document.querySelector('nav[aria-label=Hauptnavigation]'); if (!nav) return 'keine Nav'; const y = nav.getBoundingClientRect().top - 3; const el = document.elementFromPoint(innerWidth / 2, y); return el && el.closest('aside[aria-label=Berater]') ? 'ok' : 'Seiteninhalt sichtbar: ' + (el && el.tagName) }); check('mobil: zwischen Berater-Eingabe und Navigation scheint kein Seiteninhalt durch', gap === 'ok', gap)
   check('mobil: kein horizontales Scrollen', (await mp.evaluate(() => document.documentElement.scrollWidth)) <= 390)
   await mp.screenshot({ path: OUT + '/ai-05-mobile.png' })
   await mp.getByRole('button', { name: 'Zurück zur App' }).click(); check('mobil: Zurück zum Plan', await mp.getByTestId('day-kcal').isVisible())

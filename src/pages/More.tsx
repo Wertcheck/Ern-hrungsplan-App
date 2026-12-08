@@ -16,7 +16,7 @@ export function MorePage({ go }: { go: (p: string) => void }) {
   return (
     <div className="space-y-5">
       <PageTitle title="Mehr" />
-      <Card className="flex items-center gap-4 !p-5 bg-gradient-to-br from-paper to-moss/60">
+      <Card className="flex items-center gap-3 !p-3.5 bg-gradient-to-br from-paper to-moss/60">
         <Logo size={52} />
         <div className="min-w-0"><div className="font-serif font-bold text-xl text-forest-dark leading-tight">James Nutrition</div>
           <div className="text-sm text-muted">{fmt(target)} kcal pro Tag · {state.profile.weightKg} kg · {state.profile.persons} Person(en)</div></div>
@@ -24,22 +24,22 @@ export function MorePage({ go }: { go: (p: string) => void }) {
       <section>
         <h2 className="text-lg text-muted mb-2 px-1">Planen &amp; Kochen</h2>
         <Card className="!p-0 divide-y divide-line overflow-hidden">
-          <MenuRow icon="fridge" label="Kühlschrank" sub={`${(state.pantry ?? []).length} Lebensmittel · Rezepte aus Vorhandenem`} onClick={() => go('kuehlschrank')} />
-          <MenuRow icon="chart" label="Fortschritt" sub="Gewicht, Kalorien, Makros, Verlauf" onClick={() => go('fortschritt')} />
-          <MenuRow icon="food" label="Meine Lebensmittel" sub="Datenbank, eigene Einträge, BLS-Suche" onClick={() => go('lebensmittel')} />
+          <MenuRow icon="fridge" label="Kühlschrank" sub={`${(state.pantry ?? []).length} Zutaten · Rezepte daraus`} onClick={() => go('kuehlschrank')} />
+          <MenuRow icon="chart" label="Fortschritt" sub="Gewicht, Kalorien, Makros" onClick={() => go('fortschritt')} />
+          <MenuRow icon="food" label="Meine Lebensmittel" sub="Datenbank & BLS-Suche" onClick={() => go('lebensmittel')} />
         </Card>
       </section>
       <section>
         <h2 className="text-lg text-muted mb-2 px-1">Profil &amp; Ernährung</h2>
         <Card className="!p-0 divide-y divide-line overflow-hidden">
-          <MenuRow icon="user" label="Profil & Ziele" sub="Alter, Gewicht, Aktivität, Kalorien- und Makroziele" onClick={() => go('einstellungen/profil')} />
+          <MenuRow icon="user" label="Profil & Ziele" sub="Körperdaten, Kalorien- & Makroziele" onClick={() => go('einstellungen/profil')} />
           <MenuRow icon="leaf" label="Ernährungseinstellungen" sub={`${styles}${restr ? ` · ${restr} Allergie(n)/Unverträglichkeit(en)` : ''}`} onClick={() => go('einstellungen/ernaehrung')} />
         </Card>
       </section>
       <section>
         <h2 className="text-lg text-muted mb-2 px-1">App</h2>
         <Card className="!p-0 divide-y divide-line overflow-hidden">
-          <MenuRow icon="spark" label="KI, Server & Geräteabgleich" sub="Anbieter, Verbindung, Sprache, Abgleich" onClick={() => go('einstellungen/server')} />
+          <MenuRow icon="spark" label="KI, Server & Geräteabgleich" sub="Anbieter, Server, Sprache, Sync" onClick={() => go('einstellungen/server')} />
           <MenuRow icon="shield" label="Daten & Datenschutz" sub="Export, Import, alle Daten löschen" onClick={() => go('einstellungen/daten')} />
           <MenuRow icon="settings" label="Alle Einstellungen" onClick={() => go('einstellungen/profil')} />
         </Card>
@@ -64,7 +64,7 @@ export function MorePage({ go }: { go: (p: string) => void }) {
           </Card>
         </section>
       )}
-      <p className="text-xs text-muted text-center pb-2">Version 0.9.7-test · Informations- und Planungshilfe, keine medizinische Beratung.</p>
+      <p className="text-xs text-muted text-center pb-2">Version 0.9.8-test · Informations- und Planungshilfe, keine medizinische Beratung.</p>
     </div>
   )
 }

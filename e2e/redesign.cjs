@@ -91,12 +91,30 @@ const KEY = 'ernaehrungsplan-state-v1'
   const planOverflow = await p.evaluate(() => document.documentElement.scrollWidth); check('Plan: kein horizontaler Überlauf', planOverflow <= 413)
   await p.waitForTimeout(500); const btnH = await p.locator('main button[aria-label="Mahlzeit austauschen"]').first().boundingBox(); check('Plan: Aktions-Buttons ≥ 44 px', btnH && btnH.width >= 44 && btnH.height >= 44)
   check('Plan zeigt 1,70× Portion als Ausnahme mit empfohlenem Bereich (fachliche Abweichung bleibt sichtbar)', /1,70× Portion/.test(await p.locator('main').innerText()) && /empfohlen 0,75–1,5×/.test(await p.locator('main').innerText()))
+  // 0.9.8: Plan-Karten – Aktionsbuttons überlagern weder Portionsangaben noch Text (360 und 412 px), Ausnahme gekennzeichnet
+  for (const w of [360, 412]) {
+    await p.setViewportSize({ width: w, height: 915 }); await p.waitForTimeout(300)
+    const overlap = await p.evaluate(() => {
+      const bad = []; const hit = (a, b) => !(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5)
+      for (const card of document.querySelectorAll('main [class*="rounded"] button[aria-label="Mahlzeit austauschen"]')) {
+        const row = card.parentElement.parentElement; const btns = [...card.parentElement.children].map(b => b.getBoundingClientRect())
+        const txt = [...row.firstElementChild.querySelectorAll('span')].map(e => e.getBoundingClientRect())
+        for (const t of txt) for (const b of btns) if (hit(t, b)) bad.push('Text/Button')
+        for (const b of btns) if (b.right > innerWidth - 8 || b.width < 43) bad.push('Button außerhalb/zu klein')
+      }
+      return bad
+    })
+    check(`Plan-Karten bei ${w} px: keine Überlagerung, Buttons ≥ 44 px und im Viewport`, overlap.length === 0, overlap.join(','))
+  }
+  check('Plan: Ausnahme über 1,5× ist als Badge gekennzeichnet', /Ausnahme über 1,5×|Manuell über Planergrenze/.test(await p.locator('main').innerText()))
+  await p.setViewportSize({ width: 412, height: 915 })
   // Rezepte: unterschiedliche, zur Zutat passende Symbole statt eines Platzhalters
   await p.goto(BASE + '/#/rezepte'); await p.waitForTimeout(300)
+  check('Inkompatible Rezepte nennen den Grund auf der Karte (Passt nicht: …)', (await p.getByText(/Passt nicht: /).count()) > 0)
   check('Rezeptkarten ohne Foto zeigen ein ruhiges Icon statt Emoji-Collage', (await p.locator('main span.drop-shadow-sm').count()) === 0)
   // Berater: dezenter Status mit Details
   await p.locator('nav[aria-label=Hauptnavigation]').getByRole('button', { name: /Ernährungsberater/ }).click(); await p.waitForTimeout(300)
-  const am = p.getByTestId('ai-mode'); const amb = await am.boundingBox(); check('Berater-Status ist ein kleiner Chip (Höhe ≤ 32 px)', amb && amb.height <= 32, JSON.stringify(amb))
+  const am = p.getByTestId('ai-mode'); const amb = await am.boundingBox(); check('Berater-Status ist ein kompakter Chip (Höhe ≤ 44 px) und vollständig sichtbar (nicht abgeschnitten)', amb && amb.height <= 44 && await am.evaluate(e => [...e.querySelectorAll('span')].every(x => x.scrollWidth <= x.clientWidth + 1) && e.getBoundingClientRect().right <= innerWidth) && /Lokal · keine Datenübertragung|Cloud/.test(await am.innerText()), JSON.stringify(amb))
   await am.click(); check('Status-Details nennen Modus/Ursache und Fallback', /Lokaler Berater|Cloud-KI/.test(await p.getByTestId('ai-status-detail').innerText()) && /Engine/.test(await p.getByTestId('ai-status-detail').innerText()))
   await p.getByRole('button', { name: 'Zurück zur App' }).click()
 

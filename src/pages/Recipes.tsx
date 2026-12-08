@@ -45,14 +45,14 @@ export function RecipesPage() {
           const m = recipeMacros(r, ctx.foods, ctx.oils)
           const bad = ctx.rejected.get(r.id)
           return (
-            <Card key={r.id} className="!p-0 overflow-hidden relative">
+            <Card key={r.id} className={`!p-0 overflow-hidden relative ${bad ? 'bg-paper/60' : ''}`}>
               <button className="block w-full text-left" onClick={() => { setOpen(r); setFactor(1) }}>
-                <RecipeHero r={r} className="h-28" />
+                <div className={bad ? 'opacity-60 saturate-50' : ''}><RecipeHero r={r} className="h-28" /></div>
                 <div className="p-3">
                   <div className="font-semibold leading-snug line-clamp-2 min-h-[2.6em]">{r.name}</div>
                   <div className="text-xs text-muted mt-1 tnum">≈ {fmt(m.kcal)} kcal · {fmt(m.protein)} g Eiweiß</div>
                   <div className="text-xs text-muted mt-0.5 inline-flex items-center gap-1"><Icon name="clock" size={13} />{r.minutes} Min.</div>
-                  {bad && <div className="text-xs text-danger mt-1">Passt nicht zu deinen Einstellungen</div>}
+                  {bad && <div className="mt-1.5 flex items-start gap-1 text-[11px] leading-snug text-muted"><Icon name="info" size={13} className="shrink-0 mt-px text-warn" /><span className="line-clamp-2">Passt nicht: {String(bad)}</span></div>}
                 </div>
               </button>
               <button aria-label="Favorit" aria-pressed={!!r.favorite} onClick={() => toggleFav(r.id)} className={`absolute top-2 right-2 h-10 w-10 rounded-full bg-paper/90 grid place-items-center shadow-sm ${r.favorite ? 'text-warn' : 'text-muted'}`}><Icon name="star" size={20} style={r.favorite ? { fill: 'currentColor' } : undefined} /></button>
@@ -63,6 +63,7 @@ export function RecipesPage() {
       {list.length === 0 && <p className="text-center text-muted py-10">Keine Rezepte gefunden.</p>}
       {open && (
         <Sheet title={open.name} onClose={() => setOpen(null)}>
+          {ctx.rejected.get(open.id) && <Notice level="warn">Passt nicht zu deinen Einstellungen: {String(ctx.rejected.get(open.id))}. Der Planer verwendet dieses Rezept nicht.</Notice>}
           <RecipeDetail recipe={state.recipes.find(r => r.id === open.id) ?? open} factor={factor} onFactor={setFactor} />
           <div className="flex gap-2 mt-4"><Btn variant="soft" onClick={() => { setEdit(open); setOpen(null) }}>Bearbeiten</Btn><Btn variant="ghost" onClick={() => del(open)}>Löschen</Btn></div>
         </Sheet>

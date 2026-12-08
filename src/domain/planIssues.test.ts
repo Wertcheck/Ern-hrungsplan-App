@@ -140,4 +140,14 @@ describe('Zusätzliche Mahlzeiten bei hohem Kalorienziel (Planungsoption)', () =
     expect(Math.max(...three.days.flatMap(d => d.meals.map(m => m.factor)))).toBeLessThanOrEqual(1.7 + 1e-9)
     expect(a3.issues.find(i => i.code === 'portion-range')?.level).toBe('warn')   // 3 Mahlzeiten: >20 % außerhalb → Warnung statt stiller Überschreitung
   })
+
+  it('0.9.8: manuell gesetzte Portion über 1,7× wird nie still akzeptiert (Warnung mit Hinweis auf die Planergrenze)', () => {
+    const prefs = defaultPrefs()
+    const plan = generatePlan({ profile: { ...defaultProfile(), kcalMode: 'manual', kcalManual: 2200, mealCount: 3 }, foods: BUILTIN_FOODS, recipes: BUILTIN_RECIPES, prefs, startDate: '2026-11-16', days: 7, seed: 3 })
+    const ctx = buildContext(BUILTIN_FOODS, BUILTIN_RECIPES, prefs)
+    expect(analyzePlan(plan, ctx, 3).issues.some(i => /Planergrenze/.test(i.text))).toBe(false)
+    const edited = { ...plan, days: plan.days.map((d, k) => (k === 0 ? { ...d, meals: d.meals.map((m, j) => (j === 0 ? { ...m, factor: 2.5 } : m)) } : d)) }
+    const w = analyzePlan(edited, ctx, 3).issues.find(i => /Planergrenze/.test(i.text))
+    expect(w?.level).toBe('warn'); expect(w?.text).toMatch(/1,7×/)
+  })
 })

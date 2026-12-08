@@ -53,6 +53,14 @@ Kein Darstellungsfehler. Der Planer (`src/domain/planner.ts`) begrenzt Portionsf
 - **Nicht geändert:** Action Engine, Nutrition Engine, Datenmodelle, Provider, Navigation (sechs Tabs, keine zusätzliche Leiste).
 - **Prüfung:** Unit-Tests, E2E (app/redesign inkl. neuer Layout-Prüfungen/actions/ai/android) und Screenshots in Cloud-Chromium (412×915). **Echter S23-Ultra-Test: offen.**
 
+## Feinschliff 0.9.8
+- **Plan-Karte:** Zeile 1 kcal-Chip + „n× Portion“ (nowrap), rechts drei 44-px-Buttons; Hinweise (Ausnahme über 1,5×, manuell über Planergrenze 1,7×, kleine Portion, Einstellungsverletzung) als eigene Badge-Zeile darunter – nichts überlagert sich (e2e prüft 360 und 412 px).
+- **Portionsregeln:** bevorzugt 0,75–1,5×, Ausnahme bis 1,7× gekennzeichnet; manuell gesetzte Werte über 1,7× erzeugen eine Planwarnung (`analyzePlan`) und rote Kennzeichnung – nie still regulär.
+- **Berater:** Status („Lokal · keine Datenübertragung“ / „Cloud · Anbieter“) vollständig sichtbar (Avatar erst ab 440 px, Text umbrechbar). Container endet exakt über der Navigation, kein durchscheinender Seiteninhalt; Layout bleibt beim Tippen stabil (kein Sprung des Senden-Buttons).
+- **Rezepte:** inkompatible Karten gedimmt, Grund als kleine Info-Zeile; Detailansicht zeigt den vollständigen Grund als Hinweis.
+- **Übersicht/Mehr:** Schnellaktionen niedriger (48 px), Mehr-Untertitel einzeilig, Kopfkarte kompakter.
+- **Prüfung:** Cloud-Chromium 412×915 (Screenshots `/tmp/screens/step4` → `r4`), kein echter S23-Test (**offen**).
+
 ## Offene Punkte und Grenzen (Stand 0.9.3-test)
 - Fotos nur für 15 von 115 Rezepten (Rest: Symbole der Hauptzutaten); gemischte Listen sind bewusst in Kauf genommen, bis weitere Fotos lizenziert geprüft sind.
 - Kühlschrank: nur manuelle Erfassung; keine Kamera-/Bilderkennung.
