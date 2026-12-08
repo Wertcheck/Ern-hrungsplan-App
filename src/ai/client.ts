@@ -40,7 +40,7 @@ export class AiClient {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), this.timeoutMs)
     let res: Response
     try { res = await this.f(`${base}${path}`, { ...init, signal: init.signal ?? ctl.signal, headers: { 'Content-Type': 'application/json', ...this.extraHeaders(), ...(init.headers ?? {}) } }) }
-    catch (e) { throw new AiError((e as Error).name === 'AbortError' ? 'aborted' : 'backend_unreachable', 'Das KI-Backend ist nicht erreichbar (läuft `python -m backend`?). Die restliche App ist nicht betroffen.') }
+    catch (e) { throw new AiError((e as Error).name === 'AbortError' ? 'aborted' : 'backend_unreachable', 'Das KI-Backend ist nicht erreichbar (PC aus, Tailscale getrennt oder Backend gestoppt?). Die restliche App ist nicht betroffen.') }
     finally { clearTimeout(t) }
     if (!res.ok) throw await this.httpError(res)
     return (await res.json()) as T

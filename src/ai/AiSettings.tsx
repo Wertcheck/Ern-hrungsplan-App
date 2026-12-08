@@ -36,7 +36,7 @@ export function AiSettingsCard() {
     <Card>
       <h2 className="text-2xl mb-1">KI-Ernährungsberater</h2>
       <p className="text-sm text-muted mb-3">Optional. Die App funktioniert vollständig ohne KI. Die Kommunikation läuft ausschließlich über deinen eigenen Server (Backend, lokal oder per HTTPS erreichbar); API-Schlüssel stehen nur dort in der <code>.env</code> und werden nie an die Oberfläche geliefert.</p>
-      {ai.statusError && <Notice level="warn">{ai.statusError.message} Starten mit <code>python -m backend</code>.</Notice>}
+      {ai.statusError && <Notice level="warn">{ai.statusError.message} Starten (Windows-PC): <code>scripts\windows\start-private-backend.ps1</code>; Prüfen: <code>status-private-backend.ps1</code>.</Notice>}
       {reachable && s && (
         <div className="space-y-4 mt-3">
           <label className="flex items-center gap-2 font-medium"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={s.enabled} onChange={e => void save({ enabled: e.target.checked })} /> KI aktivieren</label>

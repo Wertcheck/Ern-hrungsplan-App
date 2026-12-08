@@ -5,7 +5,7 @@ Alle Zahlen stammen aus tatsächlich ausgeführten Läufen in der Entwicklungsum
 | Prüfung | Ergebnis | Befehl |
 |---|---|---|
 | TypeScript statisch | 0 Fehler | `npx tsc --noEmit` |
-| Vitest (Domäne, Engine, NLU, Provider, Sync, Sprache, Verbindung, Zurück-Taste) | **434 / 434 bestanden** (pytest 210/210; Browser: app 88/88, actions 15/15, ai 20/20, android 17/17, redesign 61/61) | `npm test` |
+| Vitest (Domäne, Engine, NLU, Provider, Sync, Sprache, Verbindung, Zurück-Taste) | **434 / 434 bestanden** (pytest 211/211; Browser: app 88/88, actions 15/15, ai 20/20, android 17/17, redesign 61/61) | `npm test` |
 | pytest (Backend: Auth, CORS, Sync, STT, Chat, Provider, Kosten, Sicherheit) | **210 / 210 bestanden** | `npm run backend:test` |
 | Browser-Test `app` (Desktop-/Mobil-Emulation, Offline/PWA, Persistenz, Export/Import/Löschen, Profil über Engine) | **88 / 88** | `npm run e2e:app` |
 | Browser-Test `actions` (Beispiel „4.000 kcal“, Rückfrage, Verweigerung, Undo, Mehrfachaktion) | **15 / 15** | `npm run e2e:actions` |
@@ -27,4 +27,4 @@ Alle Zahlen stammen aus tatsächlich ausgeführten Läufen in der Entwicklungsum
 Diese Punkte decken `docs/ABNAHMETEST_S23.md` (Praxistest) und die offenen Punkte in `IMPLEMENTATION_STATUS.md` ab.
 
 ## Nachtrag 0.9.9-test (Berater-Modi, 2026-12-08, tatsächlich ausgeführt)
-Vitest 436/436 (neu: `src/ai/mode.test.ts` für Lokal/Cloud/Fehler, NLU-/Engine-Tests für Profilangaben und Öle), pytest 210/210, E2E ai 25/25 (neu: kurze lokale Antwort, Profilangabe erst nach Bestätigung, Fehlerzustand bei beendetem Backend), app 88/88, redesign 72/72, actions ohne Fehlschlag, `qa:gate` Exit 0. Geräteabnahme M1–M5 offen.
+Vitest 436/436 (neu: `src/ai/mode.test.ts` für Lokal/Cloud/Fehler, NLU-/Engine-Tests für Profilangaben und Öle), pytest 211/211, E2E ai 25/25 (neu: kurze lokale Antwort, Profilangabe erst nach Bestätigung, Fehlerzustand bei beendetem Backend), app 88/88, redesign 72/72, actions ohne Fehlschlag, `qa:gate` Exit 0. Geräteabnahme M1–M5 offen.

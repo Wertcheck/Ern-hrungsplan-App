@@ -24,7 +24,7 @@ backend/.venv/bin/python -m backend                      # 127.0.0.1:8787
 ```
 Erster Schritt danach in der App: Einstellungen → Server-Verbindung → `https://ernaehrung.example.org` + Token; dann „KI aktivieren“ (Einstellungen → KI-Berater), Anbieter/Modell wählen.
 
-## Variante B – Privates Netz (z. B. Tailscale) ohne öffentliche Domain
+## Variante B – Privates Netz (z. B. Tailscale) ohne öffentliche Domain – **Schritt-für-Schritt für den Windows-PC: `PRIVATES_BACKEND_TAILSCALE.md`**
 Backend im Heimnetz/auf einem Rechner, Handy im selben privaten Netz (VPN). HTTPS-Zertifikate liefert das Werkzeug (z. B. `tailscale serve --https=443 8787`, erzeugt eine `*.ts.net`-Adresse). Das ist ein externer Dienst (Konto nötig; für private Nutzung kostenlose Tarife existieren – **Konditionen selbst prüfen**, nicht von mir verifiziert). `NUTRI_ALLOWED_HOSTS` auf den vergebenen Hostnamen setzen.
 
 ## Betrieb

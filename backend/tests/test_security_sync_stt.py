@@ -147,6 +147,20 @@ def test_trusted_host_extension(tmp_path):
     assert c.get("/api/health", headers={"host": "evil.example"}).status_code == 400
 
 
+def test_private_tailnet_profile(tmp_path):
+    """Konfiguration des privaten Betriebs (Windows-PC + Tailscale Serve): Loopback-Bindung, ts.net-Host, Token Pflicht, App-Origin."""
+    tok = "privatetesttokenprivatetesttoken12"
+    c, _ = client(tmp_path, host="127.0.0.1", auth_tokens=f"handy:{tok}", allowed_hosts="mein-pc.tail1234.ts.net,localhost,127.0.0.1", cors_origins="https://localhost")
+    ts = {"host": "mein-pc.tail1234.ts.net"}
+    assert c.get("/api/health", headers=ts).status_code == 200
+    assert c.get("/api/health", headers={"host": "evil.example"}).status_code == 400
+    assert c.get("/api/ai/status", headers=ts).status_code == 401                       # Tailnet allein reicht nicht: Token nötig
+    assert c.get("/api/ai/status", headers={**ts, "Authorization": f"Bearer {tok}x"}).status_code == 401
+    assert c.get("/api/ai/status", headers={**ts, "Authorization": f"Bearer {tok}"}).status_code == 200
+    # Tailscale-Identitätsheader werden NICHT als Anmeldung akzeptiert (nur das Token zählt)
+    assert c.get("/api/ai/status", headers={**ts, "Tailscale-User-Login": "ich@example.org"}).status_code == 401
+
+
 # ------------------------------------------------------------------ Transkription
 def stt_client(tmp_path, **kw):
     kw.setdefault("auth_tokens", "")
