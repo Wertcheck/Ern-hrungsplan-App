@@ -23,7 +23,7 @@ export function scopeFor(text: string): Scope {
   const wk = has(text, /woche|7 tage|wochenplan/), now = has(text, /heute|morgen|gestern|\btag\b/)
   const planish = has(text, /plan|mahlzeit|frühstück|fruehstueck|mittag|abend|snack|zwischenmahlzeit|tausch|ersetz|statt|alternativ|woche|heute|morgen|abwechslung|variier|kalorien|makro|eiweiß|kohlenhydrat|fett/)
   return {
-    body: has(text, /kalorie|gewicht|bmi|abnehm|zunehm|grundumsatz|bedarf|energie|größe|alter|ziel/),
+    body: has(text, /kalorie|gewicht|bmi|abnehm|zunehm|grundumsatz|bedarf|energiebedarf|größe|\balter\b|\bziel/),
     plan: planish,
     planDays: wk ? 7 : now ? 2 : 3,
     recipes: has(text, /tausch|ersetz|statt|alternativ|vorschlag|rezept|idee|anders|schlag.*vor|abwechslung|hinzufüg|ergänz/),

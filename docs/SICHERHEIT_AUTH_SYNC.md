@@ -1,6 +1,6 @@
 # Sicherheit, Authentifizierung, Datenschutz und Synchronisierung (Entwurf)
 
-Stand: 2026-12-06 · Status: **geplant** (nichts davon ist implementiert). Voraussetzung für Umsetzung: Entscheidungen aus `ARCHITEKTUR_PLATTFORM_ANDROID.md` Abschnitt 6 (Hosting, HTTPS, Auth-Verfahren).
+Stand: 2026-12-06 · Status (2026-12-08, per Code-Audit geprüft): **teilweise implementiert** – statische Bearer-Tokens (`NUTRI_AUTH_TOKENS`, kein JWT/Refresh), Snapshot-Sync mit Revision und Konflikt-Dialog, STT mit Audio-Einwilligung. **Abweichungen vom Entwurf unten:** Sync-Daten liegen als Klartext-JSON (Dateirechte 0600), nicht verschlüsselt; Monatslimit und KI-Einstellungen sind global (nur das Rate-Limit gilt je Nutzer); Einwilligungen gelten nur clientseitig (der Server kann sie nicht prüfen); der Geräteabgleich überträgt den gesamten Zustand (inkl. Allergien, Gewicht) und fragt einmalig per Dialog nach; der Chat-Verlauf (bis 12 Nachrichten) geht unabhängig von den Freigabe-Schaltern mit jeder KI-Anfrage mit. Der Rest dieses Dokuments ist der ursprüngliche Entwurf. Voraussetzung für Umsetzung: Entscheidungen aus `ARCHITEKTUR_PLATTFORM_ANDROID.md` Abschnitt 6 (Hosting, HTTPS, Auth-Verfahren).
 
 ## 1. Bedrohungsbild (kurz)
 | Wert | Bedrohung | Maßnahme (Soll) |

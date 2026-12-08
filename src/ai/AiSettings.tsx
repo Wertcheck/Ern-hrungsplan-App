@@ -35,7 +35,7 @@ export function AiSettingsCard() {
   return (
     <Card>
       <h2 className="text-2xl mb-1">KI-Ernährungsberater</h2>
-      <p className="text-sm text-muted mb-3">Optional. Die App funktioniert vollständig ohne KI. Die Kommunikation läuft ausschließlich über dein lokales Backend; API-Schlüssel stehen nur dort in der <code>.env</code> und werden nie an die Oberfläche geliefert.</p>
+      <p className="text-sm text-muted mb-3">Optional. Die App funktioniert vollständig ohne KI. Die Kommunikation läuft ausschließlich über deinen eigenen Server (Backend, lokal oder per HTTPS erreichbar); API-Schlüssel stehen nur dort in der <code>.env</code> und werden nie an die Oberfläche geliefert.</p>
       {ai.statusError && <Notice level="warn">{ai.statusError.message} Starten mit <code>python -m backend</code>.</Notice>}
       {reachable && s && (
         <div className="space-y-4 mt-3">
@@ -97,11 +97,11 @@ export function AiSettingsCard() {
 
       <div className="mt-5 border-t border-sand/70 pt-4 space-y-2">
         <p className="font-medium">Datenfreigabe für die KI</p>
-        <p className="text-xs text-muted">Immer gesendet, damit die KI keine unzulässigen Vorschläge macht: Ernährungsweisen, Allergien/Unverträglichkeiten, Ausschlüsse, Kalorien- und Makroziel. Alles Weitere nur, wenn freigegeben <i>und</i> für die Frage nötig. Im Chat zeigt „Daten“ den genauen Inhalt.</p>
+        <p className="text-xs text-muted">Immer gesendet, damit die KI keine unzulässigen Vorschläge macht: Ernährungsweisen, eigene Regeln, Allergien/Unverträglichkeiten, Ausschlüsse, Ernährungsziel, Kalorien- und Makroziel, Mahlzeiten- und Personenzahl sowie die letzten bis zu 12 Chat-Nachrichten. Alles Weitere nur, wenn freigegeben <i>und</i> für die Frage nötig. Im Chat zeigt „Daten“ den genauen Inhalt.</p>
         {([['plan', 'Ernährungsplan-Ausschnitt und zulässige Rezepte'], ['foodPrefs', 'Lebensmittelpräferenzen und Öle'], ['body', 'Alter, Größe, Gewicht (nur bei Kalorien-/Gewichtsfragen)'], ['shopping', 'Einkaufsliste und Kühlschrank-Inhalt'], ['progress', 'Gewichtsverlauf']] as const).map(([k, l]) => (
           <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={share[k]} onChange={() => setShare(k)} /> {l}</label>
         ))}
-        <label className="flex items-center gap-2 text-sm font-medium pt-1"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={state.ai.consent} onChange={e => update(x => ({ ...x, ai: { ...x.ai, consent: e.target.checked } }))} /> Ich bin mit der Übertragung an den gewählten Anbieter einverstanden</label>
+        <label className="flex items-center gap-2 text-sm font-medium pt-1"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={state.ai.consent} onChange={e => update(x => ({ ...x, ai: { ...x.ai, consent: e.target.checked } }))} /> Ich bin mit der Übertragung an den gewählten Anbieter (bei aktiviertem Ersatzanbieter auch an diesen) einverstanden</label>
         <div className="flex gap-2 pt-1"><Btn variant="ghost" onClick={() => { if (confirm('Gesamten Chatverlauf löschen?')) ai.clearAll() }}>Chatverlauf löschen</Btn></div>
       </div>
     </Card>

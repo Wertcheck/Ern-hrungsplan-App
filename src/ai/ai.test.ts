@@ -315,3 +315,11 @@ describe('Lokaler Berater (ohne KI, offline)', () => {
     expect(ask(mk(), 'Einkaufsliste').text).toMatch(/verschiedene Zutaten/)
   })
 })
+
+describe('scopeFor: Körperdaten nur bei echtem Bedarf', () => {
+  it('„Alternativen“ löst keine Körperdaten aus, „Alter/Kalorien“ schon', () => {
+    expect(scopeFor('Zeig mir Alternativen zum Frühstück').body).toBe(false)
+    expect(scopeFor('Wie hoch ist mein Kalorienbedarf?').body).toBe(true)
+    expect(scopeFor('Welches Alter ist relevant?').body).toBe(true)
+  })
+})

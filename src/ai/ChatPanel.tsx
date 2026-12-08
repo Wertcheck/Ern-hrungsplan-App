@@ -72,7 +72,7 @@ function Consent() {
     <div className="rounded-2xl bg-moss/50 border border-olive/40 p-3.5 text-[13px] leading-snug space-y-1.5">
       <p className="font-semibold">Bevor die Cloud-KI antwortet</p>
       <p>Mit deiner Einwilligung gehen Fragen und ein <b>minimal nötiger Ernährungskontext</b> über dein Backend an OpenAI oder Claude.</p>
-      <details className="text-[13px]"><summary className="cursor-pointer font-semibold text-forest">Was wird gesendet?</summary><div className="mt-1.5"><p>Fragen und der <b>minimal nötige Ernährungskontext</b> (Ernährungsweisen, Allergien/Ausschlüsse, Kalorienziel – und nur bei Bedarf Plan-Ausschnitt, Rezeptnamen usw.) werden über dein lokales Backend an den gewählten Anbieter (OpenAI oder Claude) gesendet. Körperdaten, Einkaufsliste und Gewichtsverlauf nur, wenn du sie unter Einstellungen freigibst. Es werden keine Namen oder Kontaktdaten übertragen.</p></div></details>
+      <details className="text-[13px]"><summary className="cursor-pointer font-semibold text-forest">Was wird gesendet?</summary><div className="mt-1.5"><p>Fragen und der <b>minimal nötige Ernährungskontext</b> (Ernährungsweisen, Allergien/Ausschlüsse, Kalorienziel – und nur bei Bedarf Plan-Ausschnitt, Rezeptnamen usw.) werden über deinen Server (Backend) an den gewählten Anbieter (OpenAI oder Claude) gesendet – bei aktivem Ersatzanbieter im Fehlerfall auch an diesen. Körperdaten, Einkaufsliste und Gewichtsverlauf nur, wenn du sie unter Einstellungen freigibst. <b>Zusätzlich</b> gehen die letzten bis zu 12 Chat-Nachrichten mit (auch frühere Antworten, die Plan- oder Gewichtsangaben enthalten können) sowie bei passenden Fragen Lebensmittelnamen und Nährstoffbilanz. Freitext (eigene Regeln, Ausschlüsse, deine Nachrichten) wird nicht gefiltert – schreibe keine Namen oder Kontaktdaten hinein. Löschen kannst du den Verlauf in den KI-Einstellungen.</p></div></details>
       <p className="text-muted">Ohne Einwilligung antwortet der lokale Berater (ohne KI, ohne Datenübertragung).</p>
       <div className="flex gap-2 pt-1"><Btn onClick={() => update(s => ({ ...s, ai: { ...s.ai, consent: true } }))}>Einverstanden</Btn><Btn variant="ghost" onClick={() => ai.setOpen(true)}>Lokal bleiben</Btn></div>
     </div>
@@ -119,7 +119,7 @@ export function ChatPanel() {
             : kind === 'error'
               ? <><p className="text-danger"><b>Cloud-KI nicht verfügbar:</b> {ai.modeReason}.</p>
                 <p className="text-muted">Du hast die KI-Nutzung freigegeben, aber der Anbieter ist nicht erreichbar oder nicht fertig eingerichtet. Bis dahin antwortet der lokale Berater (ohne KI, ohne Datenübertragung) mit seiner Ernährungs-Engine.</p></>
-              : <><p><b>Lokaler Berater (ohne KI).</b> {ai.modeReason ? `${ai.modeReason}.` : 'Es werden keine Daten übertragen.'}</p>
+              : <><p><b>Lokaler Berater (ohne KI).</b> {ai.modeReason ? `${ai.modeReason}.` : 'Es werden keine Nutzerdaten übertragen.'} Nur die Statusabfrage beim Server (ohne Nutzerdaten) ist möglich.</p>
               <p className="text-muted">Einfache Fragen und Befehle beantwortet die App weiterhin lokal mit ihrer Ernährungs-Engine; Änderungen laufen wie immer über die Engine mit Änderungsprotokoll und Rückgängig.</p></>}
           <button className="text-forest underline min-h-10" onClick={() => { ai.setOpen(false); location.hash = '#/einstellungen/server' }}>KI &amp; Server einstellen</button>
         </div>
@@ -170,7 +170,7 @@ export function ChatPanel() {
           <Notice level="info">{cloud ? `Bei der nächsten Anfrage gehen diese Angaben über dein lokales Backend an ${PROVIDER_LABEL[provider ?? ''] ?? provider}.` : 'Im lokalen Modus wird nichts übertragen. So würde der Kontext bei aktivierter KI aussehen.'} Je nach Frage wird weniger gesendet; Vorschau für den aktuellen Text im Eingabefeld.</Notice>
           <p className="text-sm mt-3"><b>Enthaltene Bereiche:</b> {preview.included.join(', ')}</p>
           <pre className="mt-2 text-xs bg-white/80 border border-sand rounded-2xl p-3 overflow-auto max-h-[50vh]">{preview.json}</pre>
-          <p className="text-xs text-muted mt-2">{preview.chars.toLocaleString('de-DE')} Zeichen. Es werden keine Namen, E-Mail-Adressen oder API-Schlüssel übertragen.</p>
+          <p className="text-xs text-muted mt-2">{preview.chars.toLocaleString('de-DE')} Zeichen. API-Schlüssel werden nie übertragen. Die Vorschau zeigt den Ernährungskontext; der Chatverlauf (bis 12 Nachrichten) kommt zusätzlich dazu. Freitext wird nicht gefiltert.</p>
         </Sheet>
       )}
     </section>

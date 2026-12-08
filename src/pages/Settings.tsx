@@ -67,7 +67,7 @@ export function SettingsPage({ section, go }: { section?: string; go?: (p: strin
       {sec === 'daten' && <>
       <Card>
         <h2 className="text-2xl mb-1">Daten &amp; Datenschutz</h2>
-        <p className="text-sm text-muted mb-3">Alle Daten liegen standardmäßig nur auf diesem Gerät. Nur wenn du oben einen eigenen Server einrichtest, gehen Chat-Anfragen (mit Minimal-Kontext), Sprachaufnahmen (nur mit deiner Einwilligung) und – falls du den Abgleich nutzt – dein Datenstand an diesen Server und die dort eingestellten KI-Anbieter. Keine Konten bei uns, kein Tracking.</p>
+        <p className="text-sm text-muted mb-3">Alle Nutzerdaten liegen standardmäßig nur auf diesem Gerät (nur eine Statusabfrage beim Server ohne Nutzerdaten ist möglich). Nur wenn du oben einen eigenen Server einrichtest, gehen Chat-Anfragen (mit Minimal-Kontext), Sprachaufnahmen (nur mit deiner Einwilligung) und – falls du den Abgleich nutzt – dein Datenstand an diesen Server und die dort eingestellten KI-Anbieter. Keine Konten bei uns, kein Tracking.</p>
         <div className="flex flex-wrap gap-2">
           <Btn variant="soft" onClick={exportData}>Daten exportieren (JSON)</Btn>
           <Btn variant="ghost" onClick={() => file.current?.click()}>Sicherung importieren</Btn>
