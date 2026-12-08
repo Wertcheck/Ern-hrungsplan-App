@@ -234,3 +234,22 @@ describe('Batch, Klassen, Aliase, Undo, Sicherheit', () => {
   })
 })
 function foodUnusableForAllergy(st: AppState) { return cx({ ...st, prefs: { ...st.prefs, restrictions: [{ allergen: 'soja', severity: 'allergy' }] } }).rejected.size >= 0 && !!st.foods.at(-1) && st.foods.at(-1)!.allergenInfoKnown === false }
+
+describe('Datenintegrität (Audit 0.9.10)', () => {
+  it('Makroziele 0/0/0 werden abgelehnt (kein NaN im Plan)', () => {
+    bad(evaluate({ type: 'update_macros', protein_g: 0, carbs_g: 0, fat_g: 0 }, mk(), TODAY), /0 kcal/)
+  })
+  it('Einkaufsliste: Allergen/Ausschluss wird weder per KI noch per Chat-Befehl aufgenommen', () => {
+    const s = mk({ restrictions: [{ allergen: 'erdnuesse', severity: 'allergy' }] as never })
+    bad(evaluate({ type: 'add_shopping_item', name: 'Erdnussmus', amount: '200 g' }, s, TODAY), /Einkaufsliste/)
+    bad(evaluate({ type: 'update_shopping_list', op: 'add', name: 'Erdnussmus' }, s, TODAY), /Einkaufsliste/)
+    ok(evaluate({ type: 'add_shopping_item', name: 'Reiswaffeln', amount: '1 Pck' }, s, TODAY))
+  })
+  it('Öl-/Fett-Ausschluss („Butter: Nein“) gilt auch für Rezepte mit direkter Butter-Zutat', () => {
+    const s = mk({}, st => { st.prefs = { ...st.prefs, oils: { ...st.prefs.oils, excluded: ['butter'] } } })
+    const c = cx(s)
+    const withButter = s.recipes.filter(r => r.ingredients.some(i => i.foodId === 'butter'))
+    expect(withButter.length).toBeGreaterThan(0)
+    expect(withButter.every(r => c.rejected.has(r.id) || !c.eligible.some(e => e.id === r.id))).toBe(true)
+  })
+})

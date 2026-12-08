@@ -10,7 +10,7 @@ import { SLOT_LABEL, STYLE_LABEL } from '../domain/types'
 import { buildContext, dayTotals, effectiveMacroShare, regenerateDays, targetFor } from '../domain/planner'
 import { kcalTarget, ingredientsMacros } from '../domain/nutrition'
 import { profileSchema, foodInputSchema } from '../domain/schemas'
-import { analyzePrefs, foodViolation, recipeViolation } from '../domain/rules'
+import { analyzePrefs, foodViolation, nameViolation, recipeViolation } from '../domain/rules'
 import { getDiet } from '../domain/diets'
 import { aggregate } from '../domain/shopping'
 import { MEAL_CAP_G } from '../domain/plausibility'
@@ -168,6 +168,7 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       const T = kcalTarget(state.profile)
       if (goals) {
         const e = (goals.proteinG ?? 0) * 4 + (goals.carbsG ?? 0) * 4 + (goals.fatG ?? 0) * 9
+        if (!(e > 0)) return no('Die Makroziele ergeben 0 kcal – bitte mindestens ein Ziel über 0 angeben (oder die Makroziele zurücksetzen)')
         if (e > T * 1.25) return no(`Die Makroziele ergeben ${kcal(e)} und übersteigen das Kalorienziel (${kcal(T)}) um mehr als 25 %`)
         if (goals.proteinG && (goals.proteinG * 4) / T > 0.6) return no('Ein Eiweißanteil von über 60 % der Energie wird nicht unterstützt')
       }
@@ -319,7 +320,7 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       const sh = state.shopping
       const man = sh.manual.find(m => normalize(m.name) === nn)
       const food = man ? undefined : findFood(state.foods, name).food
-      if (p.op === 'add') { if (man) return no(`„${man.name}“ steht schon auf der Liste`); return { ok: true, cls: 'A', next: { ...state, shopping: { ...sh, manual: [...sh.manual, { id: `ai-${Date.now().toString(36)}`, name, amount: validateName(p.amount ?? '', 40), checked: false }] } }, preview: { title: 'Zur Einkaufsliste', lines: [`${name}${p.amount ? ` (${p.amount})` : ''}`], warnings: [] } } }
+      if (p.op === 'add') { if (man) return no(`„${man.name}“ steht schon auf der Liste`); { const v = nameViolation(name, state.foods, state.prefs); if (v) return no(`Nicht auf die Einkaufsliste: ${v}`) } return { ok: true, cls: 'A', next: { ...state, shopping: { ...sh, manual: [...sh.manual, { id: `ai-${Date.now().toString(36)}`, name, amount: validateName(p.amount ?? '', 40), checked: false }] } }, preview: { title: 'Zur Einkaufsliste', lines: [`${name}${p.amount ? ` (${p.amount})` : ''}`], warnings: [] } } }
       if (!man && !food) return no(`„${name}“ steht nicht auf der Einkaufsliste`)
       if (p.op === 'remove') return { ok: true, cls: 'A', next: { ...state, shopping: man ? { ...sh, manual: sh.manual.filter(m => m.id !== man.id) } : { ...sh, removed: [...new Set([...sh.removed, food!.id])] } }, preview: { title: 'Von der Einkaufsliste', lines: [`${man?.name ?? food!.name} entfernt`], warnings: [] } }
       const on = p.op === 'check'

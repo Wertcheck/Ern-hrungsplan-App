@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../store'
 import { Btn, PageTitle, fmt, inputCls, cx } from '../ui/kit'
 import { buildShoppingList } from '../domain/shopping'
+import { nameViolation } from '../domain/rules'
 import { CATEGORY_LABEL } from '../domain/types'
 import { CAT_EMOJI } from '../ui/kit'
 import { Icon } from '../ui/Icon'
@@ -23,6 +24,8 @@ export function ShoppingPage() {
   const addManual = () => {
     const n = name.trim()
     if (!n) return
+    const v = nameViolation(n, state.foods, state.prefs)
+    if (v && !confirm(`Achtung: ${v}.\n\nTrotzdem auf die Liste setzen?`)) return
     update(s => ({ ...s, shopping: { ...s.shopping, manual: [...s.shopping.manual, { id: `man-${Date.now().toString(36)}`, name: n, amount: amount.trim(), checked: false }] } }))
     setName(''); setAmount('')
   }

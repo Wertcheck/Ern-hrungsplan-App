@@ -275,6 +275,7 @@ export function effectiveMacroShare(goals: MacroGoals | undefined, styles: strin
   const out = { ...base, ...set } as MacroShare
   for (const k of missing) out[k] = (rest * base[k]) / baseSum
   const sum = out.protein + out.carbs + out.fat
+  if (!(sum > 0)) return undefined
   return { protein: (out.protein * 100) / sum, carbs: (out.carbs * 100) / sum, fat: (out.fat * 100) / sum }
 }
 

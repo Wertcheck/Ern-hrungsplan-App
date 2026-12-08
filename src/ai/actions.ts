@@ -11,7 +11,7 @@ import { SLOT_LABEL } from '../domain/types'
 import { addMeal, removeMeal, setFactor, swapMeal } from '../domain/planops'
 import { FACTOR_MIN, buildContext, dayTotals, factorFor, type PlanContext } from '../domain/planner'
 import { MEAL_CAP_G } from '../domain/plausibility'
-import { foodViolation, recipeViolation } from '../domain/rules'
+import { foodViolation, nameViolation, recipeViolation } from '../domain/rules'
 import { ingredientsMacros, mealMacros, recipeMacros } from '../domain/nutrition'
 import { normalize } from '../domain/bls'
 import type { Proposal } from './types'
@@ -158,6 +158,7 @@ export function validateProposal(raw: unknown, state: AppState, ctx: PlanContext
       const name = clean(p.name, 80), amount = clean(p.amount ?? '', 40)
       if (!name) return no('Produktname fehlt')
       if (state.shopping.manual.some(m => normalize(m.name) === normalize(name))) return no(`„${name}“ steht schon auf der Liste`)
+      { const v = nameViolation(name, state.foods, state.prefs); if (v) return no(`Nicht auf die Einkaufsliste: ${v}`) }
       return { ok: true, normalized: { kind: 'shopping', name, amount }, preview: { title: 'Zur Einkaufsliste', lines: [`${name}${amount ? ` (${amount})` : ''}`], warnings: [] } }
     }
   }

@@ -17,6 +17,14 @@ export function ruleViolation(rule: CustomRule, f: Food): string | null {
   return null
 }
 
+/** Prüft einen frei eingegebenen Produktnamen (Einkaufsliste): passende Lebensmittel (Name enthält/ist enthalten) und Freitext-Ausschlüsse. */
+export function nameViolation(name: string, foods: Food[], prefs: Preferences): string | null {
+  const n = norm(name.trim()); if (!n) return null
+  for (const t of prefs.customExclusions) { const x = norm(t.trim()); if (x && n.includes(x)) return `„${name}“ entspricht dem Ausschluss „${t}“` }
+  const f = foods.find(x => { const fn = norm(x.name); return fn === n || (n.length >= 4 && fn.length >= 4 && (fn.includes(n) || n.includes(fn))) })
+  return f ? foodViolation(f, prefs) : null
+}
+
 /** Gibt den Grund zurück, warum ein Lebensmittel nicht erlaubt ist, sonst null. Allergien haben stets Vorrang. */
 export function foodViolation(food: Food, prefs: Preferences): string | null {
   for (const r of prefs.restrictions) {
@@ -28,6 +36,7 @@ export function foodViolation(food: Food, prefs: Preferences): string | null {
     } else if (food.allergens.includes(r.allergen)) return `${food.name} enthält ${label} (Unverträglichkeit)`
   }
   if (prefs.excludedFoods.includes(food.id)) return `${food.name} ist ausgeschlossen`
+  if (prefs.oils?.excluded?.includes(food.id)) return `${food.name} ist in den Öl-/Fett-Einstellungen ausgeschlossen`
   const nm = norm(food.name)
   for (const term of prefs.customExclusions) {
     const t = norm(term.trim())
