@@ -97,7 +97,7 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
     check('Profil: Vorschau zeigt Engine-Ergebnis (Kalorienziel dauerhaft)', (await p.getByRole('dialog').innerText()).includes('Kalorienziel dauerhaft'))
     await p.getByRole('button', { name: 'Übernehmen' }).click(); await p.waitForFunction(() => JSON.parse(localStorage.getItem('ernaehrungsplan-state-v1')).profile.kcalManual === 1900)
     const afterKcal = await st(p); check('Kalorienziel manuell gespeichert, Plan ab heute angepasst, Protokolleintrag vorhanden', afterKcal.profile.kcalManual === 1900 && afterKcal.plan.kcalTarget === 1900 && afterKcal.changeLog.length >= 1)
-    await p.getByLabel('Eiweiß (g/Tag)').fill('150'); await p.getByRole('button', { name: 'Makroziele prüfen' }).click(); await p.getByRole('dialog', { name: 'Makroziele prüfen' }).waitFor(); await p.getByRole('button', { name: 'Übernehmen' }).click()
+    await p.getByLabel('Eiweiß (g)').fill('150'); await p.getByRole('button', { name: 'Makroziele prüfen' }).click(); await p.getByRole('dialog', { name: 'Makroziele prüfen' }).waitFor(); await p.getByRole('button', { name: 'Übernehmen' }).click()
     await p.waitForFunction(() => JSON.parse(localStorage.getItem('ernaehrungsplan-state-v1')).profile.macroGoals?.proteinG === 150)
     check('Makroziel Eiweiß 150 g über die Engine gespeichert, Plan-Makroanteile gesetzt', (await st(p)).plan.macroShare !== undefined)
     await p.getByRole('button', { name: 'Rückgängig' }).first().click(); await p.waitForFunction(() => !JSON.parse(localStorage.getItem('ernaehrungsplan-state-v1')).profile.macroGoals)

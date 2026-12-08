@@ -99,14 +99,16 @@ export function PlanPage() {
                   <Card key={m.id} className={cx('rise !p-3', bad && 'border-danger/50')}>
                     <button className="flex gap-3 items-center text-left w-full min-w-0" onClick={() => setOpen({ date: day.date, id: m.id })}>
                       <RecipeThumb r={r} size={56} />
-                      <div className="min-w-0">
-                        <div className="text-xs text-forest font-semibold uppercase tracking-wide">{SLOT_LABEL[m.slot]}</div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2"><span className="text-xs text-forest font-semibold uppercase tracking-wide">{SLOT_LABEL[m.slot]}</span>
+                          <span className="rounded-full bg-moss px-2.5 py-0.5 text-sm font-medium text-forest-dark whitespace-nowrap tnum">≈ {fmt(mealKcal(m))} kcal</span></div>
                         <div className="font-semibold leading-snug break-words">{r.name}</div>
+                        <div className="text-xs text-muted truncate">{r.ingredients.slice(0, 4).map(i => ctx.foods.get(i.foodId)?.name.replace(/ \(.*$/, '')).filter(Boolean).join(', ')}</div>
                       </div>
+                      <Icon name="chevronRight" size={18} className="text-muted shrink-0" />
                     </button>
                     <div className="flex gap-2 mt-1.5 items-center justify-between">
-                      <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1"><span className="rounded-full bg-moss px-2.5 py-0.5 text-sm font-medium text-forest-dark whitespace-nowrap tnum">≈ {fmt(mealKcal(m))} kcal</span>
-                      <span className="text-xs text-muted whitespace-nowrap tnum">{fmt(m.factor, 2)}× Portion</span></div>
+                      <span className="text-xs text-muted whitespace-nowrap tnum">{fmt(m.factor, 2)}× Portion</span>
                       <div className="flex gap-1.5 shrink-0">
                       <button title="Gegessen" aria-label="Als gegessen markieren" aria-pressed={!!state.eaten[m.id]} onClick={() => update(s => ({ ...s, eaten: { ...s.eaten, [m.id]: !s.eaten[m.id] } }))} className={cx('h-11 w-11 rounded-full border grid place-items-center', state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'border-sand bg-paper text-forest')}><Icon name="check" size={18} /></button>
                       <button title="Austauschen" aria-label="Mahlzeit austauschen" onClick={() => setSwap({ date: day.date, id: m.id })} className="h-11 w-11 rounded-full border border-sand bg-paper text-forest grid place-items-center"><Icon name="refresh" size={18} /></button>

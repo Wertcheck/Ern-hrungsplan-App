@@ -9,7 +9,7 @@ fs.mkdirSync(OUT, { recursive: true })
   await p.goto(BASE + '/'); for (let i = 0; i < 2; i++) await p.getByRole('button', { name: /Weiter/ }).click()
   await p.getByRole('button', { name: /Fertig/ }).click(); await p.getByRole('button', { name: /Plan erstellen/ }).click(); await p.waitForSelector('[data-testid=day-kcal]')
   const shot = async (name, full = false) => { await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}/${name}.png`, fullPage: full }) }
-  for (const [name, hash] of [['uebersicht', '#/uebersicht'], ['plan', '#/plan'], ['rezepte', '#/rezepte'], ['einkauf', '#/einkauf'], ['mehr', '#/mehr'], ['fortschritt', '#/fortschritt'], ['kuehlschrank', '#/kuehlschrank']]) {
+  for (const [name, hash] of [['uebersicht', '#/uebersicht'], ['plan', '#/plan'], ['rezepte', '#/rezepte'], ['einkauf', '#/einkauf'], ['mehr', '#/mehr'], ['fortschritt', '#/fortschritt'], ['kuehlschrank', '#/kuehlschrank'], ['lebensmittel', '#/lebensmittel'], ['einst-profil', '#/einstellungen/profil'], ['einst-ernaehrung', '#/einstellungen/ernaehrung'], ['einst-server', '#/einstellungen/server'], ['einst-daten', '#/einstellungen/daten']]) {
     await p.goto(BASE + '/' + hash); await p.waitForTimeout(300); await shot(name)
   }
   await p.goto(BASE + '/#/rezepte'); await p.waitForTimeout(300)

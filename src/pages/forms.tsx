@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store'
-import { Btn, Card, Chip, Field, NumInput, Notice, inputCls, cx, fmt } from '../ui/kit'
+import { Btn, Card, Chip, Field, InfoTip, NumInput, Notice, inputCls, cx, fmt } from '../ui/kit'
 import { macroCommands, macroEnergy, profileCommands, type EngineCommand, type MacroDraft } from '../ai/profileCommands'
 import { undo as engineUndo } from '../ai/engine'
 import { lastUndoable } from '../domain/changelog'
@@ -35,7 +35,7 @@ function ProfileFields({ p, set }: { p: Profile; set: (patch: Partial<Profile>) 
         <Field label="Zielgewicht (optional)" error={err.targetWeightKg}><NumInput value={p.targetWeightKg} onChange={v => set({ targetWeightKg: v })} step={0.1} /></Field>
       </div>
       <div className="grid sm:grid-cols-2 gap-3">
-        <Field label="Geschlecht" hint="Nur für die Schätzung des Grundumsatzes.">
+        <Field label="Geschlecht" hint="Nur für den Grundumsatz.">
           <select className={inputCls} value={p.sex} onChange={e => set({ sex: e.target.value as Profile['sex'] })}>
             <option value="f">weiblich</option><option value="m">männlich</option><option value="d">divers / keine Angabe</option>
           </select>
@@ -50,16 +50,16 @@ function ProfileFields({ p, set }: { p: Profile; set: (patch: Partial<Profile>) 
             {Object.entries(GOAL_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
-        <Field label="Mahlzeiten pro Tag" hint="3 Hauptmahlzeiten, optional 1–2 Zwischenmahlzeiten">
+        <Field label="Mahlzeiten pro Tag">
           <select className={inputCls} value={p.mealCount} onChange={e => set({ mealCount: Number(e.target.value) as 3 | 4 | 5 })}>
             <option value={3}>3 (ohne Snack)</option><option value={4}>4 (1 Snack)</option><option value={5}>5 (2 Snacks)</option>
           </select>
         </Field>
         <label className="col-span-full flex items-start gap-3 min-h-11 py-1 text-sm text-ink">
           <input type="checkbox" className="mt-0.5 h-5 w-5 accent-forest shrink-0" checked={p.extraMeals !== false} onChange={e => set({ extraMeals: e.target.checked })} />
-          <span>Zwischenmahlzeiten bei hohem Kalorienziel ergänzen<span className="block text-xs text-muted">Wenn dein Ziel mit {p.mealCount} Mahlzeiten nur über sehr große Portionen erreichbar wäre, plant James Snacks dazu. Der Plan weist darauf hin.</span></span>
+          <span>Zwischenmahlzeiten bei hohem Kalorienziel ergänzen<span className="block text-xs text-muted">Nur wenn das Ziel sonst sehr große Portionen bräuchte.</span></span>
         </label>
-        <Field label="Personen" hint="Einkaufsmengen und Rezepte werden für diese Anzahl berechnet."><NumInput value={p.persons} onChange={v => set({ persons: v ?? 1 })} min={1} max={10} /></Field>
+        <Field label="Personen"><NumInput value={p.persons} onChange={v => set({ persons: v ?? 1 })} min={1} max={10} /></Field>
       </div>
 
       <Card className="!bg-moss/40">
@@ -69,7 +69,7 @@ function ProfileFields({ p, set }: { p: Profile; set: (patch: Partial<Profile>) 
         </div>
         {p.kcalMode === 'manual' ? (
           <>
-          <Field label="Tägliches Kalorienziel (kcal)" error={err.kcalManual} hint="Zulässig: 1.200 – 4.500 kcal. Bei sehr niedrigen oder hohen Werten kann der Plan das Ziel ggf. nicht exakt erreichen.">
+          <Field label="Tägliches Kalorienziel (kcal)" error={err.kcalManual} hint="Zulässig: 1.200 – 4.500 kcal">
             <NumInput value={p.kcalManual} onChange={v => set({ kcalManual: v ?? NaN })} step={50} min={1200} max={4500} />
           </Field>
           {valid && Number.isFinite(p.kcalManual) && <p className="text-sm text-muted mt-2" data-testid="kcal-manual-info">Manuell festgelegt – wird <b>nicht</b> aus Körperdaten berechnet. Zum Vergleich: geschätzter Bedarf für dein Profil {fmt(est.target)} kcal ({p.kcalManual >= est.target ? '+' : '−'}{fmt(Math.abs(Math.round(p.kcalManual - est.target)))} kcal Unterschied).</p>}
@@ -155,11 +155,11 @@ function MacroGoalsCard() {
   return (
     <Card className="!bg-moss/40">
       <h3 className="text-lg font-semibold mb-1">Makroziele (optional)</h3>
-      <p className="text-sm text-muted mb-3">Lege Gramm pro Tag fest. Nicht ausgefüllte Werte folgen deiner Ernährungsweise. Bei Änderung wird der Plan ab heute neu berechnet (vergangene Tage bleiben unverändert).</p>
+      <p className="text-sm text-muted mb-3">Gramm pro Tag; leere Felder folgen deiner Ernährungsweise. Änderungen gelten ab heute.</p>
       <div className="grid grid-cols-3 gap-3">
-        <Field label="Eiweiß (g/Tag)"><NumInput value={d.proteinG} onChange={v => set({ proteinG: v })} min={0} max={600} /></Field>
-        <Field label="Kohlenhydrate (g/Tag)"><NumInput value={d.carbsG} onChange={v => set({ carbsG: v })} min={0} max={1000} /></Field>
-        <Field label="Fett (g/Tag)"><NumInput value={d.fatG} onChange={v => set({ fatG: v })} min={0} max={500} /></Field>
+        <Field label="Eiweiß (g)"><NumInput value={d.proteinG} onChange={v => set({ proteinG: v })} min={0} max={600} /></Field>
+        <Field label="Kohlenh. (g)"><NumInput value={d.carbsG} onChange={v => set({ carbsG: v })} min={0} max={1000} /></Field>
+        <Field label="Fett (g)"><NumInput value={d.fatG} onChange={v => set({ fatG: v })} min={0} max={500} /></Field>
       </div>
       {any && !bad && (
         <p className="text-sm mt-3" data-testid="macro-energy">Energie aus diesen Zielen: <b>{fmt(sum)} kcal</b>{target > 0 && <> ({fmt((sum / target) * 100)} % deines Kalorienziels von {fmt(target)} kcal)</>}. Verbindlich prüft und rechnet die Ernährungs-Engine.</p>
@@ -195,7 +195,7 @@ export function StyleForm() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">{list.map(d => <Chip key={d.id} active={styles.includes(d.id as Style)} onClick={() => toggle(d.id as Style)} title={d.summary}>{d.label}</Chip>)}</div>
-      <p className="text-xs text-muted">Mehrere kompatible Weisen können kombiniert werden. Alle Weisen sind gleichrangig; die App bewertet keine Ernährungsweise als medizinisch überlegen. Ein Wechsel ist jederzeit möglich – ein bestehender Plan wird dann auf Regelverstöße geprüft.</p>
+      <InfoTip label="Hinweis zu Ernährungsweisen">Kompatible Weisen lassen sich kombinieren. Alle sind gleichrangig; die App bewertet keine Weise als medizinisch überlegen. Bei einem Wechsel wird der Plan auf Regelverstöße geprüft.</InfoTip>
       {a.conflicts.map(c => <Notice key={c} level="error">Widerspruch: {c} Ein Plan kann so nicht erstellt werden.</Notice>)}
       {a.tensions.map(c => <Notice key={c} level="warn">{c}</Notice>)}
       {a.infos.map(c => <Notice key={c} level="info">{c}</Notice>)}
@@ -232,7 +232,7 @@ export function RulesForm() {
   const valid = parsed.success && (numeric ? Number(val) > 0 && Number(val) <= 100 : val.trim().length > 0)
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted">Eigene Regeln werden zusätzlich zu den Ernährungsweisen als feste Bedingungen angewendet (Allergien haben stets Vorrang und können dadurch nicht gelockert werden).</p>
+      <p className="text-sm text-muted">Zusätzliche feste Bedingungen. Allergien haben stets Vorrang.</p>
       <ul className="space-y-1.5">
         {rules.map(r => (
           <li key={r.id} className="flex items-center gap-2 rounded-2xl bg-white/70 border border-sand/70 px-3 py-2 text-sm">
@@ -346,7 +346,7 @@ export function OilForm() {
         {sel('warm', 'Für warme Zubereitung', f => f.oil!.warmOk, 'Braten, Backen, Dünsten')}
         {sel('cold', 'Für kalte Zubereitung', f => f.oil!.coldOk, 'Salate, Dips, Dressings')}
       </div>
-      <p className="text-xs text-muted">Öle und Fette werden bei allen Kalorien- und Nährwertberechnungen vollständig berücksichtigt (1 EL ≈ 10 g ≈ 88 kcal).</p>
+      <p className="text-xs text-muted">Öle zählen voll mit (1 EL ≈ 10 g ≈ 88 kcal).</p>
     </div>
   )
 }

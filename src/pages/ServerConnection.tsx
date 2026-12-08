@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Btn, Card, Field, Notice, inputCls } from '../ui/kit'
+import { Btn, Card, Field, InfoTip, Notice, inputCls } from '../ui/kit'
 import { useAi } from '../ai/AiProvider'
 import { useStore } from '../store'
 import { AiError } from '../ai/client'
@@ -45,10 +45,10 @@ export function ServerConnectionCard() {
   return (
     <Card>
       <h2 className="text-2xl mb-1">Server-Verbindung</h2>
-      <p className="text-sm text-muted mb-3">Für Cloud-KI, Sprachsteuerung und Geräteabgleich nutzt die App deinen eigenen Server (Backend) über HTTPS. KI-Schlüssel liegen ausschließlich dort, nie in der App. Ohne Server funktionieren Planung, Rezepte, Einkaufsliste, Fortschritt und Regel-Befehle vollständig lokal.</p>
+      <p className="text-sm text-muted mb-3">Optional: eigener Server für Cloud-KI, Sprache und Abgleich. Ohne Server läuft alles lokal.</p>
       <div className="space-y-3">
-        <Field label="Server-Adresse" hint="Beispiel: https://ernaehrung.meinserver.de – nur HTTPS (http nur für localhost)."><input className={inputCls} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="https://…" value={url} onChange={e => setUrl(e.target.value)} /></Field>
-        <Field label="Zugangs-Token" hint={conn.token ? `Ein Token ist gespeichert (${isHardwareBacked() ? 'verschlüsselt im Android-Schlüsselspeicher' : 'im Browser-Speicher – weniger geschützt'}). Leer lassen, um es zu behalten.` : 'Das Token erzeugst du auf dem Server (siehe Betriebsanleitung).'}>
+        <Field label="Server-Adresse" hint="Nur HTTPS (http nur für localhost)."><input className={inputCls} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="https://…" value={url} onChange={e => setUrl(e.target.value)} /></Field>
+        <Field label="Zugangs-Token" hint={conn.token ? `Ein Token ist gespeichert (${isHardwareBacked() ? 'verschlüsselt im Android-Schlüsselspeicher' : 'im Browser-Speicher – weniger geschützt'}). Leer lassen, um es zu behalten.` : 'Token vom Server (siehe Betriebsanleitung).'}>
           <input className={inputCls} type="password" autoComplete="off" autoCapitalize="off" spellCheck={false} value={token} onChange={e => setToken(e.target.value)} placeholder={conn.token ? '••••••••••••' : 'Token einfügen'} />
         </Field>
         {msg && <Notice level={msg.level}>{msg.text}</Notice>}
@@ -56,8 +56,8 @@ export function ServerConnectionCard() {
           <Btn onClick={() => void save()} disabled={busy}>{busy ? 'Prüfe …' : 'Speichern & testen'}</Btn>
           {(conn.baseUrl || conn.token) && <Btn variant="ghost" onClick={() => void clear()} disabled={busy}>Verbindung entfernen</Btn>}
         </div>
-        <label className="flex items-start gap-2 text-sm min-h-11"><input type="checkbox" className="mt-1" checked={!!state.ai.voiceConsent} onChange={e => update(s => ({ ...s, ai: { ...s.ai, voiceConsent: e.target.checked } }))} /><span><b>Spracheingabe erlauben</b> – Mikrofon-Aufnahmen (nur bei gedrückter Taste) werden zur Texterkennung an den Server gesendet. Jederzeit widerrufbar.</span></label>
-        <p className="text-xs text-muted">Übertragen werden nur Chat-Anfragen mit dem von dir freigegebenen Minimal-Kontext (siehe KI-Einstellungen), Audio nur nach ausdrücklicher Einwilligung und – falls aktiviert – dein gesamter Datenstand (inkl. Allergien und Gewichtsverlauf) beim Geräteabgleich. Beim Start fragt die App den Server außerdem nach seinem Status (ohne Nutzerdaten).</p>
+        <label className="flex items-start gap-2 text-sm min-h-11"><input type="checkbox" className="mt-1" checked={!!state.ai.voiceConsent} onChange={e => update(s => ({ ...s, ai: { ...s.ai, voiceConsent: e.target.checked } }))} /><span><b>Spracheingabe erlauben</b> – Aufnahmen (nur bei gedrückter Taste) gehen zur Texterkennung an den Server. Widerrufbar.</span></label>
+        <InfoTip label="Was wird übertragen?">Übertragen werden nur Chat-Anfragen mit dem von dir freigegebenen Minimal-Kontext (siehe KI-Einstellungen), Audio nur nach ausdrücklicher Einwilligung und – falls aktiviert – dein gesamter Datenstand (inkl. Allergien und Gewichtsverlauf) beim Geräteabgleich. Beim Start fragt die App den Server außerdem nach seinem Status (ohne Nutzerdaten). KI-Schlüssel liegen ausschließlich auf dem Server, nie in der App.</InfoTip>
       </div>
     </Card>
   )
