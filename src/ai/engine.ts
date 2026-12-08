@@ -234,8 +234,16 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       else if (p.preference === 'not_preferred') { np = { ...pr, preferredFoods: ex(pr.preferredFoods, food.id) }; msg = 'nicht mehr bevorzugt' }
       else if (p.preference === 'excluded') { np = { ...pr, excludedFoods: add(pr.excludedFoods, food.id), preferredFoods: ex(pr.preferredFoods, food.id), favoriteFoods: ex(pr.favoriteFoods, food.id) }; msg = 'ausgeschlossen' }
       else { np = { ...pr, excludedFoods: ex(pr.excludedFoods, food.id) }; msg = 'wieder erlaubt' }
+      if (food.category === 'oele') {
+        const o = np.oils, rmO = (a: string[]) => a.filter(x => x !== food.id)
+        if (p.preference === 'preferred') np = { ...np, oils: { ...o, preferred: o.preferred.includes(food.id) ? o.preferred : [...o.preferred, food.id], excluded: rmO(o.excluded) } }
+        else if (p.preference === 'not_preferred') np = { ...np, oils: { ...o, preferred: rmO(o.preferred), main: o.main === food.id ? null : o.main } }
+        else if (p.preference === 'excluded') np = { ...np, oils: { ...o, excluded: o.excluded.includes(food.id) ? o.excluded : [...o.excluded, food.id], preferred: rmO(o.preferred), main: o.main === food.id ? null : o.main } }
+        else if (p.preference === 'allowed') np = { ...np, oils: { ...o, excluded: rmO(o.excluded) } }
+      }
       if (JSON.stringify(np) === JSON.stringify(pr)) return no(`${food.name} hat diese Einstellung bereits`)
-      const warnings = p.preference === 'excluded' && plan ? ['Ein bestehender Plan wird auf Verstöße geprüft; zum Anwenden den Plan neu berechnen'] : []
+      const warnings: string[] = p.preference === 'excluded' && plan ? ['Ein bestehender Plan wird auf Verstöße geprüft; zum Anwenden den Plan neu berechnen'] : []
+      if (p.preference === 'preferred' || p.preference === 'favorite') { const v = foodViolation(food, pr); if (v) warnings.push(`Achtung: ${v} – wird trotz Präferenz nie geplant (Sicherheitsregel hat Vorrang)`) }
       if (p.preference === 'allowed') { const v = foodViolation(food, { ...np }); if (v) return no(`Bleibt weiterhin gesperrt: ${v}`) }
       return { ok: true, cls: classOf(p), next: { ...state, prefs: np }, preview: { title: 'Lebensmittel-Einstellung', lines: [`${food.name}: ${msg}`], warnings } }
     }

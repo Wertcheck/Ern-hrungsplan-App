@@ -185,3 +185,39 @@ describe('Kühlschrank-Befehle (Regeln)', () => {
     const bad = evaluateBatch(only('Ich habe Zauberpulver im Kühlschrank'), state, TODAY); expect(bad.ok).toBe(false)
   })
 })
+
+describe('Persönliche Präferenz-Angaben (Bestätigung nötig)', () => {
+  it('„Erdnussöl und Olivenöl sind meine präferierten Öle“ → 2 Präferenzen, confirm', () => {
+    const r = P('Erdnussöl und Olivenöl sind meine präferierten Öle')
+    expect(r.kind).toBe('commands')
+    if (r.kind !== 'commands') return
+    expect(r.confirm).toBe(true)
+    expect(r.commands.map(c => (c as unknown as { food_name: string }).food_name)).toEqual(['Erdnussöl', 'Olivenöl (nativ extra)'])
+    expect(r.commands.every(c => (c as unknown as { preference: string }).preference === 'preferred')).toBe(true)
+  })
+  it('„Ich esse gerne Skyr“ und unbekanntes Lebensmittel', () => {
+    const r = P('Ich esse gerne Skyr')
+    expect(r.kind === 'commands' && r.confirm).toBe(true)
+    const u = P('Zauberpulver ist mein bevorzugtes Lebensmittel')
+    expect(u.kind).toBe('clarify')
+  })
+  it('Engine: Öl-Präferenz landet in prefs.oils.preferred und beeinflusst die Ölwahl', () => {
+    const r = P('Erdnussöl und Olivenöl sind meine präferierten Öle')
+    if (r.kind !== 'commands') throw new Error('x')
+    const b = evaluateBatch(r.commands, state, TODAY)
+    expect(b.ok).toBe(true)
+    if (!b.ok) return
+    const next = b.items.reduce((s, i) => (i.ev.ok ? (i.ev as { next: AppState }).next : s), state)
+    expect(next.prefs.oils.preferred.length).toBeGreaterThanOrEqual(2)
+    expect(next.prefs.preferredFoods.length).toBeGreaterThanOrEqual(2)
+  })
+  it('Randfälle: Teilsätze/Verneinung werden nicht still verkürzt gespeichert', () => {
+    expect(P('Ich esse gerne Müsli ohne Milch').kind).not.toBe('commands')
+  })
+  it('Allergiker: Allergen wird nicht als Präferenz gespeichert', () => {
+    const s2 = JSON.parse(JSON.stringify(state)) as AppState; s2.prefs.restrictions = [{ allergen: 'erdnuesse', severity: 'allergy' }] as never
+    const r = parseCommands('Erdnussöl ist mein bevorzugtes Öl', { state: s2, today: TODAY })
+    expect(r.kind).toBe('commands')
+    if (r.kind === 'commands') { const b = evaluateBatch(r.commands, s2, TODAY); expect(JSON.stringify(b)).toMatch(/nie geplant/) }
+  })
+})

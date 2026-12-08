@@ -69,3 +69,10 @@ Kein Darstellungsfehler. Der Planer (`src/domain/planner.ts`) begrenzt Portionsf
 - Dialoge (`Sheet`): Fokus-Trap und Fokus-Rückgabe (e2e geprüft). Kontraste rechnerisch geprüft (WCAG AA ≥ 4,5:1); Warn- und Mutedfarbe dafür abgedunkelt.
 - Nicht auf dem echten S23 Ultra getestet; echte OpenAI/Anthropic-Aufrufe nicht ausgeführt (nur Test-Anbieter).
 - Pantry-Inhalt geht an die KI nur mit Freigabe „Einkaufsliste und Kühlschrank-Inhalt“.
+
+## Berater-Betriebszustände (0.9.9)
+Drei getrennte, nie vermischte Zustände (Quelle: `deriveAiMode` in `src/ai/mode.ts`):
+- **Lokal** (Punkt olivgrün, „Lokal · keine Datenübertragung“): bewusst – KI-Nutzung nicht bestätigt oder in den Einstellungen aus. Kein Fehler.
+- **Cloud** (Punkt grün, „Cloud · Anbieter“): Einwilligung, Backend erreichbar, Schlüssel + Modell vorhanden, Limit nicht erreicht.
+- **Fehler** (Punkt/Text rot, „Cloud-KI nicht verfügbar · Grund“, Banner mit „Prüfen“): Einwilligung vorhanden, aber Backend/Anbieter nicht nutzbar. Der lokale Berater antwortet als Ersatz und sagt das in der Antwort.
+Persönliche Angaben (z. B. bevorzugte Öle) erzeugen eine Bestätigungskarte; erst „Bestätigen“ speichert (mit Änderungsprotokoll und Rückgängig).

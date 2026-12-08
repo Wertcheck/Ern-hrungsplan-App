@@ -90,7 +90,7 @@ export function ChatPanel() {
   const submit = () => { const t = input.trim(); if (!t) return; setInput(''); void ai.send(t) }
   const voice = useVoiceInput()
   const [showStatus, setShowStatus] = useState(false)
-  const cloud = ai.mode === 'cloud'
+  const cloud = ai.mode === 'cloud', kind = ai.aiMode.kind
   const provider = ai.status?.provider
   const preview = showData ? ai.previewContext(input || 'Plan Mahlzeit tausch Rezept') : null
   return (
@@ -101,9 +101,9 @@ export function ChatPanel() {
         <div className="min-w-0 flex-1">
           <h2 className="text-[1.05rem] leading-tight truncate">Ernährungsberater</h2>
           <button onClick={() => setShowStatus(v => !v)} aria-expanded={showStatus} aria-controls="ai-status" data-testid="ai-mode"
-            className="flex items-center gap-1.5 text-[12px] leading-tight text-muted text-left max-w-full min-h-6 py-0.5 -ml-0.5 rounded-full">
-            <span aria-hidden className={cloud ? 'h-2 w-2 rounded-full bg-forest shrink-0' : 'h-2 w-2 rounded-full bg-warn/80 shrink-0'} />
-            <span>{cloud ? `Cloud · ${PROVIDER_LABEL[provider ?? ''] ?? provider}` : 'Lokal · keine Datenübertragung'}</span>
+            className={cx('flex items-center gap-1.5 text-[12px] leading-tight text-left max-w-full min-h-6 py-0.5 -ml-0.5 rounded-full', kind === 'error' ? 'text-danger font-medium' : 'text-muted')}>
+            <span aria-hidden className={cx('h-2 w-2 rounded-full shrink-0', kind === 'cloud' ? 'bg-forest' : kind === 'error' ? 'bg-danger' : 'bg-olive')} />
+            <span>{cloud ? `Cloud · ${PROVIDER_LABEL[provider ?? ''] ?? provider}` : ai.aiMode.label}</span>
             <Icon name="chevronDown" size={14} className={showStatus ? 'rotate-180 transition shrink-0' : 'transition shrink-0'} />
           </button>
         </div>
@@ -116,9 +116,18 @@ export function ChatPanel() {
         <div id="ai-status" className="px-4 py-3 border-b border-line bg-paper text-sm space-y-1.5" data-testid="ai-status-detail">
           {cloud
             ? <p><b>Cloud-KI verfügbar:</b> {PROVIDER_LABEL[provider ?? ''] ?? provider} · {ai.status?.model}. Änderungen prüft immer die Engine (Vorschau, Änderungsprotokoll, Rückgängig).</p>
-            : <><p><b>Lokaler Berater (ohne KI).</b> Cloud-KI ist gerade nicht aktiv{ai.modeReason ? `: ${ai.modeReason}` : ''}.</p>
+            : kind === 'error'
+              ? <><p className="text-danger"><b>Cloud-KI nicht verfügbar:</b> {ai.modeReason}.</p>
+                <p className="text-muted">Du hast die KI-Nutzung freigegeben, aber der Anbieter ist nicht erreichbar oder nicht fertig eingerichtet. Bis dahin antwortet der lokale Berater (ohne KI, ohne Datenübertragung) mit seiner Ernährungs-Engine.</p></>
+              : <><p><b>Lokaler Berater (ohne KI).</b> {ai.modeReason ? `${ai.modeReason}.` : 'Es werden keine Daten übertragen.'}</p>
               <p className="text-muted">Einfache Fragen und Befehle beantwortet die App weiterhin lokal mit ihrer Ernährungs-Engine; Änderungen laufen wie immer über die Engine mit Änderungsprotokoll und Rückgängig.</p></>}
           <button className="text-forest underline min-h-10" onClick={() => { ai.setOpen(false); location.hash = '#/einstellungen/server' }}>KI &amp; Server einstellen</button>
+        </div>
+      )}
+      {kind === 'error' && !showStatus && (
+        <div role="status" data-testid="ai-error-banner" className="px-4 py-2 border-b border-danger/30 bg-danger/10 text-[13px] text-danger flex items-center gap-2">
+          <Icon name="alert" size={16} className="shrink-0" /><span className="flex-1 min-w-0">Cloud-KI nicht verfügbar: {ai.modeReason}. Der lokale Berater antwortet.</span>
+          <button className="underline min-h-9 shrink-0" onClick={() => { ai.setOpen(false); location.hash = '#/einstellungen/server' }}>Prüfen</button>
         </div>
       )}
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3" aria-live="polite">

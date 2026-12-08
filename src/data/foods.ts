@@ -2,7 +2,7 @@ import blsMapped from './bls/mapped.json'
 import type { Allergen, AnimalOrigin, Category, Food, FoodGroup, OilProps, Prep } from '../domain/types'
 
 /** Bei jeder Änderung der eingebauten Daten erhöhen – frischt gespeicherte Standarddaten auf. */
-export const BUILTIN_DATA_VERSION = 4
+export const BUILTIN_DATA_VERSION = 5
 
 export const SOURCE_NOTE =
   'Gerundeter Richtwert in Anlehnung an USDA FoodData Central (Public Domain / CC0). Nicht einzeln gegen die Quelle geprüft.'
@@ -96,6 +96,7 @@ const ROWS: Row[] = [
   ['kuerbiskerne', 'Kürbiskerne', 'nuesse', 559, 30, 11, 49, 6, A(), 'none', { basic: true }],
   // Öle & Fette (Platzhalter-Kompatibilität: 1 EL ≈ 10 g)
   ['olivenoel', 'Olivenöl (nativ extra)', 'oele', 884, 0, 0, 100, 0, A(), 'none', { ...OIL_X, oil: oil(true, true, 190, 'Vielseitig: kalt und zum schonenden Braten.') }],
+  ['erdnussoel', 'Erdnussöl', 'oele', 884, 0, 0, 100, 0, A('erdnuesse'), 'none', { ...OIL_X, oil: oil(true, true, 230, 'Raffiniert hitzestabil zum Braten; kaltgepresst eher mild-nussig. Enthält Erdnuss (Allergen).') }],
   ['rapsoel', 'Rapsöl', 'oele', 884, 0, 0, 100, 0, A(), 'none', { ...OIL_X, oil: oil(true, true, 200, 'Neutral im Geschmack, gut zum Braten und für Salate.') }],
   ['leinoel', 'Leinöl', 'oele', 884, 0, 0, 100, 0, A(), 'none', { ...OIL_X, oil: oil(false, true, 107, 'Nur kalt verwenden (nicht erhitzen).') }],
   ['walnussoel', 'Walnussöl', 'oele', 884, 0, 0, 100, 0, A('nuesse'), 'none', { ...OIL_X, oil: oil(false, true, 160, 'Nur kalt verwenden, nussiges Aroma.') }],

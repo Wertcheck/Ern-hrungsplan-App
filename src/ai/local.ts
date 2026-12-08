@@ -17,8 +17,15 @@ const SLOT_WORDS: [RegExp, MealSlot][] = [[/frühstück|fruehstueck/, 'fruehstue
 
 export const HELP_TEXT = 'Ich bin der lokale Berater (ohne KI) und kann: Kalorien- und Makroziele erklären, Ernährungsweisen erläutern, Nährstoffbilanz zusammenfassen, Alternativen für eine Mahlzeit vorschlagen (z. B. „Tausche das Mittagessen heute“) und die Einkaufsliste zusammenfassen. Für freie Fragen, Rezeptideen und Planüberarbeitung aktiviere in den Einstellungen die KI.'
 
-export function localAnswer(text: string, state: AppState, ctx: PlanContext, analysis: PlanAnalysis | null, target: number, today: string): LocalAnswer {
+/** Kurze, kontextbezogene Rückfallantwort (statt der langen Standarderklärung); die ausführliche Hilfe gibt es nur auf Nachfrage. */
+export function fallbackText(mode?: { kind: 'local' | 'cloud' | 'error'; reason: string }): string {
+  const why = mode?.kind === 'error' ? `Die Cloud-KI ist gerade nicht verfügbar (${mode.reason}).` : 'Freie Fragen und Rezeptideen brauchen die Cloud-KI (aktivierbar unter „KI & Server“).'
+  return `Das kann ich lokal nicht beantworten. ${why} Lokal geht z. B.: „Tausche das Mittagessen“, „Was fehlt im Plan?“ oder „Wie läuft mein Fortschritt?“. Mit „Hilfe“ liste ich alles auf.`
+}
+
+export function localAnswer(text: string, state: AppState, ctx: PlanContext, analysis: PlanAnalysis | null, target: number, today: string, mode?: { kind: 'local' | 'cloud' | 'error'; reason: string }): LocalAnswer {
   const t = text.toLowerCase()
+  if (has(t, /^\s*(hilfe|help|was kannst du|was kann ich dich fragen|befehle)\b/)) return { text: HELP_TEXT, proposals: [] }
 
   // 1) Ernährungsweise erklären
   const diet = allDiets().find(d => t.includes(d.label.toLowerCase()) || t.includes(String(d.id)) || (d.id === 'lowcarb' && /low.?carb/.test(t)) || (d.id === 'highprotein' && /high.?protein/.test(t)) || (d.id === 'keto' && /keto/.test(t)))
@@ -79,5 +86,5 @@ export function localAnswer(text: string, state: AppState, ctx: PlanContext, ana
   if (analysis && has(t, /plan.*(gut|bewert|analys)|bewert|analys/)) {
     return { text: `Plan-Qualität: ${Math.round(analysis.score.total)}/100.\n${analysis.issues.length ? analysis.issues.map(i => `• ${i.text}`).join('\n') : 'Keine Auffälligkeiten.'}\nAktive Ernährungsweisen: ${state.prefs.styles.map(x => STYLE_LABEL[x]).join(', ')}.`, proposals: [] }
   }
-  return { text: HELP_TEXT, proposals: [] }
+  return { text: fallbackText(mode), proposals: [] }
 }

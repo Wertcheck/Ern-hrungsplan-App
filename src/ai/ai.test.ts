@@ -310,7 +310,8 @@ describe('Lokaler Berater (ohne KI, offline)', () => {
   it('ohne Plan, unbekannte Fragen und Einkauf', () => {
     const s = defaultState(); s.onboarded = true
     expect(ask(s, 'Tausche das Mittagessen').text).toMatch(/noch keinen Plan/)
-    expect(ask(mk(), 'Wetter heute?').text).toBe(HELP_TEXT)
+    expect(ask(mk(), 'Wetter heute?').text).toMatch(/Das kann ich lokal nicht beantworten/); expect(ask(mk(), 'Wetter heute?').text.length).toBeLessThan(HELP_TEXT.length)
+    expect(ask(mk(), 'Hilfe').text).toBe(HELP_TEXT)
     expect(ask(mk(), 'Einkaufsliste').text).toMatch(/verschiedene Zutaten/)
   })
 })

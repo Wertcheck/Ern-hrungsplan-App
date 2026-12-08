@@ -5,6 +5,7 @@ import { buildAiContext, type BuiltContext } from './context'
 import { confirmProposal } from './actions'
 import { isCloudAllowed } from './cloudPolicy'
 import { localAnswer } from './local'
+import { deriveAiMode, type AiMode } from './mode'
 import type { AiStatus, ProposalLike } from './types'
 import type { ChatAction, ChatMessage } from '../domain/types'
 import { buildContext } from '../domain/planner'
@@ -29,6 +30,8 @@ export interface AiApi {
   status: AiStatus | null; statusError: AiError | null; refreshStatus: () => Promise<void>
   /** cloud = Anbieter-KI; local = lokaler Berater (ohne KI) */
   mode: 'cloud' | 'local'; modeReason: string
+  /** Drei Zustände: local (bewusst), cloud, error (Cloud gewünscht, aber nicht nutzbar) */
+  aiMode: AiMode
   busy: boolean; draft: Draft | null
   send: (text: string) => Promise<void>; stop: () => void
   newConversation: () => void; clearAll: () => void
@@ -47,6 +50,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<AiStatus | null>(null)
   const [statusError, setStatusError] = useState<AiError | null>(null)
+  const [statusLoaded, setStatusLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [lastContext, setLast] = useState<BuiltContext | null>(null)
@@ -57,7 +61,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   const stateRef = useRef(state); stateRef.current = state
 
   const refreshStatus = useCallback(async () => {
-    try { setStatus(await cl.status()); setStatusError(null) } catch (e) { setStatus(null); setStatusError(e as AiError) }
+    try { setStatus(await cl.status()); setStatusError(null) } catch (e) { setStatus(null); setStatusError(e as AiError) } finally { setStatusLoaded(true) }
   }, [cl])
   useEffect(() => { void refreshStatus() }, [refreshStatus])
   useEffect(() => subscribeConnection(() => void refreshStatus()), [refreshStatus]) // Server-Adresse/Token geändert → Status neu laden
@@ -65,16 +69,8 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   useEffect(() => { const h = (e: Event) => { if (open) { setOpen(false); e.preventDefault() } }; window.addEventListener(APP_BACK_EVENT, h); return () => window.removeEventListener(APP_BACK_EVENT, h) }, [open])
   useEffect(() => { const on = () => void refreshStatus(); window.addEventListener('online', on); window.addEventListener('offline', on); return () => { window.removeEventListener('online', on); window.removeEventListener('offline', on) } }, [refreshStatus])
 
-  const { mode, modeReason } = useMemo((): { mode: 'cloud' | 'local'; modeReason: string } => {
-    if (!state.ai.consent) return { mode: 'local', modeReason: 'KI-Nutzung noch nicht bestätigt (Datenübertragung)' }
-    if (statusError) return { mode: 'local', modeReason: statusError.code === 'offline' ? 'Offline' : 'KI-Backend nicht erreichbar' }
-    if (!status) return { mode: 'local', modeReason: 'Status wird geladen' }
-    if (!status.enabled) return { mode: 'local', modeReason: 'KI in den Einstellungen deaktiviert' }
-    if (!status.providers[status.provider]?.configured) return { mode: 'local', modeReason: 'Kein Schlüssel für den gewählten Anbieter hinterlegt' }
-    if (status.needs_model) return { mode: 'local', modeReason: 'Kein Modell gewählt' }
-    if (status.usage.limit_reached) return { mode: 'local', modeReason: 'Monatliches Kostenlimit erreicht' }
-    return { mode: 'cloud', modeReason: '' }
-  }, [state.ai.consent, status, statusError])
+  const aiMode = useMemo(() => deriveAiMode(state.ai.consent, status, statusError, !statusLoaded), [state.ai.consent, status, statusError, statusLoaded])
+  const mode: 'cloud' | 'local' = aiMode.kind === 'cloud' ? 'cloud' : 'local', modeReason = aiMode.reason
 
   const commit = useCallback((m: ChatMessage) => update(s => ({ ...s, ai: { ...s.ai, chat: [...s.ai.chat, m].slice(-MAX_CHAT) } })), [update])
   /**
@@ -100,9 +96,9 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
 
   const answerLocally = useCallback((text: string, note?: string) => {
     const st = stateRef.current, c = buildContext(st.foods, st.recipes, st.prefs)
-    const a = localAnswer(text, st, c, analysis, target, todayISO())
+    const a = localAnswer(text, st, c, analysis, target, todayISO(), { kind: aiMode.kind, reason: aiMode.reason })
     commit({ id: uid(), role: 'assistant', content: (note ? `${note}\n\n` : '') + a.text, ts: new Date().toISOString(), provider: 'local', model: 'Lokaler Berater (ohne KI)', actions: a.proposals.length ? toActions(a.proposals) : undefined })
-  }, [analysis, target, commit, toActions])
+  }, [analysis, target, commit, toActions, aiMode])
 
 
   /** Tier 0: deterministische Regel-Erkennung (kein Netz, keine KI). Liefert true, wenn die Nachricht damit vollständig behandelt wurde. */
@@ -129,13 +125,13 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
       case 'commands': {
         const b = evaluateBatch(r.commands, st, today)
         if (!b.ok) { const bad = b.items.filter(i => !i.ev.ok).map(i => (i.ev as { reason: string }).reason); say(`Das kann ich so nicht umsetzen: ${bad.join(' ')}\nNichts wurde geändert.`); return true }
-        if (b.cls === 'A') {
+        if (b.cls === 'A' && !r.confirm) {
           const c = engineCommit(r.commands, st, 'user', today)
           if (!c.ok) { say(`Das kann ich so nicht umsetzen: ${c.reason}`); return true }
           update(() => c.state)
           const pv = b.items.map(i => (i.ev as { preview: { lines: string[] } }).preview.lines).flat()
           say(`✓ Erledigt: ${c.label}\n${pv.slice(0, 4).map(l => `• ${l}`).join('\n')}${r.notes.length ? `\n${r.notes.join('\n')}` : ''}\nMit „Rückgängig“ kannst du die Änderung zurücknehmen.`)
-        } else say(`Bitte prüfen und bestätigen – ich ändere erst nach deiner Bestätigung.${r.notes.length ? `\n${r.notes.join('\n')}` : ''}`, [mkAction('', r.commands)])
+        } else say(`${r.confirm ? 'Das klingt nach einer dauerhaften Angabe für dein Profil. ' : ''}Bitte prüfen und bestätigen – ich speichere erst nach deiner Bestätigung.${r.notes.length ? `\n${r.notes.join('\n')}` : ''}`, [mkAction('', r.commands)])
         return true
       }
     }
@@ -146,7 +142,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     if (!text || busy) return
     commit({ id: uid(), role: 'user', content: text, ts: new Date().toISOString() })
     if (await handleRules(text)) return
-    if (mode === 'local') { answerLocally(text); return }
+    if (mode === 'local') { answerLocally(text, aiMode.kind === 'error' ? `Cloud-KI nicht verfügbar (${aiMode.reason}) – der lokale Berater antwortet:` : undefined); return }
     const built = buildAiContext(stateRef.current, ctx, text, todayISO(), target)
     setLast(built)
     const hist = [...stateRef.current.ai.chat.filter(m => !m.error && m.provider !== 'local' && m.content.trim()), { role: 'user' as const, content: text }].slice(-HISTORY_SENT).map(m => ({ role: m.role, content: m.content }))
@@ -174,7 +170,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
       actions: pending ? toActions((pending as { proposals: ProposalLike[] }).proposals, (pending as { rejected: { type: string; reason: string }[] }).rejected) : undefined })
     // Ohne KI-Antwort (Offline/Backend aus/Fehler): lokaler Berater antwortet, damit die Unterhaltung nicht ins Leere läuft
     if (!hadText && errMsg && errMsg !== 'Abgebrochen.') answerLocally(text, 'Die KI war nicht verfügbar – hier die Antwort des lokalen Beraters:')
-  }, [busy, mode, ctx, target, cl, commit, handleRules, answerLocally, toActions, refreshStatus])
+  }, [busy, mode, aiMode, ctx, target, cl, commit, handleRules, answerLocally, toActions, refreshStatus])
 
   const stop = useCallback(() => abort.current?.abort(), [])
   const newConversation = useCallback(() => update(s => ({ ...s, ai: { ...s.ai, chat: [] } })), [update])
@@ -205,6 +201,6 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
 
   const undoLabel = lastUndoable(state)?.label ?? null
   const undoChange = useCallback(() => update(s => engineUndo(s)?.state ?? s), [update])
-  const api: AiApi = { undoLabel, undoChange, client: cl, open, setOpen, status, statusError, refreshStatus, mode, modeReason, busy, draft, send, stop, newConversation, clearAll, applyAction, dismissAction, previewContext, lastContext }
+  const api: AiApi = { undoLabel, undoChange, client: cl, open, setOpen, status, statusError, refreshStatus, mode, modeReason, aiMode, busy, draft, send, stop, newConversation, clearAll, applyAction, dismissAction, previewContext, lastContext }
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>
 }

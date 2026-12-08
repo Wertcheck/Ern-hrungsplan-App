@@ -14,7 +14,7 @@ export type Command = Record<string, unknown> & { type: string }
 export interface Option { label: string; commands: Command[] }
 export type Pending = { intent: 'calorie_value'; scope: 'today' | 'date' | 'permanent'; date?: string; relative?: -1 | 1 } | { intent: 'food_per100'; name: string; vals: { kcal: number; protein: number; carbs: number; fat: number } }
 export type NluResult =
-  | { kind: 'commands'; commands: Command[]; notes: string[] }
+  | { kind: 'commands'; commands: Command[]; notes: string[]; /** Persönliche Angabe: erst nach ausdrücklicher Bestätigung speichern */ confirm?: boolean }
   | { kind: 'clarify'; question: string; options: Option[]; pending?: Pending; notes: string[]; commands?: Command[] }
   | { kind: 'refuse'; text: string }
   | { kind: 'undo' }
@@ -136,20 +136,20 @@ export function parseCommands(raw: string, input: NluInput): NluResult {
   const whole = fold(raw)
   if (/(mach|mache|nimm|nehme)?.{0,25}(ruckgangig|zuruck(nehmen|setzen)|undo)|\bnimm das zuruck\b|\bzuruck\b.{0,10}\bbitte\b/.test(whole) && !/zuruck(setzen)? .*(makro|ziel)/.test(whole)) return { kind: 'undo' }
   const commands: Command[] = [], notes: string[] = []
-  let clarify: Extract<NluResult, { kind: 'clarify' }> | null = null
+  let clarify: Extract<NluResult, { kind: 'clarify' }> | null = null, confirm = false
   const unparsed: string[] = []
   for (const c of splitClauses(raw)) {
     const r = parseClause(c, input)
     if (r.kind === 'refuse') return r
     if (r.kind === 'undo') return r
-    if (r.kind === 'commands') { commands.push(...r.commands); notes.push(...r.notes) }
+    if (r.kind === 'commands') { commands.push(...r.commands); notes.push(...r.notes); confirm ||= !!r.confirm }
     else if (r.kind === 'clarify') { clarify ??= { ...r, notes: [...r.notes] }; }
     else unparsed.push(c)
   }
   if (clarify) return { ...clarify, notes: [...notes, ...clarify.notes], commands: commands.length ? commands : undefined }
   if (!commands.length) return { kind: 'none' }
   if (unparsed.length) notes.push(`Nicht verstanden und übersprungen: „${unparsed.join('“, „')}“`)
-  return { kind: 'commands', commands, notes }
+  return { kind: 'commands', commands, notes, ...(confirm ? { confirm: true } : {}) }
 }
 
 function parseClause(c: string, { state, today }: NluInput): NluResult {
@@ -298,6 +298,21 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
       return { kind: 'clarify', question: `Beziehen sich die Werte (${kc} kcal, ${pr} g Eiweiß, ${ch} g Kohlenhydrate, ${ft} g Fett) auf 100 g?`, options: [{ label: 'Ja, pro 100 g', commands: [cmd] }], pending: { intent: 'food_per100', name: titleCase(name), vals }, notes: [] }
     }
     return { kind: 'clarify', question: 'Nenne bitte Name und Nährwerte pro 100 g (Kalorien, Eiweiß, Kohlenhydrate, Fett). Ich erfinde keine Werte.', options: [], notes: [] }
+  }
+
+  // ---- Persönliche Angaben („X und Y sind meine bevorzugten/präferierten Öle“, „ich bevorzuge …“, „ich esse gerne …“)
+  const stmt = c.match(/^(.+?)\s+(?:sind|ist)\s+(?:meine|mein|meinen)\s+(?:bevorzugt\w*|pr[ae]*ferier\w*|lieblings\w*|favorit\w*)(?:\s+\w+)?$/)
+    ?? c.match(/^ich\s+(?:bevorzuge|pr[ae]*ferier(?:e|en)|esse\s+(?:am\s+liebsten|gern|gerne)|nehme\s+(?:am\s+liebsten|gern|gerne)|verwende\s+(?:am\s+liebsten|gern|gerne))\s+(.+)$/)
+  if (stmt && !/\b(kein\w*|ohne|nicht|nie|aber|ungern|allergi\w*|unvertr\w*)\b/.test(c)) {
+    const names = stmt[1].replace(/^(?:meine|mein|die|das|der|mehr)\s+/, '').split(/\s*(?:,|\bund\b|\bsowie\b)\s*/).map(x => x.trim()).filter(Boolean).slice(0, 6)
+    const found: Command[] = [], missing: string[] = []
+    for (const n of names) {
+      const f = findFood(state.foods, n)   // nur vollständiger Treffer – kein stilles Abschneiden des Satzes
+      const hit = f.food ? f.food.name : null
+      if (hit) found.push({ type: 'update_food_preferences', food_name: hit, preference: 'preferred' }); else missing.push(n)
+    }
+    if (found.length) return { kind: 'commands', commands: found, confirm: true, notes: missing.length ? [`Nicht eindeutig oder nicht in deiner Lebensmittelliste gefunden (nicht gespeichert): ${missing.join(', ')}.`] : [] }
+    if (names.length) return { kind: 'clarify', question: `„${names.join('“, „')}“ finde ich nicht eindeutig in deiner Lebensmittelliste. Ich erfinde keine Nährwerte – du kannst das Lebensmittel mit Nährwerten pro 100 g anlegen („Neues Lebensmittel …“) oder es unter „Lebensmittel“ hinzufügen.`, options: [], notes: [] }
   }
 
   // ---- Lebensmittel-Präferenzen
