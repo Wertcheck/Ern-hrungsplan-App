@@ -13,6 +13,7 @@ export function ShoppingPage() {
   const { state, update, ctx } = useStore()
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
+  const [closed, setClosed] = useState<string[]>([])
   const sh = state.shopping
   const list = useMemo(() => buildShoppingList(state.plan, ctx.recipes, ctx.foods, ctx.oils, state.plan?.persons ?? state.profile.persons, sh), [state.plan, ctx, state.profile.persons, sh])
   const toggle = (key: string, manual?: boolean) => update(s => manual
@@ -50,8 +51,8 @@ export function ShoppingPage() {
       </div>
       {list.groups.map(g => (
         <section key={g.category} className="mb-4 rise">
-          <h2 className="text-xl mb-2 flex items-center gap-2"><span className="h-8 w-8 rounded-xl bg-moss grid place-items-center text-forest" aria-hidden><CatIcon category={g.category} /></span>{CATEGORY_LABEL[g.category]}</h2>
-          <ul className="rounded-[1.5rem] bg-paper border border-line shadow-(--shadow-card) divide-y divide-line overflow-hidden">
+          <h2 className="text-xl mb-2"><button type="button" aria-expanded={!closed.includes(g.category)} onClick={() => setClosed(c => c.includes(g.category) ? c.filter(x => x !== g.category) : [...c, g.category])} className="flex w-full items-center gap-2 min-h-11 text-left"><span className="h-8 w-8 rounded-xl bg-moss grid place-items-center text-forest" aria-hidden><CatIcon category={g.category} /></span><span className="flex-1">{CATEGORY_LABEL[g.category]}</span><span className="text-sm font-sans text-muted tnum">{g.items.length}</span><Icon name="chevronRight" size={18} className={`text-muted transition-transform ${closed.includes(g.category) ? '' : 'rotate-90'}`} /></button></h2>
+          <ul hidden={closed.includes(g.category)} className="rounded-[1.5rem] bg-paper border border-line shadow-(--shadow-card) divide-y divide-line overflow-hidden">
             {g.items.map(i => (
               <li key={i.key} className="flex items-center pl-4 pr-1">
                 <label className="flex flex-1 min-w-0 items-center gap-3 min-h-12 cursor-pointer">

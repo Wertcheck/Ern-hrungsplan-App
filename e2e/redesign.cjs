@@ -40,6 +40,13 @@ const KEY = 'ernaehrungsplan-state-v1'
     await p.mouse.wheel(0, -200); await p.waitForTimeout(500)
     check('Coach-Button blendet beim Abwärtsscrollen aus und beim Aufwärtsscrollen wieder ein', hidden && (await fabL.evaluate(e => getComputedStyle(e).opacity === '1')))
   }
+  {
+    await p.goto(BASE + '/#/einkauf'); await p.waitForTimeout(300)
+    const gb = p.locator('h2 button[aria-expanded]').first(); const before = await p.locator('li input[type=checkbox]:visible').count()
+    await gb.click(); const after = await p.locator('li input[type=checkbox]:visible').count()
+    check('Einkauf: Kategorien einklappbar (aria-expanded), Einträge bleiben erhalten', (await gb.getAttribute('aria-expanded')) === 'false' && after < before)
+    await gb.click()
+  }
   // Kein horizontaler Überlauf in allen sieben Bereichen + Kühlschrank
   for (const r of ['uebersicht', 'plan', 'rezepte', 'einkauf', 'fortschritt', 'mehr', 'kuehlschrank', 'lebensmittel', 'einstellungen/profil', 'einstellungen/ernaehrung', 'einstellungen/server', 'einstellungen/daten']) {
     await p.goto(BASE + '/#/' + r); await p.waitForTimeout(200)
