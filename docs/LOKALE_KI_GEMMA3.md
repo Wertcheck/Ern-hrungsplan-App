@@ -55,3 +55,7 @@ Befunde, behoben und getestet bzw. kompiliert: „Entladen“ machte die lokale 
 
 ## 6. Bedienung
 *Mehr → Einstellungen → Lokale KI (Gemma 3 1B)* → „Modell herunterladen“ (WLAN, ca. 0,5–0,6 GB frei halten) → „Lokale KI im Berater verwenden“ aktivieren. Berater: freie Sätze wie „Setz bitte 500 g Hähnchenbrust auf die Einkaufsliste“ → Vorschau → bestätigen.
+
+
+## Download-Tests (JVM)
+`ModelDownloader.kt` (reines JVM, aus dem Plugin ausgelagert) wird von `ModelDownloaderTest` (11 Tests, `./gradlew :app:testDebugUnitTest`) gegen einen lokalen HTTP-Server geprüft: vollständiger Download mit SHA-256, Fortsetzung per Range, Server ohne Range, abgeschnittener Stream (Fehler, Teildatei bleibt, keine Zieldatei), falsche Prüfsumme (Datei verworfen), zu wenig Speicher, HTTP 404/403, Abbruch, unsichere Weiterleitung, Bearer-Token. **Nicht** getestet: echter Hugging-Face-Download, Engine-Laden/Inferenz (nur auf dem Gerät).
