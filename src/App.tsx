@@ -44,6 +44,12 @@ export default function App() {
   const ai = useAi()
   const [hash, setPage] = useState(readHash())
   const [page, sub] = split(hash)
+  // Coach-Button gibt beim Abwärtsscrollen den Inhalt frei und erscheint beim Aufwärtsscrollen wieder.
+  useEffect(() => {
+    let last = window.scrollY
+    const h = () => { const y = window.scrollY, d = y - last; if (Math.abs(d) < 8) return; last = y; if (d > 0 && y > 80) document.body.setAttribute('data-fab-hide', ''); else document.body.removeAttribute('data-fab-hide') }
+    window.addEventListener('scroll', h, { passive: true }); return () => { window.removeEventListener('scroll', h); document.body.removeAttribute('data-fab-hide') }
+  }, [])
   useEffect(() => { const h = () => { setPage(readHash()); window.scrollTo(0, 0) }; window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h) }, [])
   const go = (p: string) => { if (!window.matchMedia('(min-width: 1024px)').matches) ai.setOpen(false); location.hash = `#/${p}` }
   if (!state.onboarded) return <Onboarding onDone={() => go('plan')} />

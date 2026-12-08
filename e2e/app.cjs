@@ -89,7 +89,7 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
     await p.goto(BASE + '/#/plan'); await p.getByRole('button', { name: /Neu generieren/ }).click(); await p.getByRole('button', { name: 'Neu generieren' }).last().click(); await p.waitForSelector('[data-testid=day-kcal]'); await p.goto(BASE + '/#/einkauf')
     check('Liste aktualisiert sich nach Plan-Änderung', (await p.locator('main').innerText()) !== txt0)
   })
-  await sec('Fortschritt: Gewicht eintragen', async () => { await p.goto(BASE + '/#/fortschritt'); await p.getByRole('button', { name: 'Eintragen' }).click(); check('Gewichtsverlauf + Diagramm', (await st(p)).weights.length === 1 && (await p.locator('svg[aria-label="Gewichtsverlauf"]').count()) === 1) })
+  await sec('Fortschritt: Gewicht eintragen', async () => { await p.goto(BASE + '/#/fortschritt'); await p.getByRole('tab', { name: 'Gewicht' }).or(p.getByRole('button', { name: 'Gewicht', exact: true })).first().click(); await p.getByRole('button', { name: 'Eintragen' }).click(); check('Gewichtsverlauf + Diagramm', (await st(p)).weights.length === 1 && (await p.locator('svg[aria-label="Gewichtsverlauf"]').count()) === 1) })
   await sec('Einstellungen: Profil, Weisen-Konflikt, eigene Regel', async () => {
     await p.goto(BASE + '/#/einstellungen/profil'); await p.getByRole('button', { name: 'Manuell festlegen' }).click(); await p.getByLabel(/Tägliches Kalorienziel/).fill('1900')
     check('Profil: Entwurf ändert den Zustand noch nicht (Action-Engine-Weg)', (await st(p)).profile.kcalManual !== 1900)

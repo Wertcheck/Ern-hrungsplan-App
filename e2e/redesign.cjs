@@ -32,6 +32,14 @@ const KEY = 'ernaehrungsplan-state-v1'
     await tip.click()
     check('Übersicht: keine Roboter-/Emoji-Symbole, Schnellaktionen ohne Untertitel', (await p.getByText('Schnellaktionen').count()) === 0 && (await p.getByRole('button', { name: 'Kühlschrank' }).count()) >= 1)
   }
+  {
+    await p.goto(BASE + '/#/einkauf'); await p.waitForTimeout(300)
+    const fabL = p.getByRole('button', { name: 'Ernährungsberater öffnen' })
+    await p.mouse.move(200, 400); await p.mouse.wheel(0, 700); await p.waitForTimeout(500)
+    const hidden = await fabL.evaluate(e => getComputedStyle(e).opacity === '0')
+    await p.mouse.wheel(0, -200); await p.waitForTimeout(500)
+    check('Coach-Button blendet beim Abwärtsscrollen aus und beim Aufwärtsscrollen wieder ein', hidden && (await fabL.evaluate(e => getComputedStyle(e).opacity === '1')))
+  }
   // Kein horizontaler Überlauf in allen sieben Bereichen + Kühlschrank
   for (const r of ['uebersicht', 'plan', 'rezepte', 'einkauf', 'fortschritt', 'mehr', 'kuehlschrank', 'lebensmittel', 'einstellungen/profil', 'einstellungen/ernaehrung', 'einstellungen/server', 'einstellungen/daten']) {
     await p.goto(BASE + '/#/' + r); await p.waitForTimeout(200)

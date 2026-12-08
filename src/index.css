@@ -33,6 +33,8 @@ h1, h2, h3 { font-family: var(--font-serif); letter-spacing: -0.015em; font-weig
 .tnum { font-variant-numeric: tabular-nums; }
 /* Tastatur offen im Berater: untere Navigation ausblenden, damit das Eingabefeld Platz hat */
 body[data-typing] .bottom-nav, body[data-typing] .coach-fab { display: none; }
+.coach-fab { transition: transform .2s ease, opacity .2s ease; }
+@media (max-width: 1023px) { body[data-fab-hide] .coach-fab { opacity: 0; pointer-events: none; translate: -50% 1rem; } }
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
 /* In @layer base, sonst überschreibt diese unlayered Regel alle Tailwind-Utilities (text-xs/font-semibold …) auf Buttons und Eingaben */
 @layer base { button, input, select, textarea { font: inherit; } }

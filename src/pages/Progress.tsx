@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
-import { Btn, Card, Field, NumInput, PageTitle, fmt, inputCls, todayISO, dateLabel } from '../ui/kit'
+import { Btn, Card, Field, NumInput, PageTitle, Segmented, fmt, inputCls, todayISO, dateLabel } from '../ui/kit'
 import { dayTotals } from '../domain/planner'
 import { mealMacros } from '../domain/nutrition'
 import { macroTarget } from '../domain/rules'
@@ -10,6 +10,7 @@ export function ProgressPage() {
   const { state, update, ctx, target } = useStore()
   const [kg, setKg] = useState<number | undefined>(state.weights.at(-1)?.kg ?? state.profile.weightKg)
   const [date, setDate] = useState(todayISO())
+  const [tab, setTab] = useState<'uebersicht' | 'gewicht' | 'makros'>('uebersicht')
   const ws = [...state.weights].sort((a, b) => a.date.localeCompare(b.date))
   const add = () => {
     if (!kg || kg < 30 || kg > 300) return
@@ -50,7 +51,9 @@ export function ProgressPage() {
             <div className="font-serif text-xl font-bold text-forest-dark tnum leading-tight">{v}</div><div className="text-[11px] font-semibold">{l}</div><div className="text-[10px] text-muted">{sub}</div></Card>
         ))}
       </div>
+      <div className="mb-4"><Segmented label="Bereich" value={tab} onChange={setTab} options={[{ id: 'uebersicht', label: 'Übersicht' }, { id: 'gewicht', label: 'Gewicht' }, { id: 'makros', label: 'Makros' }]} /></div>
       <div className="grid lg:grid-cols-2 gap-4">
+        {tab === 'gewicht' && (
         <Card>
           <h2 className="text-xl mb-3">Gewichtsentwicklung</h2>
           <div className="flex gap-2 items-end flex-wrap mb-3">
@@ -67,6 +70,8 @@ export function ProgressPage() {
           )}
           {ws.length > 1 && <p className="text-sm text-muted mt-2">Veränderung: {fmt(ws.at(-1)!.kg - ws[0].kg, 1)} kg seit {dateLabel(ws[0].date)}</p>}
         </Card>
+        )}
+        {tab === 'uebersicht' && (
         <Card>
           <h2 className="text-xl mb-1">Einhaltung des Plans</h2>
                     {!plan ? <p className="text-sm text-muted">Kein Plan vorhanden.</p> : (
@@ -77,6 +82,8 @@ export function ProgressPage() {
             </>
           )}
         </Card>
+        )}
+        {tab === 'makros' && (
         <Card className="lg:col-span-2">
           <h2 className="text-xl mb-1">Makros im Durchschnitt pro Tag</h2>
           <p className="text-sm text-muted mb-3">Nur als gegessen markierte Mahlzeiten; Ziele sind Orientierungswerte.</p>
@@ -87,6 +94,8 @@ export function ProgressPage() {
             ))}</ul>
           )}
         </Card>
+        )}
+        {tab === 'uebersicht' && (
         <Card className="lg:col-span-2">
           <h2 className="text-xl mb-3">Kalorien: geplant und gegessen</h2>
           {eatenKcal.length === 0 ? <p className="text-sm text-muted">Sobald Planungstage in der Vergangenheit liegen, erscheint hier die Übersicht.</p> : (
@@ -104,6 +113,7 @@ export function ProgressPage() {
           )}
           <p className="text-xs text-muted mt-2">Beige: geplant · Grün: als gegessen markiert. Es werden nur Mahlzeiten aus dem Plan gezählt.</p>
         </Card>
+        )}
       </div>
     </div>
   )
