@@ -39,7 +39,7 @@ export function AiSettingsCard() {
       {ai.statusError && <Notice level="warn">{ai.statusError.message} Starten (Windows-PC): <code>scripts\windows\start-private-backend.ps1</code>; Prüfen: <code>status-private-backend.ps1</code>.</Notice>}
       {reachable && s && (
         <div className="space-y-4 mt-3">
-          <label className="flex items-center gap-2 font-medium"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={s.enabled} onChange={e => void save({ enabled: e.target.checked })} /> KI aktivieren</label>
+          <label className="flex items-center gap-2 min-h-11 font-medium"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={s.enabled} onChange={e => void save({ enabled: e.target.checked })} /> KI aktivieren</label>
           <div>
             <p className="text-sm font-medium mb-1">Anbieter</p>
             <div className="flex flex-wrap gap-2">{PROVIDERS.map(p => <Chip key={p.id} active={s.provider === p.id} onClick={() => void save({ provider: p.id })}>{p.label}{st && !st.providers[p.id]?.configured ? ' · Schlüssel fehlt' : ''}</Chip>)}{st?.providers.mock?.configured && <Chip active={s.provider === 'mock'} onClick={() => void save({ provider: 'mock' })}>Test-Anbieter</Chip>}</div>
@@ -72,7 +72,7 @@ export function AiSettingsCard() {
             {st && <p className="text-sm">Verbrauch {st.usage.month}: {fmt(st.usage.requests)} Anfragen, {fmt(st.usage.input_tokens)} Eingabe-/{fmt(st.usage.output_tokens)} Ausgabe-Tokens · {st.usage.cost_known && st.usage.cost_usd !== null ? `≈ ${fmt(st.usage.cost_usd, 4)} USD` : 'Kosten nicht berechenbar (kein Preis für dieses Modell hinterlegt)'}</p>}
             <div className="grid sm:grid-cols-2 gap-3 items-end">
               <Field label="Monatliches Kostenlimit (USD, optional)"><NumInput value={s.monthly_limit_usd ?? undefined} min={0} step={1} onChange={v => void save({ monthly_limit_usd: v ?? null })} /></Field>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={s.block_on_limit} onChange={e => void save({ block_on_limit: e.target.checked })} /> Weitere Anfragen bei Limit sperren</label>
+              <label className="flex items-center gap-2 min-h-11 text-sm"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={s.block_on_limit} onChange={e => void save({ block_on_limit: e.target.checked })} /> Weitere Anfragen bei Limit sperren</label>
             </div>
             {st?.usage.limit_reached && <Notice level="warn">Das monatliche Limit ist erreicht – es antwortet der lokale Berater.</Notice>}
             <p className="text-xs text-muted">Kosten sind Schätzungen aus Token-Zahlen und der lokal gepflegten Preisliste (<code>backend/config/pricing.json</code>); ohne hinterlegten Preis wird nichts erfunden.</p>
@@ -83,7 +83,7 @@ export function AiSettingsCard() {
               <select aria-label="Ersatzanbieter" className="rounded-full border border-sand bg-paper px-3 py-2 text-sm" value={s.fallback_provider ?? ''} onChange={e => void save({ fallback_provider: (e.target.value || null) as Settings['fallback_provider'] })}>
                 <option value="">keiner</option><option value="anthropic">Claude</option><option value="openai">OpenAI</option>
               </select>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={s.auto_fallback} disabled={!s.fallback_provider} onChange={e => void save({ auto_fallback: e.target.checked })} /> automatisch wechseln, wenn der Hauptanbieter ausfällt</label>
+              <label className="flex items-center gap-2 min-h-11 text-sm"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={s.auto_fallback} disabled={!s.fallback_provider} onChange={e => void save({ auto_fallback: e.target.checked })} /> automatisch wechseln, wenn der Hauptanbieter ausfällt</label>
             </div>
             <p className="text-xs text-muted">Ohne diese Einstellung wird nie automatisch gewechselt. In jeder Antwort steht, welcher Anbieter sie erzeugt hat.</p>
           </div>
@@ -99,9 +99,9 @@ export function AiSettingsCard() {
         <p className="font-medium">Datenfreigabe für die KI</p>
         <p className="text-xs text-muted">Immer gesendet, damit die KI keine unzulässigen Vorschläge macht: Ernährungsweisen, eigene Regeln, Allergien/Unverträglichkeiten, Ausschlüsse, Ernährungsziel, Kalorien- und Makroziel, Mahlzeiten- und Personenzahl sowie die letzten bis zu 12 Chat-Nachrichten. Alles Weitere nur, wenn freigegeben <i>und</i> für die Frage nötig. Im Chat zeigt „Daten“ den genauen Inhalt.</p>
         {([['plan', 'Ernährungsplan-Ausschnitt und zulässige Rezepte'], ['foodPrefs', 'Lebensmittelpräferenzen und Öle'], ['body', 'Alter, Größe, Gewicht (nur bei Kalorien-/Gewichtsfragen)'], ['shopping', 'Einkaufsliste und Kühlschrank-Inhalt'], ['progress', 'Gewichtsverlauf']] as const).map(([k, l]) => (
-          <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={share[k]} onChange={() => setShare(k)} /> {l}</label>
+          <label key={k} className="flex items-center gap-2 min-h-11 text-sm"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={share[k]} onChange={() => setShare(k)} /> {l}</label>
         ))}
-        <label className="flex items-center gap-2 text-sm font-medium pt-1"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={state.ai.consent} onChange={e => update(x => ({ ...x, ai: { ...x.ai, consent: e.target.checked } }))} /> Ich bin mit der Übertragung an den gewählten Anbieter (bei aktiviertem Ersatzanbieter auch an diesen) einverstanden</label>
+        <label className="flex items-center gap-2 min-h-11 text-sm font-medium pt-1"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={state.ai.consent} onChange={e => update(x => ({ ...x, ai: { ...x.ai, consent: e.target.checked } }))} /> Ich bin mit der Übertragung an den gewählten Anbieter (bei aktiviertem Ersatzanbieter auch an diesen) einverstanden</label>
         <div className="flex gap-2 pt-1"><Btn variant="ghost" onClick={() => { if (confirm('Gesamten Chatverlauf löschen?')) ai.clearAll() }}>Chatverlauf löschen</Btn></div>
       </div>
     </Card>

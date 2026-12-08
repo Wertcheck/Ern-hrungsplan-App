@@ -56,7 +56,7 @@ export function ServerConnectionCard() {
           <Btn onClick={() => void save()} disabled={busy}>{busy ? 'Prüfe …' : 'Speichern & testen'}</Btn>
           {(conn.baseUrl || conn.token) && <Btn variant="ghost" onClick={() => void clear()} disabled={busy}>Verbindung entfernen</Btn>}
         </div>
-        <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={!!state.ai.voiceConsent} onChange={e => update(s => ({ ...s, ai: { ...s.ai, voiceConsent: e.target.checked } }))} /><span><b>Spracheingabe erlauben</b> – Mikrofon-Aufnahmen (nur bei gedrückter Taste) werden zur Texterkennung an den Server gesendet. Jederzeit widerrufbar.</span></label>
+        <label className="flex items-start gap-2 text-sm min-h-11"><input type="checkbox" className="mt-1" checked={!!state.ai.voiceConsent} onChange={e => update(s => ({ ...s, ai: { ...s.ai, voiceConsent: e.target.checked } }))} /><span><b>Spracheingabe erlauben</b> – Mikrofon-Aufnahmen (nur bei gedrückter Taste) werden zur Texterkennung an den Server gesendet. Jederzeit widerrufbar.</span></label>
         <p className="text-xs text-muted">Übertragen werden nur Chat-Anfragen mit dem von dir freigegebenen Minimal-Kontext (siehe KI-Einstellungen), Audio nur nach ausdrücklicher Einwilligung und – falls aktiviert – dein gesamter Datenstand (inkl. Allergien und Gewichtsverlauf) beim Geräteabgleich. Beim Start fragt die App den Server außerdem nach seinem Status (ohne Nutzerdaten).</p>
       </div>
     </Card>

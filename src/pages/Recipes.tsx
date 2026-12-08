@@ -55,7 +55,7 @@ export function RecipesPage() {
                   {bad && <div className="mt-1.5 flex items-start gap-1 text-xs leading-snug text-ink/75"><Icon name="info" size={14} className="shrink-0 mt-px text-warn" /><span className="line-clamp-4 break-words">Passt nicht: {String(bad)}</span></div>}
                 </div>
               </button>
-              <button aria-label="Favorit" aria-pressed={!!r.favorite} onClick={() => toggleFav(r.id)} className={`absolute top-2 right-2 h-10 w-10 rounded-full bg-paper/90 grid place-items-center shadow-sm ${r.favorite ? 'text-warn' : 'text-muted'}`}><Icon name="star" size={20} style={r.favorite ? { fill: 'currentColor' } : undefined} /></button>
+              <button aria-label="Favorit" aria-pressed={!!r.favorite} onClick={() => toggleFav(r.id)} className={`absolute top-2 right-2 h-11 w-11 rounded-full bg-paper/90 grid place-items-center shadow-sm ${r.favorite ? 'text-warn' : 'text-muted'}`}><Icon name="star" size={20} style={r.favorite ? { fill: 'currentColor' } : undefined} /></button>
             </Card>
           )
         })}

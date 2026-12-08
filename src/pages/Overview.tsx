@@ -44,11 +44,11 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
         <Card className="!p-4">
           <div className="flex justify-between items-center mb-2"><h2 className="text-lg flex items-center gap-1.5">Tagesfortschritt<InfoTip label="Hinweis zum Tagesfortschritt">Gezählt werden Mahlzeiten, die du im Plan als gegessen markierst. Geplant für heute: ≈ {fmt(planned.kcal)} kcal. Makroziele sind Orientierungswerte ({mt.protein}/{mt.carbs}/{mt.fat} % Energieanteil).</InfoTip></h2><span className="text-xs text-muted">{WEEKDAYS_LONG[parseISO(day.date).getDay()]}, {dateLabel(day.date)}</span></div>
           <div className="flex gap-4 items-center">
-            <Ring value={eaten.k} max={target} label={fmt(eaten.k)} sub={`von ${fmt(target)} kcal`} className="w-28 h-28" />
+            <div className="flex flex-col items-center gap-1 shrink-0"><Ring value={eaten.k} max={target} label={fmt(eaten.k)} sub={`von ${fmt(target)} kcal`} className="w-28 h-28" /><span className="rounded-full bg-moss px-2.5 py-0.5 text-xs font-semibold text-forest-dark tnum">{pct(eaten.k, target)} %</span></div>
             <ul className="flex-1 min-w-0 space-y-2.5">
-              {([['Eiweiß', eaten.p, pT, '#2f5d2a', 'leaf'], ['Kohlenhydrate', eaten.c, cT, '#d18a1c', 'food'], ['Fett', eaten.f, fT, '#7d52b8', 'flame']] as const).map(([l, v, t, col]) => (
+              {([['Eiweiß', eaten.p, pT, '#2f5d2a', 'leaf'], ['Kohlenhydrate', eaten.c, cT, '#d18a1c', 'food'], ['Fett', eaten.f, fT, '#7d52b8', 'flame']] as const).map(([l, v, t, col, ic]) => (
                 <li key={l}>
-                  <div className="flex justify-between gap-2 text-sm"><span className="font-semibold">{l}</span><span className="tnum text-muted whitespace-nowrap">{fmt(v)} / {fmt(t)} g</span></div>
+                  <div className="flex justify-between gap-2 text-sm"><span className="font-semibold inline-flex items-center gap-1.5"><span style={{ color: col }}><Icon name={ic} size={16} /></span>{l}</span><span className="tnum text-muted whitespace-nowrap">{fmt(v)} / {fmt(t)} g</span></div>
                   <div className="h-2 rounded-full bg-sand/60 mt-1 overflow-hidden" role="img" aria-label={`${l} ${pct(v, t)} Prozent`}><div className="h-full rounded-full" style={{ width: `${Math.min(100, pct(v, t))}%`, background: col, transition: 'width .5s' }} /></div>
                 </li>
               ))}

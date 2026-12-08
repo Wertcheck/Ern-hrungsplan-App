@@ -53,11 +53,13 @@ export function ShoppingPage() {
           <h2 className="text-xl mb-2 flex items-center gap-2"><span className="h-8 w-8 rounded-xl bg-moss grid place-items-center text-forest" aria-hidden><CatIcon category={g.category} /></span>{CATEGORY_LABEL[g.category]}</h2>
           <ul className="rounded-[1.5rem] bg-paper border border-line shadow-(--shadow-card) divide-y divide-line overflow-hidden">
             {g.items.map(i => (
-              <li key={i.key} className="flex items-center gap-3 px-4 py-1">
-                <input type="checkbox" className="h-6 w-6 accent-[#2f5d2a]" checked={i.checked} onChange={() => toggle(i.key, i.manual)} aria-label={`${i.name} erledigt`} />
+              <li key={i.key} className="flex items-center pl-4 pr-1">
+                <label className="flex flex-1 min-w-0 items-center gap-3 min-h-12 cursor-pointer">
+                <input type="checkbox" className="h-6 w-6 shrink-0 accent-[#2f5d2a]" checked={i.checked} onChange={() => toggle(i.key, i.manual)} aria-label={`${i.name} erledigt`} />
                 <span className={cx('flex-1', i.checked && 'line-through text-muted')}>{i.name}{i.manual && <span className="text-xs text-muted"> (manuell)</span>}</span>
                 <span className="text-sm text-muted">{i.manual ? i.amount : <>{fmt(i.grams)} g{i.hint ? ` (${i.hint})` : ''}</>}</span>
-                <button className="text-muted hover:text-danger h-11 w-11 -mr-3 text-lg" aria-label={`${i.name} entfernen`} onClick={() => remove(i.key, i.manual)}>×</button>
+                </label>
+                <button className="text-muted hover:text-danger h-11 w-11 shrink-0 text-lg" aria-label={`${i.name} entfernen`} onClick={() => remove(i.key, i.manual)}>×</button>
               </li>
             ))}
           </ul>

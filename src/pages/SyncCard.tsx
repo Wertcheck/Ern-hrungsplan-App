@@ -31,7 +31,7 @@ export function SyncCard() {
             <Btn variant="ghost" onClick={() => setConfirmDelete(true)}>Server-Daten löschen</Btn>
             {s.hasBackup && <Btn variant="ghost" onClick={s.restoreBackup}>Sicherung vor Übernahme wiederherstellen</Btn>}
           </div>
-          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={s.auto} onChange={e => { if (!e.target.checked || ackSync()) s.setAuto(e.target.checked) }} /><span>Automatisch abgleichen (beim Start, bei Wiederverbindung und kurz nach Änderungen)</span></label>
+          <label className="flex items-start gap-2 text-sm min-h-11"><input type="checkbox" className="mt-1" checked={s.auto} onChange={e => { if (!e.target.checked || ackSync()) s.setAuto(e.target.checked) }} /><span>Automatisch abgleichen (beim Start, bei Wiederverbindung und kurz nach Änderungen)</span></label>
         </div>
       )}
       {s.conflict && (

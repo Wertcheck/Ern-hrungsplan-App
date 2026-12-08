@@ -64,7 +64,7 @@ export function PlanPage() {
 
   return (
     <div>
-      <PageTitle title="Ernährungsplan" sub={`${plan.days.length} Tage · Ziel ${fmt(plan.kcalTarget)} kcal · ${plan.persons} Person(en)`}
+      <PageTitle title="Ernährungsplan"
         right={<div className="flex items-center gap-2 shrink-0 pb-1"><PlanStatusButton go={p => { location.hash = `#/${p}` }} />
           <button onClick={() => setConfirmNew(true)} aria-label="Neu generieren" title="Neu generieren" className="h-11 w-11 rounded-full bg-moss text-forest-dark grid place-items-center"><Icon name="refresh" size={20} /></button></div>} />
 
@@ -84,9 +84,9 @@ export function PlanPage() {
             })}
           </div>
           <div className="flex items-center justify-between my-3">
-            <button aria-label="Vorheriger Tag" disabled={idx === 0} onClick={() => go(-1)} className="h-10 w-10 rounded-full bg-paper border border-sand disabled:opacity-30 grid place-items-center"><Icon name="chevronLeft" size={20} /></button>
+            <button aria-label="Vorheriger Tag" disabled={idx === 0} onClick={() => go(-1)} className="h-11 w-11 rounded-full bg-paper border border-sand disabled:opacity-30 grid place-items-center"><Icon name="chevronLeft" size={20} /></button>
             <h2 className="text-2xl font-semibold">{WEEKDAYS_LONG[parseISO(day.date).getDay()]}, {dateLabel(day.date)}</h2>
-            <button aria-label="Nächster Tag" disabled={idx === plan.days.length - 1} onClick={() => go(1)} className="h-10 w-10 rounded-full bg-paper border border-sand disabled:opacity-30 grid place-items-center"><Icon name="chevronRight" size={20} /></button>
+            <button aria-label="Nächster Tag" disabled={idx === plan.days.length - 1} onClick={() => go(1)} className="h-11 w-11 rounded-full bg-paper border border-sand disabled:opacity-30 grid place-items-center"><Icon name="chevronRight" size={20} /></button>
           </div>
           <div className="grid lg:grid-cols-3 gap-4 [&>*]:min-w-0">
             <div className="lg:col-span-2 space-y-3">
@@ -224,9 +224,9 @@ function WeekView({ days, sel, onPick, target }: { days: PlanDay[]; sel: string;
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <button className="h-10 w-10 rounded-full bg-paper border border-sand disabled:opacity-30" disabled={wk === 0} onClick={() => setWk(wk - 1)} aria-label="Vorherige Woche"><Icon name="chevronLeft" size={20} className="mx-auto" /></button>
+        <button className="h-11 w-11 rounded-full bg-paper border border-sand disabled:opacity-30" disabled={wk === 0} onClick={() => setWk(wk - 1)} aria-label="Vorherige Woche"><Icon name="chevronLeft" size={20} className="mx-auto" /></button>
         <b>Woche {wk + 1} von {weeks}</b>
-        <button className="h-10 w-10 rounded-full bg-paper border border-sand disabled:opacity-30" disabled={wk >= weeks - 1} onClick={() => setWk(wk + 1)} aria-label="Nächste Woche"><Icon name="chevronRight" size={20} className="mx-auto" /></button>
+        <button className="h-11 w-11 rounded-full bg-paper border border-sand disabled:opacity-30" disabled={wk >= weeks - 1} onClick={() => setWk(wk + 1)} aria-label="Nächste Woche"><Icon name="chevronRight" size={20} className="mx-auto" /></button>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
         {slice.map(d => {
@@ -280,7 +280,7 @@ function GapCard() {
   const flagged = report.rows.filter(r => r.status === 'low' || r.status === 'borderline').length
   return (
     <Card className="space-y-2">
-      <button className="w-full flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button className="w-full min-h-11 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="font-medium">Nährstoffbilanz</span>
         <span className="text-xs text-muted">{flagged ? `${flagged} unter Orientierung` : 'alle erreicht'} {open ? '▴' : '▾'}</span>
       </button>

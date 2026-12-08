@@ -66,7 +66,7 @@ export function FoodsPage() {
               <div className="flex gap-3">
                 <div aria-hidden className="h-12 w-12 shrink-0 rounded-2xl bg-gradient-to-br from-moss to-sand grid place-items-center text-forest"><CatIcon category={f.category} size={24} /></div>
                 <div className="flex-1 min-w-0">
-                  <button onClick={() => setEdit(f)} className="font-semibold text-left hover:underline">{f.name}</button>
+                  <button onClick={() => setEdit(f)} className="font-semibold text-left hover:underline min-h-11 -my-2 pr-3">{f.name}</button>
                   <div className="text-xs text-muted">{fmt(f.kcal)} kcal · E {fmt(f.protein, 1)} · KH {fmt(f.carbs, 1)} · F {fmt(f.fat, 1)} · Bst {fmt(f.fiber, 1)}</div>
                   <div className="flex flex-wrap gap-1 mt-1 text-[11px]">
                     {f.allergens.map(a => <span key={a} className="rounded-full bg-sand/60 px-2 py-0.5">{ALLERGEN_LABEL[a]}</span>)}
@@ -83,7 +83,7 @@ export function FoodsPage() {
                 <Chip active={prefs.favoriteFoods.includes(f.id)} onClick={() => toggle('favoriteFoods', f.id)}>Favorit</Chip>
                 <Chip active={prefs.preferredFoods.includes(f.id)} onClick={() => toggle('preferredFoods', f.id)}>Bevorzugen</Chip>
                 <Chip active={ex} tone="danger" onClick={() => toggle('excludedFoods', f.id)}>Ausschließen</Chip>
-                <button className="ml-auto text-sm text-muted hover:text-danger px-2" onClick={() => remove(f)} aria-label={`${f.name} löschen`}>Löschen</button>
+                <button className="ml-auto text-sm text-muted hover:text-danger px-3 min-h-11" onClick={() => remove(f)} aria-label={`${f.name} löschen`}>Löschen</button>
               </div>
             </Card>
           )

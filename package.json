@@ -15,6 +15,7 @@
     "bls:test": "python -m pytest scripts/bls/test_bls_import.py -q",
     "e2e:app": "node e2e/app.cjs http://localhost:4173 /tmp/e2e/app",
     "e2e:actions": "node e2e/actions.cjs http://localhost:4173 /tmp/e2e/act",
+    "e2e:touch": "node e2e/touch.cjs http://localhost:4173",
     "e2e:ai": "node e2e/ai.cjs http://localhost:4173 /tmp/e2e/ai",
     "android:web": "npm run build && node scripts/prepare-android-web.mjs && cap sync android",
     "android:apk": "npm run android:web && cd android && ./gradlew assembleDebug",

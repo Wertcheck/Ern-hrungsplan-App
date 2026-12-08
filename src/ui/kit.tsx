@@ -32,7 +32,7 @@ export function Chip({ active, onClick, children, tone = 'default', title }: { a
     : 'bg-paper border-sand text-ink/80 hover:border-olive'
   const Tag = onClick ? 'button' : 'span'
   return <Tag type={onClick ? 'button' : undefined} title={title} onClick={onClick} aria-pressed={onClick ? !!active : undefined}
-    className={cx('inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition min-h-9 whitespace-nowrap', t)}>{children}</Tag>
+    className={cx('inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition min-h-11 whitespace-nowrap', t)}>{children}</Tag>
 }
 
 export function Field({ label, hint, children, error }: { label: string; hint?: string; children: ReactNode; error?: string }) {
@@ -166,7 +166,7 @@ export function SectionHead({ title, action }: { title: string; action?: { label
   return (
     <div className="flex items-baseline justify-between mb-2.5 mt-1">
       <h2 className="text-xl">{title}</h2>
-      {action && <button onClick={action.onClick} className="text-sm font-semibold text-forest inline-flex items-center gap-0.5 min-h-9">{action.label}<Icon name="chevronRight" size={16} /></button>}
+      {action && <button onClick={action.onClick} className="text-sm font-semibold text-forest inline-flex items-center justify-end gap-0.5 min-h-11 min-w-12">{action.label}<Icon name="chevronRight" size={16} /></button>}
     </div>
   )
 }
