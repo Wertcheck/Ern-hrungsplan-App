@@ -68,9 +68,12 @@ function ProfileFields({ p, set }: { p: Profile; set: (patch: Partial<Profile>) 
           <Chip active={p.kcalMode === 'manual'} onClick={() => set({ kcalMode: 'manual' })}>Manuell festlegen</Chip>
         </div>
         {p.kcalMode === 'manual' ? (
+          <>
           <Field label="Tägliches Kalorienziel (kcal)" error={err.kcalManual} hint="Zulässig: 1.200 – 4.500 kcal. Bei sehr niedrigen oder hohen Werten kann der Plan das Ziel ggf. nicht exakt erreichen.">
             <NumInput value={p.kcalManual} onChange={v => set({ kcalManual: v ?? NaN })} step={50} min={1200} max={4500} />
           </Field>
+          {valid && Number.isFinite(p.kcalManual) && <p className="text-sm text-muted mt-2" data-testid="kcal-manual-info">Manuell festgelegt – wird <b>nicht</b> aus Körperdaten berechnet. Zum Vergleich: geschätzter Bedarf für dein Profil {fmt(est.target)} kcal ({p.kcalManual >= est.target ? '+' : '−'}{fmt(Math.abs(Math.round(p.kcalManual - est.target)))} kcal Unterschied).</p>}
+          </>
         ) : (
           <div>
             <p className="font-serif text-3xl text-forest-dark">{fmt(valid ? est.target : 0)} <span className="text-base font-sans text-muted">kcal / Tag</span></p>

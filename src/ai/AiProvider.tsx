@@ -14,7 +14,7 @@ import type { NluResult, Pending } from './nlu'
 import { IntentRouter, RulesIntentProvider } from './providers'
 import { lastUndoable } from '../domain/changelog'
 import { APP_BACK_EVENT } from '../native'
-import { subscribeConnection } from '../connection'
+import { apiBase, subscribeConnection } from '../connection'
 
 const MAX_CHAT = 60
 /** Grenzen des gespeicherten Chat-Schemas (`aiSchema`): Überschreitung würde beim Laden den gesamten KI-Abschnitt zurücksetzen. */
@@ -69,8 +69,12 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   useEffect(() => { const h = (e: Event) => { if (open) { setOpen(false); e.preventDefault() } }; window.addEventListener(APP_BACK_EVENT, h); return () => window.removeEventListener(APP_BACK_EVENT, h) }, [open])
   useEffect(() => { const on = () => void refreshStatus(); window.addEventListener('online', on); window.addEventListener('offline', on); return () => { window.removeEventListener('online', on); window.removeEventListener('offline', on) } }, [refreshStatus])
 
-  const aiMode = useMemo(() => deriveAiMode(state.ai.consent, status, statusError, !statusLoaded), [state.ai.consent, status, statusError, statusLoaded])
-  const mode: 'cloud' | 'local' = aiMode.kind === 'cloud' ? 'cloud' : 'local', modeReason = aiMode.reason
+  const [lastFail, setLastFail] = useState<string | null>(null)
+  const serverConfigured = apiBase() !== null
+  const baseMode = useMemo(() => deriveAiMode(state.ai.consent, status, statusError, !statusLoaded, serverConfigured), [state.ai.consent, status, statusError, statusLoaded, serverConfigured])
+  // Backend erreichbar, aber die letzte Anfrage ist gescheitert (Anbieterfehler, Zeitüberschreitung …): sichtbar als Fehler, Senden bleibt möglich (Wiederholung)
+  const aiMode = useMemo(() => (baseMode.kind === 'cloud' && lastFail ? deriveAiMode(true, status, null, false, true, lastFail) : baseMode), [baseMode, lastFail, status])
+  const mode: 'cloud' | 'local' = baseMode.kind === 'cloud' ? 'cloud' : 'local', modeReason = aiMode.reason
 
   const commit = useCallback((m: ChatMessage) => update(s => ({ ...s, ai: { ...s.ai, chat: [...s.ai.chat, m].slice(-MAX_CHAT) } })), [update])
   /**
@@ -166,6 +170,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
       setBusy(false); setDraft(null); abort.current = null
     }
     const hadText = acc.trim().length > 0
+    setLastFail(errMsg && errMsg !== 'Abgebrochen.' ? errMsg.slice(0, 120) : null)
     commit({ id: uid(), role: 'assistant', content: acc, ts: new Date().toISOString(), provider, model: model ? `${model}${fb ? ' (Ersatzanbieter)' : ''}` : undefined, error: errMsg,
       actions: pending ? toActions((pending as { proposals: ProposalLike[] }).proposals, (pending as { rejected: { type: string; reason: string }[] }).rejected) : undefined })
     // Ohne KI-Antwort (Offline/Backend aus/Fehler): lokaler Berater antwortet, damit die Unterhaltung nicht ins Leere läuft

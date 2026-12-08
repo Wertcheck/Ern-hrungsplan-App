@@ -21,4 +21,13 @@ describe('deriveAiMode – drei Betriebszustände', () => {
       expect(m.kind).toBe('error'); expect(m.label).toMatch(/^Cloud-KI nicht verfügbar/); expect(m.label).not.toMatch(/^Lokal/)
     }
   })
+  it('Server nicht eingerichtet (Android ohne Adresse) ist „lokal“, kein Fehler', () => {
+    const m = deriveAiMode(ok, null, { code: 'backend_unreachable' }, false, false)
+    expect(m.kind).toBe('local'); expect(m.reason).toMatch(/Kein Server eingerichtet/)
+  })
+  it('Backend erreichbar, aber letzte KI-Anfrage fehlgeschlagen → Fehler mit Grund', () => {
+    const m = deriveAiMode(ok, st(), null, false, true, 'Zeitüberschreitung')
+    expect(m.kind).toBe('error'); expect(m.label).toMatch(/Letzte KI-Anfrage fehlgeschlagen: Zeitüberschreitung/)
+    expect(deriveAiMode(ok, st(), null, false, true, null).kind).toBe('cloud')
+  })
 })
