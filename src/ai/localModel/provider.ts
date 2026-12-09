@@ -115,6 +115,18 @@ export function guardChatText(t: string): { ok: boolean; text: string } {
   return { ok: true, text }
 }
 
+/** Grund, warum das lokale Modell gerade nicht genutzt wird (null = bereit). Für verständliche Hinweise im Chat. */
+export async function localModelUnavailableReason(): Promise<string | null> {
+  if (!isLocalModelSupported()) return 'Die lokale KI läuft nur in der Android-App.'
+  if (!loadSettings().enabled) return 'Die lokale KI (Gemma 3 1B) ist ausgeschaltet. Einstellungen › Lokale KI: Modell herunterladen und einschalten.'
+  try {
+    const h = modelHealth(await plugin().status({ file: MODEL.file }))
+    if (h === 'missing') return 'Das Gemma-Modell ist noch nicht heruntergeladen. Einstellungen › Lokale KI › Modell herunterladen.'
+    if (h === 'incomplete') return 'Der Modell-Download ist unvollständig. Einstellungen › Lokale KI › Download fortsetzen.'
+    if (h === 'suspect') return 'Die Modelldatei ist zu klein und wahrscheinlich beschädigt. Einstellungen › Lokale KI › Löschen und neu laden.'
+    return null
+  } catch (e) { return `Lokale KI nicht erreichbar: ${errorText(e)}` }
+}
 export async function localModelReady(): Promise<boolean> { return new LocalModelIntentProvider().isAvailable() }
 
 /** Freies Gespräch mit dem lokalen Modell. Wirft bei Fehlern (der Aufrufer fällt auf den regelbasierten Berater zurück). */

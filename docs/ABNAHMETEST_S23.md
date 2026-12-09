@@ -1,4 +1,4 @@
-# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.11.0-test)
+# Strukturierter Abnahmetest – Samsung Galaxy S23 Ultra (Testversion 0.11.1-test)
 
 Ausfüllen: Spalte „Ergebnis“ mit ✔ / ✘ / n.a. und kurzer Notiz (Screenshot bei ✘). **Vor dem Test:** APK installieren (`docs/ANDROID_INSTALLATION.md`). Für die Blöcke F–I wird ein eingerichtetes Backend benötigt (`docs/BACKEND_MOBIL_BETRIEB.md`). Gerät notieren: One UI-Version ____, Android ____, Akkustand ____ %.
 Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.

@@ -5,7 +5,7 @@ import { evaluateBatch } from '../engine'
 import { __setPluginForTests, type LocalLlmPlugin, type NativeStatus } from './bridge'
 import { MODEL, MIN_MODEL_BYTES, loadSettings, modelHealth, saveSettings } from './config'
 import { getHost, releaseHost, resetHostForTests } from './nativeEngine'
-import { LocalModelIntentProvider, chatLocal, guardChatText, numbersGrounded, parseWithAmount, systemPrompt } from './provider'
+import { LocalModelIntentProvider, localModelUnavailableReason, chatLocal, guardChatText, numbersGrounded, parseWithAmount, systemPrompt } from './provider'
 
 const state = baseState()
 const st = (o: Partial<NativeStatus> = {}): NativeStatus => ({ supported: true, state: 'idle', loaded: false, modelPresent: true, modelBytes: 5e8, partialBytes: 0, freeDiskBytes: 1e10, availRamBytes: 4e9, totalRamBytes: 8e9, lowMemory: false, loadMs: null, lastError: null, ...o })
@@ -64,6 +64,20 @@ describe('Modelldatei: fehlend, unvollständig, beschädigt', () => {
     const m = mock([]); m.status = async () => st({ modelPresent: false, partialBytes: 3e8 })
     __setPluginForTests(m)
     expect(await new LocalModelIntentProvider().isAvailable()).toBe(false)
+  })
+})
+
+describe('Hinweis, warum die lokale KI nicht genutzt wird', () => {
+  it('deaktiviert → Hinweis auf Einstellungen', async () => {
+    __setPluginForTests(mock([])); enable(false)
+    expect(await localModelUnavailableReason()).toMatch(/ausgeschaltet/)
+  })
+  it('Modell fehlt / Teildatei / zu klein / bereit', async () => {
+    const m = mock([]); __setPluginForTests(m)
+    m.status = async () => st({ modelPresent: false }); expect(await localModelUnavailableReason()).toMatch(/nicht heruntergeladen/)
+    m.status = async () => st({ modelPresent: false, partialBytes: 1e8 }); expect(await localModelUnavailableReason()).toMatch(/unvollständig/)
+    m.status = async () => st({ modelBytes: 100 }); expect(await localModelUnavailableReason()).toMatch(/zu klein/)
+    m.status = async () => st(); expect(await localModelUnavailableReason()).toBeNull()
   })
 })
 

@@ -12,7 +12,7 @@ import { buildContext } from '../domain/planner'
 import { commit as engineCommit, evaluate as engineEvaluate, evaluateBatch, undo as engineUndo } from './engine'
 import type { NluResult, Pending } from './nlu'
 import { IntentRouter, RulesIntentProvider } from './providers'
-import { LOCAL_PROVIDER_ID, LocalModelIntentProvider, chatLocal, localModelReady } from './localModel/provider'
+import { LOCAL_PROVIDER_ID, LocalModelIntentProvider, chatLocal, localModelReady, localModelUnavailableReason } from './localModel/provider'
 import { lastUndoable } from '../domain/changelog'
 import { APP_BACK_EVENT } from '../native'
 import { apiBase, subscribeConnection } from '../connection'
@@ -177,7 +177,11 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     try { handled = await handleRules(text, rctl.signal) } catch { handled = false } finally { setBusy(false); abort.current = null }
     if (handled || rctl.signal.aborted) return
     if (mode === 'local' && await tryLocalModelChat(text)) return
-    if (mode === 'local') { answerLocally(text, aiMode.kind === 'error' ? `Cloud-KI nicht verfügbar (${aiMode.reason}) – der lokale Berater antwortet:` : undefined); return }
+    if (mode === 'local') {
+      const why = await localModelUnavailableReason().catch(() => null)
+      const cloud = aiMode.kind === 'error' ? `Cloud-KI nicht verfügbar (${aiMode.reason}) – der lokale Berater antwortet:` : undefined
+      answerLocally(text, why ? `${why}${cloud ? ' ' + cloud : ' Bis dahin antwortet der regelbasierte Berater:'}` : cloud); return
+    }
     const built = buildAiContext(stateRef.current, ctx, text, todayISO(), target)
     setLast(built)
     const hist = [...stateRef.current.ai.chat.filter(m => !m.error && m.provider !== 'local' && m.content.trim()), { role: 'user' as const, content: text }].slice(-HISTORY_SENT).map(m => ({ role: m.role, content: m.content }))
