@@ -66,6 +66,8 @@ Erlaubt: Commit/Push (Entwicklungsbranch), Tests, lokale/Entwicklungs-Builds, Em
 | unabhängig geprüft | Review durch eine vom Autor unabhängige Rolle, Befunde dokumentiert |
 | freigegeben | ausdrückliche Zustimmung des Nutzers |
 
+**Nachtrag (Stand 0.12.0, 2026-12-09, zweite Serie von Blockaden):** Erneut blockierte nicht `~/.claude/stop-hook-git-check.sh` (Prüfung: Exit 0 bei sauberem, gepushtem Baum, auch mit `stop_hook_active` true/false), sondern die sitzungsgebundene, modellbewertete `/goal`-Bedingung „Local-First KI und vollständige App-Steuerung“. Ihre Begründung lautete jeweils, der Gerätetest auf dem S23 Ultra fehle und die Modelldatei sei unbestätigt. Beides ist ein dokumentierter, legitimer **Nutzer-Meilenstein** (`docs/ABNAHMETEST_S23.md` Abschnitt O, `docs/AKTIONSMATRIX.md` offene Punkte), die Bedingung verlangt ihn aber als Stop-Kriterium. Das ist ein Formulierungsproblem der Bedingung, kein Fehler im Code oder in der Hook-Konfiguration. Es gibt keine projektseitige Stelle, die sie lockern darf (Hooks/Grenzen dürfen laut `CLAUDE.md` nicht geändert werden, `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` bleibt unberührt). Behebung durch den Nutzer: `/goal clear` oder Neufassung mit Cloud-Kriterien (Vitest/pytest/tsc/E2E-Zahlen, Git-Stand, APK-Prüfsumme, Aktionsmatrix) und dem Zusatz „Geräteabnahme S23 bleibt als OFFEN dokumentiert und ist keine Stop-Bedingung“. Die Anwendungsfunktionalität wurde nicht verändert.
+
 ## 7. Eskalation
 Entscheidungen, die Geld, Datenschutz, Sicherheit, Hosting, Veröffentlichung oder Architekturwechsel betreffen, gehen immer an den Nutzer. Blocker werden mit Ursache, Optionen und Empfehlung gemeldet; lösbare technische Details entscheidet der Orchestrator und dokumentiert sie.
 
