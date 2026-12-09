@@ -337,6 +337,8 @@ function resolveSingle(a: LlmSingle, state: AppState, today: string): Resolved {
     case 'set_custom_rule': {
       if (a.op === 'add') {
         if (!a.rule_kind || a.rule_value === undefined) return none('Welche Art von Regel soll das sein (z. B. Begriff ausschließen oder Kohlenhydrate höchstens X %), und mit welchem Wert?')
+        const pct = a.rule_kind.endsWith('_pct')
+        if (pct !== (typeof a.rule_value === 'number')) return none(pct ? 'Welcher Prozentwert (0–100) soll gelten?' : 'Welcher Begriff, welche Gruppe oder Kategorie soll ausgeschlossen werden?')
         return cmds([{ type: 'set_custom_rule', op: 'add', rule: { id: `rule-${slug(a.rule_name) || 'regel'}`, name: a.rule_name, kind: a.rule_kind, value: a.rule_value, enabled: true } }])
       }
       const q = fold(a.rule_name), rules = state.prefs.customRules
