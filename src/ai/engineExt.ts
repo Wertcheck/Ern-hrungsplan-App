@@ -25,7 +25,7 @@ const ALLERGENS = ['laktose', 'milch', 'gluten', 'fruktose', 'histamin', 'nuesse
 export const PAGES = ['uebersicht', 'plan', 'rezepte', 'einkauf', 'fortschritt', 'kuehlschrank', 'lebensmittel', 'mehr', 'einstellungen'] as const
 
 export const extSchemas = [
-  z.object({ type: z.literal('create_plan'), days: z.number().int().min(1).max(31), start_date: date.optional(), reason }),
+  z.object({ type: z.literal('create_plan'), days: z.number().int().min(1).max(31), start_date: date.optional(), seed: z.number().int().min(0).max(1_000_000_000).optional(), reason }),
   z.object({ type: z.literal('update_food'), food_name: z.string().min(1).max(200), name: z.string().min(1).max(80).optional(), category: z.enum(CATEGORIES as [string, ...string[]]).optional(), reason }),
   z.object({ type: z.literal('save_food'), food: z.record(z.string(), z.unknown()), reason }),
   z.object({ type: z.literal('save_recipe'), recipe: z.record(z.string(), z.unknown()), reason }),
@@ -57,7 +57,7 @@ export function evaluateExt(p: Ext, state: AppState, today: string): Evaluation 
       const conflicts = analyzePrefs(state.prefs).conflicts
       if (conflicts.length) return no('Deine Ernährungsregeln widersprechen sich – bitte zuerst auflösen')
       const start = p.start_date ?? today
-      const plan = generatePlan({ profile: state.profile, foods: state.foods, recipes: state.recipes, prefs: state.prefs, startDate: start, days: p.days, seed: 1 })
+      const plan = generatePlan({ profile: state.profile, foods: state.foods, recipes: state.recipes, prefs: state.prefs, startDate: start, days: p.days, seed: p.seed ?? 1 })
       const next: AppState = { ...state, plan, eaten: {}, shopping: { ...state.shopping, checked: [], removed: [] } }
       return ok('B', next, 'Plan erstellen', [`${p.days} Tag(e) ab ${start}`, `Tagesziel ca. ${Math.round(kcalTarget(state.profile))} kcal (Ernährungs-Engine)`], state.plan ? ['Der bisherige Plan inklusive manueller Änderungen wird ersetzt'] : [])
     }

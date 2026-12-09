@@ -16,7 +16,7 @@ const SECTIONS: { id: Section; label: string }[] = [{ id: 'profil', label: 'Prof
 export function SettingsPage({ section, go }: { section?: string; go?: (p: string) => void }) {
   const sec: Section = SECTIONS.some(x => x.id === section) ? (section as Section) : 'profil'
   const setSec = (x: Section) => go?.(`einstellungen/${x}`)
-  const { state, replace, reset, update, saveError } = useStore()
+  const { state, replace, reset, saveError } = useStore()
   const file = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<{ level: 'info' | 'error'; text: string } | null>(null)
   const exportData = () => {
@@ -42,7 +42,7 @@ export function SettingsPage({ section, go }: { section?: string; go?: (p: strin
   const restoreDb = () => {
     if (!confirm('Lebensmittel- und Rezeptdatenbank auf den Auslieferungszustand zurücksetzen? Eigene Einträge gehen verloren.')) return
     const d = defaultState()
-    update(s => ({ ...s, foods: d.foods, recipes: d.recipes, plan: null }))
+    replace({ ...state, foods: d.foods, recipes: d.recipes, plan: null }) // Systemoperation (wie Import), nicht über die Action Engine
     setMsg({ level: 'info', text: 'Datenbank zurückgesetzt, Plan entfernt.' })
   }
   return (

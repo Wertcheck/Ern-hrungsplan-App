@@ -1,15 +1,17 @@
 import { useState } from 'react'
-import { Btn, Card } from '../ui/kit'
+import { Btn, Card, Notice } from '../ui/kit'
 import { Icon } from '../ui/Icon'
 import { OilForm, ProfileForm, RestrictionForm, StyleForm, profileErrors } from './forms'
 import { useStore } from '../store'
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0)
-  const { state, update } = useStore()
+  const { state, act } = useStore()
+  const [profileOk, setProfileOk] = useState(() => Object.keys(profileErrors(state.profile)).length === 0)
+  const [fail, setFail] = useState<string | null>(null)
   const steps = ['Profil', 'Ernährung', 'Öle']
-  const valid = Object.keys(profileErrors(state.profile)).length === 0
-  const finish = () => { update(s => ({ ...s, onboarded: true })); onDone() }
+  const valid = profileOk
+  const finish = () => { const r = act([{ type: 'finish_onboarding' }], 'user'); if (!r.ok) { setFail(r.reason); return } onDone() }
   return (
     <div className="min-h-screen max-w-2xl mx-auto px-4 py-8 safe-b">
       <div className="text-center mb-6 rise">
@@ -26,10 +28,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         ))}
       </ol>
       <Card className="rise">
-        {step === 0 && <><h2 className="text-2xl mb-3">Dein Ernährungsprofil</h2><ProfileForm direct /></>}
+        {step === 0 && <><h2 className="text-2xl mb-3">Dein Ernährungsprofil</h2><ProfileForm direct onValidity={setProfileOk} /></>}
         {step === 1 && <><h2 className="text-2xl mb-3">Ernährungsweise</h2><StyleForm /><h2 className="text-2xl mt-6 mb-3">Allergien &amp; Unverträglichkeiten</h2><RestrictionForm /></>}
         {step === 2 && <><h2 className="text-2xl mb-3">Öle &amp; Fette</h2><OilForm /></>}
       </Card>
+      {fail && <div className="mt-3"><Notice level="error">{fail}</Notice></div>}
       <div className="flex justify-between mt-5">
         <Btn variant="ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>Zurück</Btn>
         {step < 2 ? <Btn disabled={step === 0 && !valid} onClick={() => setStep(step + 1)}>Weiter →</Btn> : <Btn onClick={finish}>Fertig – Plan erstellen →</Btn>}

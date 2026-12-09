@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store'
 import { Btn, Notice, Sheet } from '../ui/kit'
-import { commit, evaluateBatch, localToday } from '../ai/engine'
+import { evaluateBatch, localToday } from '../ai/engine'
 import type { EngineCommand } from '../ai/profileCommands'
 
 /**
@@ -10,17 +10,16 @@ import type { EngineCommand } from '../ai/profileCommands'
  * Änderungsprotokoll (Undo). Bei jeder Ablehnung wird nichts geändert.
  */
 export function ActionPreviewSheet({ title, commands, onClose, onApplied }: { title: string; commands: EngineCommand[]; onClose: () => void; onApplied: (label: string) => void }) {
-  const { state, update } = useStore()
+  const { state, act } = useStore()
   const today = localToday()
   const ev = useMemo(() => evaluateBatch(commands, state, today), [commands, state, today])
   const [error, setError] = useState<string | null>(null)
   const ok = ev.items.flatMap(i => (i.ev.ok ? [i.ev] : []))
   const reasons = ev.items.flatMap(i => (i.ev.ok ? [] : [i.ev.reason]))
   const confirm = () => {
-    const r = commit(commands, state, 'user', today)
+    // act() prüft erneut gegen den aktuellen Zustand, schreibt das Änderungsprotokoll (Undo) und wendet die Folge an
+    const r = act(commands, 'user')
     if (!r.ok) { setError(r.reason); return }
-    // Ergebnis der Prüfung direkt übernehmen, wenn sich der Zustand seitdem nicht geändert hat; sonst erneut gegen den aktuellen Zustand prüfen
-    update(s => { if (s === state) return r.state; const c = commit(commands, s, 'user', today); return c.ok ? c.state : s })
     onApplied(r.label); onClose()
   }
   return (

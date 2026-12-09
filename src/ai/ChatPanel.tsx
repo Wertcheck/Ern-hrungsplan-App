@@ -66,7 +66,7 @@ function Bubble({ m }: { m: ChatMessage }) {
 }
 
 function Consent() {
-  const { update } = useStore()
+  const { act } = useStore()
   const ai = useAi()
   return (
     <div className="rounded-2xl bg-moss/50 border border-olive/40 p-3.5 text-[13px] leading-snug space-y-1.5">
@@ -74,7 +74,7 @@ function Consent() {
       <p>Mit deiner Einwilligung gehen Fragen und ein <b>minimal nötiger Ernährungskontext</b> über dein Backend an OpenAI oder Claude.</p>
       <details className="text-[13px]"><summary className="cursor-pointer font-semibold text-forest">Was wird gesendet?</summary><div className="mt-1.5"><p>Fragen und der <b>minimal nötige Ernährungskontext</b> (Ernährungsweisen, Allergien/Ausschlüsse, Kalorienziel – und nur bei Bedarf Plan-Ausschnitt, Rezeptnamen usw.) werden über deinen Server (Backend) an den gewählten Anbieter (OpenAI oder Claude) gesendet – bei aktivem Ersatzanbieter im Fehlerfall auch an diesen. Körperdaten, Einkaufsliste und Gewichtsverlauf nur, wenn du sie unter Einstellungen freigibst. <b>Zusätzlich</b> gehen die letzten bis zu 12 Chat-Nachrichten mit (auch frühere Antworten, die Plan- oder Gewichtsangaben enthalten können) sowie bei passenden Fragen Lebensmittelnamen und Nährstoffbilanz. Freitext (eigene Regeln, Ausschlüsse, deine Nachrichten) wird nicht gefiltert – schreibe keine Namen oder Kontaktdaten hinein. Löschen kannst du den Verlauf in den KI-Einstellungen.</p></div></details>
       <p className="text-muted">Sonst antwortet der lokale Berater ohne Datenübertragung.</p>
-      <div className="flex gap-2 pt-1"><Btn onClick={() => update(s => ({ ...s, ai: { ...s.ai, consent: true } }))}>Einverstanden</Btn><Btn variant="ghost" onClick={() => ai.setOpen(true)}>Lokal bleiben</Btn></div>
+      <div className="flex gap-2 pt-1"><Btn onClick={() => act([{ type: 'set_consent', key: 'ai', value: true }], 'user')}>Einverstanden</Btn><Btn variant="ghost" onClick={() => ai.setOpen(true)}>Lokal bleiben</Btn></div>
     </div>
   )
 }

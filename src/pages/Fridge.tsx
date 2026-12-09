@@ -2,10 +2,8 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../store'
 import { Btn, Card, Chip, EmptyState, InfoTip, Notice, PageTitle, SectionHead, Sheet, CatIcon, cx, inputCls } from '../ui/kit'
 import { Icon } from '../ui/Icon'
-import { commit as engineCommit, undo as engineUndo } from '../ai/engine'
 import { matchRecipes, missingToShoppingActions } from '../domain/pantry'
 import { normalize } from '../domain/bls'
-import { todayISO } from '../ui/kit'
 import { shoppingNames } from '../domain/shopping'
 import { RecipeDetail, RecipeThumb } from './RecipeDetail'
 import type { Recipe } from '../domain/types'
@@ -16,7 +14,7 @@ import type { Recipe } from '../domain/types'
  * Die Rezeptvorschläge sind rein deterministisch (Zutaten-Abgleich), keine KI und keine Mengenprüfung.
  */
 export function FridgePage() {
-  const { state, update, ctx } = useStore()
+  const { state, act, undoLast, ctx } = useStore()
   const [q, setQ] = useState('')
   const [msg, setMsg] = useState<{ level: 'info' | 'error'; text: string; undo?: boolean } | null>(null)
   const [open, setOpen] = useState<Recipe | null>(null)
@@ -24,13 +22,8 @@ export function FridgePage() {
   const byId = useMemo(() => new Map(state.foods.map(f => [f.id, f])), [state.foods])
 
   const run = (actions: Record<string, unknown>[], okText: string) => {
-    let result: { ok: boolean; text: string } = { ok: false, text: '' }
-    update(s => {
-      const c = engineCommit(actions, s, 'user', todayISO())
-      result = c.ok ? { ok: true, text: okText } : { ok: false, text: c.reason }
-      return c.ok ? c.state : s
-    })
-    setMsg({ level: result.ok ? 'info' : 'error', text: result.text, undo: result.ok })
+    const c = act(actions)
+    setMsg({ level: c.ok ? 'info' : 'error', text: c.ok ? okText : c.reason, undo: c.ok })
   }
   const add = (name: string) => { run([{ type: 'update_pantry', op: 'add', food_name: name }], `${name} ist jetzt im Kühlschrank.`); setQ('') }
   const remove = (name: string) => run([{ type: 'update_pantry', op: 'remove', food_name: name }], `${name} wurde entfernt.`)
@@ -69,7 +62,7 @@ export function FridgePage() {
       {msg && (
         <Notice level={msg.level}>
           <span className="flex items-center justify-between gap-3">{msg.text}
-            {msg.undo && <button className="underline font-semibold shrink-0" onClick={() => { update(s => engineUndo(s)?.state ?? s); setMsg({ level: 'info', text: 'Rückgängig gemacht.' }) }}>Rückgängig</button>}</span>
+            {msg.undo && <button className="underline font-semibold shrink-0" onClick={() => { undoLast(); setMsg({ level: 'info', text: 'Rückgängig gemacht.' }) }}>Rückgängig</button>}</span>
         </Notice>
       )}
 

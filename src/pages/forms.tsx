@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store'
 import { Btn, Card, Chip, Field, InfoTip, NumInput, Notice, inputCls, cx, fmt } from '../ui/kit'
 import { macroCommands, macroEnergy, profileCommands, type EngineCommand, type MacroDraft } from '../ai/profileCommands'
-import { undo as engineUndo } from '../ai/engine'
 import { lastUndoable } from '../domain/changelog'
 import { ActionPreviewSheet } from './ActionPreview'
 import { ACTIVITY_LABEL, estimateKcal } from '../domain/nutrition'
@@ -92,18 +91,35 @@ function ProfileFields({ p, set }: { p: Profile; set: (patch: Partial<Profile>) 
  * Sonst (Einstellungen) arbeitet das Formular mit einem Entwurf: „Änderungen prüfen“ → Engine-Vorschau → „Übernehmen“ (Plan ab heute neu,
  * Änderungsprotokoll, Undo). Das Formular schreibt den Zustand nie am Action-Engine-Weg vorbei.
  */
-export function ProfileForm({ direct = false }: { direct?: boolean }) {
-  return direct ? <DirectProfileForm /> : <EngineProfileForm />
+export function ProfileForm({ direct = false, onValidity }: { direct?: boolean; onValidity?: (valid: boolean) => void }) {
+  return direct ? <DirectProfileForm onValidity={onValidity} /> : <EngineProfileForm />
 }
 
-function DirectProfileForm() {
-  const { state, update } = useStore()
-  const set = (patch: Partial<Profile>) => update(s => ({ ...s, profile: { ...s.profile, ...patch } }))
-  return <ProfileFields p={state.profile} set={set} />
+/**
+ * Ersteinrichtung: das Formular arbeitet mit einem lokalen Entwurf; sobald dieser gültig ist, wird er sofort (ohne Vorschau, da noch kein Plan existiert)
+ * über `update_user_profile`/… der Action Engine übernommen. Ungültige Zwischenstände (z. B. halb getipptes Alter) werden nicht übernommen.
+ * Ein geleertes Zielgewicht lässt sich über die Engine nicht löschen (siehe profileCommands) und bleibt dann unverändert.
+ */
+function DirectProfileForm({ onValidity }: { onValidity?: (valid: boolean) => void }) {
+  const { state, act } = useStore()
+  const [draft, setDraft] = useState<Profile>(state.profile)
+  const [fail, setFail] = useState<string | null>(null)
+  const ok = Object.keys(profileErrors(draft)).length === 0
+  useEffect(() => { onValidity?.(ok) }, [ok]) // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (patch: Partial<Profile>) => {
+    const next = { ...draft, ...patch }
+    setDraft(next)
+    if (Object.keys(profileErrors(next)).length) return
+    const cmds = profileCommands(state.profile, next)
+    if (!cmds.length) { setFail(null); return }
+    const r = act(cmds, 'user')
+    setFail(r.ok ? null : r.reason)
+  }
+  return <><ProfileFields p={draft} set={set} />{fail && <div className="mt-3"><Notice level="error">{fail}</Notice></div>}</>
 }
 
 function EngineProfileForm() {
-  const { state, update } = useStore()
+  const { state, undoLast } = useStore()
   const saved = state.profile, savedKey = JSON.stringify(saved)
   const [draft, setDraft] = useState<Profile>(saved)
   const [preview, setPreview] = useState<EngineCommand[] | null>(null)
@@ -128,7 +144,7 @@ function EngineProfileForm() {
         <Notice level="info">
           <div className="flex flex-wrap items-center gap-2">
             <span>Übernommen: {applied}.</span>
-            <Btn variant="ghost" className="!px-4 !py-1.5 !min-h-9 text-sm" onClick={() => { update(s => engineUndo(s)?.state ?? s); setApplied(null) }}>Rückgängig</Btn>
+            <Btn variant="ghost" className="!px-4 !py-1.5 !min-h-9 text-sm" onClick={() => { undoLast(); setApplied(null) }}>Rückgängig</Btn>
           </div>
         </Notice>
       )}
@@ -140,7 +156,7 @@ function EngineProfileForm() {
 
 /** Eigene Makroziele (Gramm pro Tag). Alle Änderungen laufen über `update_macros` der Action Engine (Plan ab heute neu, Undo). */
 function MacroGoalsCard() {
-  const { state, update, target } = useStore()
+  const { state, undoLast, target } = useStore()
   const goals = state.profile.macroGoals, key = JSON.stringify(goals ?? null)
   const fromGoals = (): MacroDraft => ({ proteinG: goals?.proteinG, carbsG: goals?.carbsG, fatG: goals?.fatG })
   const [d, setD] = useState<MacroDraft>(fromGoals)
@@ -172,7 +188,7 @@ function MacroGoalsCard() {
       </div>
       {applied && last && last.label === applied && (
         <div className="mt-3"><Notice level="info"><div className="flex flex-wrap items-center gap-2"><span>Übernommen: {applied}.</span>
-          <Btn variant="ghost" className="!px-4 !py-1.5 !min-h-9 text-sm" onClick={() => { update(s => engineUndo(s)?.state ?? s); setApplied(null) }}>Rückgängig</Btn></div></Notice></div>
+          <Btn variant="ghost" className="!px-4 !py-1.5 !min-h-9 text-sm" onClick={() => { undoLast(); setApplied(null) }}>Rückgängig</Btn></div></Notice></div>
       )}
       {preview && <ActionPreviewSheet title="Makroziele prüfen" commands={preview} onClose={() => setPreview(null)} onApplied={setApplied} />}
     </Card>
@@ -180,15 +196,17 @@ function MacroGoalsCard() {
 }
 
 export function StyleForm() {
-  const { state, update } = useStore()
+  const { state, act } = useStore()
   const { styles } = state.prefs
-  const toggle = (s: Style) => update(st => {
-    let next = st.prefs.styles.includes(s) ? st.prefs.styles.filter(x => x !== s) : [...st.prefs.styles, s]
+  const [fail, setFail] = useState<string | null>(null)
+  const toggle = (s: Style) => {
+    let next = styles.includes(s) ? styles.filter(x => x !== s) : [...styles, s]
     if (s === 'mischkost' && next.includes(s)) next = ['mischkost']
     else if (s !== 'mischkost') next = next.filter(x => x !== 'mischkost')
     if (!next.length) next = ['mischkost']
-    return { ...st, prefs: { ...st.prefs, styles: next } }
-  })
+    const r = act([{ type: 'set_diets', styles: next, mode: 'set' }], 'user')
+    setFail(r.ok ? null : r.reason)
+  }
   const a = analyzePrefs(state.prefs)
   // Neutrale, alphabetische Reihenfolge – keine Weise wird hervorgehoben oder empfohlen
   const list = allDiets().filter(d => (Object.keys(STYLE_LABEL) as string[]).includes(d.id)).sort((x, y) => x.label.localeCompare(y.label, 'de'))
@@ -196,6 +214,7 @@ export function StyleForm() {
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">{list.map(d => <Chip key={d.id} active={styles.includes(d.id as Style)} onClick={() => toggle(d.id as Style)} title={d.summary}>{d.label}</Chip>)}</div>
       <InfoTip label="Hinweis zu Ernährungsweisen">Kompatible Weisen lassen sich kombinieren. Alle sind gleichrangig; die App bewertet keine Weise als medizinisch überlegen. Bei einem Wechsel wird der Plan auf Regelverstöße geprüft.</InfoTip>
+      {fail && <Notice level="error">{fail}</Notice>}
       {a.conflicts.map(c => <Notice key={c} level="error">Widerspruch: {c} Ein Plan kann so nicht erstellt werden.</Notice>)}
       {a.tensions.map(c => <Notice key={c} level="warn">{c}</Notice>)}
       {a.infos.map(c => <Notice key={c} level="info">{c}</Notice>)}
@@ -220,25 +239,27 @@ const RULE_LABEL: Record<RuleKind, string> = {
 
 /** Eigene Regeln: gelten zusätzlich zu den gewählten Ernährungsweisen als harte Bedingungen. */
 export function RulesForm() {
-  const { state, update } = useStore()
+  const { state, act } = useStore()
   const rules = state.prefs.customRules
+  const [fail, setFail] = useState<string | null>(null)
+  const run = (cmd: Record<string, unknown>) => { const r = act([cmd], 'user'); setFail(r.ok ? null : r.reason); return r.ok }
   const [kind, setKind] = useState<RuleKind>('exclude_group')
   const [val, setVal] = useState<string>('fisch')
   const [name, setName] = useState('')
   const numeric = kind.endsWith('_pct')
-  const set = (r: CustomRule[]) => update(s => ({ ...s, prefs: { ...s.prefs, customRules: r } }))
   const changeKind = (k: RuleKind) => { setKind(k); setVal(k === 'exclude_group' ? 'fisch' : k === 'exclude_category' ? 'fisch' : k === 'exclude_term' ? '' : '25') }
   const parsed = customRuleSchema.safeParse({ id: 'x', name: name.trim() || RULE_LABEL[kind], kind, value: numeric ? Number(val) : val, enabled: true })
   const valid = parsed.success && (numeric ? Number(val) > 0 && Number(val) <= 100 : val.trim().length > 0)
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted">Zusätzliche feste Bedingungen. Allergien haben stets Vorrang.</p>
+      {fail && <Notice level="error">{fail}</Notice>}
       <ul className="space-y-1.5">
         {rules.map(r => (
           <li key={r.id} className="flex items-center gap-2 rounded-2xl bg-white/70 border border-sand/70 px-3 py-2 text-sm">
-            <input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={r.enabled} aria-label={`${r.name} aktiv`} onChange={() => set(rules.map(x => (x.id === r.id ? { ...x, enabled: !x.enabled } : x)))} />
+            <input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={r.enabled} aria-label={`${r.name} aktiv`} onChange={() => run({ type: 'set_custom_rule', op: 'toggle', id: r.id })} />
             <span className={cx('flex-1', !r.enabled && 'text-muted line-through')}><b>{r.name}</b> · {RULE_LABEL[r.kind]}: {String(r.value)}</span>
-            <button className="text-muted hover:text-danger px-2" aria-label={`${r.name} löschen`} onClick={() => set(rules.filter(x => x.id !== r.id))}>×</button>
+            <button className="text-muted hover:text-danger px-2" aria-label={`${r.name} löschen`} onClick={() => run({ type: 'set_custom_rule', op: 'remove', id: r.id })}>×</button>
           </li>
         ))}
       </ul>
@@ -250,27 +271,28 @@ export function RulesForm() {
             : <input className={inputCls} value={val} maxLength={60} inputMode={numeric ? 'numeric' : 'text'} onChange={e => setVal(e.target.value)} placeholder={numeric ? '1–100' : 'z. B. Koriander'} />}
         </Field>
         <Field label="Name (optional)"><input className={inputCls} value={name} maxLength={60} onChange={e => setName(e.target.value)} /></Field>
-        <button disabled={!valid} className="rounded-full bg-forest text-white px-5 min-h-11 disabled:opacity-40" onClick={() => { set([...rules, { id: `rule-${Date.now().toString(36)}`, name: name.trim() || RULE_LABEL[kind], kind, value: numeric ? Number(val) : val.trim(), enabled: true }]); setName('') }}>Hinzufügen</button>
+        <button disabled={!valid} className="rounded-full bg-forest text-white px-5 min-h-11 disabled:opacity-40" onClick={() => { const rule: CustomRule = { id: `rule-${Date.now().toString(36)}`, name: name.trim() || RULE_LABEL[kind], kind, value: numeric ? Number(val) : val.trim(), enabled: true }; if (run({ type: 'set_custom_rule', op: 'add', rule })) setName('') }}>Hinzufügen</button>
       </div>
     </div>
   )
 }
 
 export function RestrictionForm() {
-  const { state, update } = useStore()
+  const { state, act } = useStore()
   const rs = state.prefs.restrictions
   const [custom, setCustom] = useState('')
+  const [fail, setFail] = useState<string | null>(null)
+  const run = (cmd: Record<string, unknown>) => { const r = act([cmd], 'user'); setFail(r.ok ? null : r.reason); return r.ok }
   const get = (a: Allergen) => rs.find(r => r.allergen === a)?.severity
-  const setSev = (a: Allergen, sev: Severity | null) => update(s => ({
-    ...s, prefs: { ...s.prefs, restrictions: [...s.prefs.restrictions.filter(r => r.allergen !== a), ...(sev ? [{ allergen: a, severity: sev }] : [])] },
-  }))
+  const setSev = (a: Allergen, sev: Severity | null) => { run({ type: 'set_restriction', allergen: a, severity: sev }) }
   const addCustom = () => {
     const t = custom.trim()
     if (!t || t.length > 40 || state.prefs.customExclusions.includes(t)) return
-    update(s => ({ ...s, prefs: { ...s.prefs, customExclusions: [...s.prefs.customExclusions, t] } })); setCustom('')
+    if (run({ type: 'custom_exclusion', op: 'add', term: t })) setCustom('')
   }
   return (
     <div className="space-y-4">
+      {fail && <Notice level="error">{fail}</Notice>}
       <div className="space-y-2">
         {ALLERGENS.map(a => {
           const sev = get(a)
@@ -288,7 +310,7 @@ export function RestrictionForm() {
       </div>
       <Notice level="info"><b>Allergie</b> = strikter Ausschluss, auch bei unbekannter Zusammensetzung (z. B. eigene Lebensmittel ohne Allergenangabe). <b>Unverträglichkeit</b> = Lebensmittel mit diesem Inhaltsstoff werden ebenfalls nicht verwendet. Allergenangaben sind Richtwerte; Spuren und Kreuzkontaminationen werden nicht erfasst. Bei medizinisch relevanten Allergien immer Etiketten prüfen.</Notice>
       <label className="flex items-start gap-2 text-sm rounded-2xl bg-white/70 border border-sand/70 px-3 py-2">
-        <input type="checkbox" className="h-5 w-5 mt-0.5 accent-[#2f5d2a]" checked={state.prefs.strictTraces} onChange={e => update(s => ({ ...s, prefs: { ...s.prefs, strictTraces: e.target.checked } }))} />
+        <input type="checkbox" className="h-5 w-5 mt-0.5 accent-[#2f5d2a]" checked={state.prefs.strictTraces} onChange={e => { run({ type: 'set_strict_traces', value: e.target.checked }) }} />
         <span><b>Strenge Spurenregel bei Allergien</b> – auch Lebensmittel mit möglichen Spuren (Kreuzkontamination, z. B. Nuss-Spuren in Haferflocken) werden bei Allergien nicht verwendet. Empfohlen für echte Allergien; für Unverträglichkeiten ohne Wirkung.</span>
       </label>
       <div>
@@ -298,7 +320,7 @@ export function RestrictionForm() {
           <button onClick={addCustom} className="rounded-full bg-forest text-white px-5 min-h-11">Hinzufügen</button>
         </div>
         <div className="flex flex-wrap gap-2 mt-2">
-          {state.prefs.customExclusions.map(t => <Chip key={t} active tone="danger" onClick={() => update(s => ({ ...s, prefs: { ...s.prefs, customExclusions: s.prefs.customExclusions.filter(x => x !== t) } }))}>{t} ×</Chip>)}
+          {state.prefs.customExclusions.map(t => <Chip key={t} active tone="danger" onClick={() => { run({ type: 'custom_exclusion', op: 'remove', term: t }) }}>{t} ×</Chip>)}
         </div>
       </div>
     </div>
@@ -306,10 +328,11 @@ export function RestrictionForm() {
 }
 
 export function OilForm() {
-  const { state, update } = useStore()
+  const { state, act } = useStore()
+  const [fail, setFail] = useState<string | null>(null)
   const o = state.prefs.oils
   const oils = state.foods.filter(f => f.category === 'oele' && f.oil)
-  const patch = (p: Partial<typeof o>) => update(s => ({ ...s, prefs: { ...s.prefs, oils: { ...s.prefs.oils, ...p } } }))
+  const patch = (p: Partial<typeof o>) => { const r = act([{ type: 'update_oil_preferences', ...p }], 'user'); setFail(r.ok ? null : r.reason) }
   const status = (id: string) => (o.excluded.includes(id) ? 'ex' : o.preferred.includes(id) ? 'pref' : '')
   const setStatus = (id: string, st: '' | 'pref' | 'ex') => patch({
     preferred: st === 'pref' ? [...o.preferred.filter(x => x !== id), id] : o.preferred.filter(x => x !== id),
@@ -327,6 +350,7 @@ export function OilForm() {
   )
   return (
     <div className="space-y-4">
+      {fail && <Notice level="error">{fail}</Notice>}
       <div className="grid sm:grid-cols-2 gap-2">
         {oils.map(f => (
           <div key={f.id} className={cx('rounded-2xl border px-3 py-2 bg-white/70', status(f.id) === 'ex' ? 'border-danger/40' : 'border-sand/70')}>

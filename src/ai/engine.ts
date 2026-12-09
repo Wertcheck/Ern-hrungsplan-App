@@ -37,18 +37,18 @@ export const newSchemas = [
   z.object({ type: z.literal('update_weight'), kg: z.number().min(30).max(300), date: date.optional(), reason }),
   z.object({ type: z.literal('update_target_weight'), kg: z.number().min(30).max(300), reason }),
   z.object({ type: z.literal('add_food'), name: z.string().min(1).max(80), category: z.string().max(30).optional(), per100: z.object({ kcal: z.number(), protein: z.number(), carbs: z.number(), fat: z.number(), fiber: z.number().optional() }), user_stated: z.literal(true), reason }),
-  z.object({ type: z.literal('remove_food'), food_name: z.string().min(1).max(200), reason }),
-  z.object({ type: z.literal('update_food_preferences'), food_name: z.string().min(1).max(200), preference: z.enum(['favorite', 'unfavorite', 'preferred', 'not_preferred', 'excluded', 'allowed']), reason }),
+  z.object({ type: z.literal('remove_food'), food_name: z.string().min(1).max(200), food_id: z.string().max(120).optional(), reason }),
+  z.object({ type: z.literal('update_food_preferences'), food_name: z.string().min(1).max(200), preference: z.enum(['favorite', 'unfavorite', 'preferred', 'not_preferred', 'excluded', 'allowed']), food_id: z.string().max(120).optional(), reason }),
   z.object({ type: z.literal('set_diets'), styles: z.array(z.enum(STYLES)).min(1).max(8), mode: z.enum(['set', 'add', 'remove']), reason }),
   z.object({ type: z.literal('regenerate_plan'), scope: z.enum(['day', 'week', 'month']), date: date.optional(), reason }),
   z.object({ type: z.literal('update_recipe'), recipe_name: z.string().min(1).max(120), name: z.string().min(1).max(80).optional(), slots: z.array(slot).min(1).max(4).optional(), ingredients: z.array(ing).min(1).max(30).optional(), steps: z.array(z.string().max(300)).max(15).optional(), reason }),
   z.object({ type: z.literal('set_calorie_mode'), mode: z.enum(['auto', 'manual']), reason }),
   z.object({ type: z.literal('update_pantry'), op: z.enum(['add', 'remove', 'clear']), food_name: z.string().min(1).max(200).optional(), reason }),
-  z.object({ type: z.literal('update_shopping_list'), op: z.enum(['add', 'remove', 'check', 'uncheck']), name: z.string().min(1).max(200), amount: z.string().max(60).optional(), reason }),
+  z.object({ type: z.literal('update_shopping_list'), op: z.enum(['add', 'remove', 'check', 'uncheck']), name: z.string().min(1).max(200), amount: z.string().max(60).optional(), acknowledged: z.boolean().optional(), reason }),
   z.object({ type: z.literal('set_eaten'), slot: slot.optional(), meal_id: z.string().max(80).optional(), eaten: z.boolean(), date: date.optional(), reason }),
   z.object({ type: z.literal('shopping_reset'), op: z.enum(['restore_removed', 'clear_checked']), reason }),
-  z.object({ type: z.literal('set_recipe_favorite'), recipe_name: z.string().min(1).max(120), favorite: z.boolean(), reason }),
-  z.object({ type: z.literal('delete_recipe'), recipe_name: z.string().min(1).max(120), reason }),
+  z.object({ type: z.literal('set_recipe_favorite'), recipe_name: z.string().min(1).max(120), recipe_id: z.string().max(120).optional(), favorite: z.boolean(), reason }),
+  z.object({ type: z.literal('delete_recipe'), recipe_name: z.string().min(1).max(120), recipe_id: z.string().max(120).optional(), reason }),
   z.object({ type: z.literal('delete_weight'), date, reason }),
 ] as const
 const newSchema = z.discriminatedUnion('type', [...newSchemas, ...extSchemas])
@@ -224,7 +224,7 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       return { ok: true, cls: 'B', next: { ...state, foods: [...state.foods, food] }, preview: { title: 'Lebensmittel hinzufügen', lines: [`${name}: ${p.per100.kcal} kcal · E ${p.per100.protein} · KH ${p.per100.carbs} · F ${p.per100.fat} je 100 g (deine Angabe)`], warnings: ['Allergene und Herkunft sind unbekannt – das Lebensmittel wird bei Allergien/vegan/vegetarisch nicht verwendet, bis du es ergänzt'] } }
     }
     case 'remove_food': {
-      const { food, error } = findFood(state.foods, p.food_name); if (!food) return no(error!)
+      const { food, error } = p.food_id ? { food: state.foods.find(f => f.id === p.food_id), error: 'Lebensmittel nicht gefunden' } : findFood(state.foods, p.food_name); if (!food) return no(error!)
       const inPlan = plan && plan.days.some(d => d.meals.some(m => ctx.recipes.get(m.recipeId)?.ingredients.some(i => i.foodId === food.id)))
       if (inPlan) return no(`${food.name} wird in Mahlzeiten deines Plans verwendet – tausche diese zuerst aus oder berechne den Plan neu`)
       const used = state.recipes.filter(r => r.ingredients.some(i => i.foodId === food.id))
@@ -233,7 +233,7 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       return { ok: true, cls: 'B', next, preview: { title: 'Lebensmittel entfernen', lines: [`${food.name} wird entfernt`], warnings: used.length ? [`${used.length} Rezept(e) verwenden dieses Lebensmittel und werden unbenutzbar: ${used.slice(0, 3).map(r => r.name).join(', ')}`] : [] } }
     }
     case 'update_food_preferences': {
-      const { food, error } = findFood(state.foods, p.food_name); if (!food) return no(error!)
+      const { food, error } = p.food_id ? { food: state.foods.find(f => f.id === p.food_id), error: 'Lebensmittel nicht gefunden' } : findFood(state.foods, p.food_name); if (!food) return no(error!)
       const pr = state.prefs, ex = (a: string[], id: string) => a.filter(x => x !== id), add = (a: string[], id: string) => (a.includes(id) ? a : [...a, id])
       let np = pr, msg = ''
       if (p.preference === 'favorite') { np = { ...pr, favoriteFoods: add(pr.favoriteFoods, food.id) }; msg = 'zu Favoriten' }
@@ -328,15 +328,16 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       return { ok: true, cls: 'A', next: { ...state, shopping: { ...sh, checked: [], manual: sh.manual.map(m => ({ ...m, checked: false })) } }, preview: { title: 'Haken entfernen', lines: [`${n} abgehakte Einträge werden wieder offen`], warnings: [] } }
     }
     case 'set_recipe_favorite': {
-      const q = normalize(p.recipe_name), cands = state.recipes.filter(r => normalize(r.name) === q || normalize(r.name).startsWith(q))
+      const q = normalize(p.recipe_name), cands = p.recipe_id ? state.recipes.filter(r => r.id === p.recipe_id) : state.recipes.filter(r => normalize(r.name) === q || normalize(r.name).startsWith(q))
       if (cands.length !== 1) return no(cands.length ? `„${p.recipe_name}“ ist mehrdeutig` : `Rezept „${p.recipe_name}“ nicht gefunden`)
       const r0 = cands[0]; if (!!r0.favorite === p.favorite) return no(p.favorite ? `„${r0.name}“ ist schon Favorit` : `„${r0.name}“ ist kein Favorit`)
       return { ok: true, cls: 'A', next: { ...state, recipes: state.recipes.map(r => (r.id === r0.id ? { ...r, favorite: p.favorite } : r)) }, preview: { title: p.favorite ? 'Rezept als Favorit' : 'Favorit entfernen', lines: [r0.name], warnings: [] } }
     }
     case 'delete_recipe': {
-      const q = normalize(p.recipe_name), cands = state.recipes.filter(r => normalize(r.name) === q || normalize(r.name).startsWith(q))
+      const q = normalize(p.recipe_name), cands = p.recipe_id ? state.recipes.filter(r => r.id === p.recipe_id) : state.recipes.filter(r => normalize(r.name) === q || normalize(r.name).startsWith(q))
       if (cands.length !== 1) return no(cands.length ? `„${p.recipe_name}“ ist mehrdeutig` : `Rezept „${p.recipe_name}“ nicht gefunden`)
-      const r0 = cands[0]; if (!r0.custom) return no(`„${r0.name}“ ist ein Standardrezept und kann nicht gelöscht werden.`)
+      // Mit `recipe_id` (nur Oberfläche, ausdrückliche Nutzerauswahl) dürfen auch Standardrezepte gelöscht werden – wie bisher in der Rezeptliste.
+      const r0 = cands[0]; if (!r0.custom && !p.recipe_id) return no(`„${r0.name}“ ist ein Standardrezept und kann nicht gelöscht werden.`)
       const inPlan = state.plan?.days.reduce((n, d) => n + d.meals.filter(m => m.recipeId === r0.id).length, 0) ?? 0
       const next: AppState = { ...state, recipes: state.recipes.filter(r => r.id !== r0.id), plan: state.plan ? { ...state.plan, days: state.plan.days.map(d => ({ ...d, meals: d.meals.filter(m => m.recipeId !== r0.id) })) } : null }
       return { ok: true, cls: 'B', next, preview: { title: 'Rezept löschen', lines: [r0.name], warnings: inPlan ? [`Das Rezept wird auch aus ${inPlan} Plan-Mahlzeit(en) entfernt`] : [] } }
@@ -365,7 +366,7 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       const sh = state.shopping
       const man = sh.manual.find(m => normalize(m.name) === nn)
       const food = man ? undefined : findFood(state.foods, name).food
-      if (p.op === 'add') { if (man) return no(`„${man.name}“ steht schon auf der Liste`); { const v = nameViolation(name, state.foods, state.prefs); if (v) return no(`Nicht auf die Einkaufsliste: ${v}`) } return { ok: true, cls: 'A', next: { ...state, shopping: { ...sh, manual: [...sh.manual, { id: `ai-${Date.now().toString(36)}`, name, amount: validateName(p.amount ?? '', 40), checked: false }] } }, preview: { title: 'Zur Einkaufsliste', lines: [`${name}${p.amount ? ` (${p.amount})` : ''}`], warnings: [] } } }
+      if (p.op === 'add') { if (man) return no(`„${man.name}“ steht schon auf der Liste`); { const v = p.acknowledged ? null : nameViolation(name, state.foods, state.prefs); if (v) return no(`Nicht auf die Einkaufsliste: ${v}`) } return { ok: true, cls: 'A', next: { ...state, shopping: { ...sh, manual: [...sh.manual, { id: `ai-${Date.now().toString(36)}`, name, amount: validateName(p.amount ?? '', 40), checked: false }] } }, preview: { title: 'Zur Einkaufsliste', lines: [`${name}${p.amount ? ` (${p.amount})` : ''}`], warnings: [] } } }
       if (!man && !food) return no(`„${name}“ steht nicht auf der Einkaufsliste`)
       if (p.op === 'remove') return { ok: true, cls: 'A', next: { ...state, shopping: man ? { ...sh, manual: sh.manual.filter(m => m.id !== man.id) } : { ...sh, removed: [...new Set([...sh.removed, food!.id])] } }, preview: { title: 'Von der Einkaufsliste', lines: [`${man?.name ?? food!.name} entfernt`], warnings: [] } }
       const on = p.op === 'check'

@@ -10,25 +10,28 @@ import { Icon } from '../ui/Icon'
 const inputNoW = inputCls.replace('w-full ', '')
 
 export function ShoppingPage() {
-  const { state, update, ctx } = useStore()
+  const { state, act, ctx } = useStore()
+  const [err, setErr] = useState('')
+  const run = (cmd: unknown) => { const r = act([cmd], 'user'); setErr(r.ok ? '' : r.reason); return r.ok }
+  /** Anzeigename eines Eintrags: Lebensmittel-ID über state.foods auflösen, manuelle Einträge tragen den Namen selbst */
+  const nameOf = (key: string, manual?: boolean) => manual ? sh.manual.find(m => m.id === key)?.name : state.foods.find(f => f.id === key)?.name
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
   const [closed, setClosed] = useState<string[]>([])
   const sh = state.shopping
   const list = useMemo(() => buildShoppingList(state.plan, ctx.recipes, ctx.foods, ctx.oils, state.plan?.persons ?? state.profile.persons, sh), [state.plan, ctx, state.profile.persons, sh])
-  const toggle = (key: string, manual?: boolean) => update(s => manual
-    ? { ...s, shopping: { ...s.shopping, manual: s.shopping.manual.map(m => (m.id === key ? { ...m, checked: !m.checked } : m)) } }
-    : { ...s, shopping: { ...s.shopping, checked: s.shopping.checked.includes(key) ? s.shopping.checked.filter(x => x !== key) : [...s.shopping.checked, key] } })
-  const remove = (key: string, manual?: boolean) => update(s => manual
-    ? { ...s, shopping: { ...s.shopping, manual: s.shopping.manual.filter(m => m.id !== key) } }
-    : { ...s, shopping: { ...s.shopping, removed: [...s.shopping.removed, key] } })
+  const toggle = (key: string, manual?: boolean) => {
+    const n = nameOf(key, manual); if (!n) return
+    const checked = manual ? sh.manual.find(m => m.id === key)?.checked : sh.checked.includes(key)
+    run({ type: 'update_shopping_list', op: checked ? 'uncheck' : 'check', name: n })
+  }
+  const remove = (key: string, manual?: boolean) => { const n = nameOf(key, manual); if (n) run({ type: 'update_shopping_list', op: 'remove', name: n }) }
   const addManual = () => {
     const n = name.trim()
     if (!n) return
     const v = nameViolation(n, state.foods, state.prefs)
     if (v && !confirm(`Achtung: ${v}.\n\nTrotzdem auf die Liste setzen?`)) return
-    update(s => ({ ...s, shopping: { ...s.shopping, manual: [...s.shopping.manual, { id: `man-${Date.now().toString(36)}`, name: n, amount: amount.trim(), checked: false }] } }))
-    setName(''); setAmount('')
+    if (run({ type: 'update_shopping_list', op: 'add', name: n, ...(amount.trim() ? { amount: amount.trim() } : {}), ...(v ? { acknowledged: true } : {}) })) { setName(''); setAmount('') }
   }
   const [shared, setShared] = useState('')
   const shareList = async () => {
@@ -42,7 +45,8 @@ export function ShoppingPage() {
   return (
     <div>
       <PageTitle title="Einkaufsliste" sub={state.plan ? `Für ${state.plan.days.length} Tage · ${state.plan.persons} Person(en) · ${done}/${list.total} erledigt` : 'Erstelle zuerst einen Ernährungsplan.'}
-        right={sh.removed.length > 0 ? <Btn variant="ghost" onClick={() => update(s => ({ ...s, shopping: { ...s.shopping, removed: [] } }))}>Entfernte wiederherstellen</Btn> : undefined} />
+        right={sh.removed.length > 0 ? <Btn variant="ghost" onClick={() => run({ type: 'shopping_reset', op: 'restore_removed' })}>Entfernte wiederherstellen</Btn> : undefined} />
+      {err && <p role="alert" className="text-sm text-danger mb-2">{err}</p>}
       {list.total > 0 && <div className="h-2.5 rounded-full bg-sand/60 mb-4 overflow-hidden" role="img" aria-label={`${done} von ${list.total} erledigt`}><div className="h-full rounded-full bg-forest transition-all" style={{ width: `${(done / list.total) * 100}%` }} /></div>}
       <div className="flex gap-2 mb-4 items-center">
         <input className={cx(inputNoW, 'flex-1 min-w-0')} placeholder="Eigenes Produkt…" value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addManual()} aria-label="Produkt" />

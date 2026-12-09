@@ -9,7 +9,7 @@ const NO_SAMPLING = /^claude-(fable|mythos|opus-5|sonnet-5|haiku-5|opus-4-[6-9]|
 
 /** KI-Einstellungen: Anbieter, Modell, Limits, Kosten, Verbindungstest, Datenfreigaben. Schlüssel werden hier nie angezeigt oder eingegeben. */
 export function AiSettingsCard() {
-  const { state, update } = useStore()
+  const { state, act } = useStore()
   const ai = useAi()
   const [s, setS] = useState<Settings | null>(null)
   const [models, setModels] = useState<Record<string, ModelList | undefined>>({})
@@ -27,7 +27,8 @@ export function AiSettingsCard() {
   const loadModels = async (p: 'openai' | 'anthropic') => { setBusy(true); try { setModels(m => ({ ...m, [p]: undefined })); setModels(m => ({ ...m, [p]: undefined })); const r = await ai.client.models(p); setModels(m => ({ ...m, [p]: r })) } catch (e) { setMsg({ level: 'error', text: (e as Error).message }) } finally { setBusy(false) } }
   const test = async () => { if (!s) return; setBusy(true); try { const r = await ai.client.test(s.provider); setMsg({ level: r.ok ? 'info' : 'error', text: r.ok ? `Verbindung zu ${s.provider} OK (${r.latency_ms} ms).` : `Verbindung fehlgeschlagen: ${r.detail ?? 'unbekannt'}` }) } catch (e) { setMsg({ level: 'error', text: (e as Error).message }) } finally { setBusy(false) } }
   const share = state.ai.share
-  const setShare = (k: keyof typeof share) => update(st => ({ ...st, ai: { ...st.ai, share: { ...st.ai.share, [k]: !st.ai.share[k] } } }))
+  const consent = (key: string, value: boolean) => { const r = act([{ type: 'set_consent', key, value }], 'user'); if (!r.ok) setMsg({ level: 'error', text: r.reason }) }
+  const setShare = (k: keyof typeof share) => consent(`share_${k}`, !share[k])
   const st = ai.status
   const model = s ? s.models[s.provider === 'mock' ? 'anthropic' : s.provider] : null
   const list = s && s.provider !== 'mock' ? models[s.provider] : undefined
@@ -101,7 +102,7 @@ export function AiSettingsCard() {
         {([['plan', 'Ernährungsplan-Ausschnitt und zulässige Rezepte'], ['foodPrefs', 'Lebensmittelpräferenzen und Öle'], ['body', 'Alter, Größe, Gewicht (nur bei Kalorien-/Gewichtsfragen)'], ['shopping', 'Einkaufsliste und Kühlschrank-Inhalt'], ['progress', 'Gewichtsverlauf']] as const).map(([k, l]) => (
           <label key={k} className="flex items-center gap-2 min-h-11 text-sm"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={share[k]} onChange={() => setShare(k)} /> {l}</label>
         ))}
-        <label className="flex items-center gap-2 min-h-11 text-sm font-medium pt-1"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={state.ai.consent} onChange={e => update(x => ({ ...x, ai: { ...x.ai, consent: e.target.checked } }))} /> Ich bin mit der Übertragung an den gewählten Anbieter (bei aktiviertem Ersatzanbieter auch an diesen) einverstanden</label>
+        <label className="flex items-center gap-2 min-h-11 text-sm font-medium pt-1"><input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={state.ai.consent} onChange={e => consent('ai', e.target.checked)} /> Ich bin mit der Übertragung an den gewählten Anbieter (bei aktiviertem Ersatzanbieter auch an diesen) einverstanden</label>
         <div className="flex gap-2 pt-1"><Btn variant="ghost" onClick={() => { if (confirm('Gesamten Chatverlauf löschen?')) ai.clearAll() }}>Chatverlauf löschen</Btn></div>
       </div>
     </Card>

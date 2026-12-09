@@ -9,7 +9,8 @@ import { RecipeDetail, RecipeHero } from './RecipeDetail'
 import { Icon } from '../ui/Icon'
 
 export function RecipesPage() {
-  const { state, update, ctx } = useStore()
+  const { state, act, ctx } = useStore()
+  const [err, setErr] = useState('')
   const [q, setQ] = useState('')
   const [slot, setSlot] = useState<MealSlot | 'alle'>('alle')
   const [fav, setFav] = useState(false)
@@ -22,16 +23,17 @@ export function RecipesPage() {
     return state.recipes.filter(r => (slot === 'alle' || r.slots.includes(slot)) && (!fav || r.favorite) && (!onlyOk || !ctx.rejected.has(r.id)) &&
       (!t || r.name.toLowerCase().includes(t) || r.ingredients.some(i => ctx.foods.get(i.foodId)?.name.toLowerCase().includes(t))))
   }, [state.recipes, q, slot, fav, onlyOk, ctx])
-  const toggleFav = (id: string) => update(s => ({ ...s, recipes: s.recipes.map(r => (r.id === id ? { ...r, favorite: !r.favorite } : r)) }))
+  const run = (cmd: Record<string, unknown>): boolean => { const r = act([cmd]); setErr(r.ok ? '' : r.reason); return r.ok }
+  const toggleFav = (r: Recipe) => run({ type: 'set_recipe_favorite', recipe_name: r.name, recipe_id: r.id, favorite: !r.favorite })
   const del = (r: Recipe) => {
     const inPlan = state.plan?.days.some(d => d.meals.some(m => m.recipeId === r.id))
     if (!confirm(inPlan ? `„${r.name}“ ist im Plan enthalten. Beim Löschen verschwinden diese Mahlzeiten aus dem Plan. Löschen?` : `„${r.name}“ löschen?`)) return
-    update(s => ({ ...s, recipes: s.recipes.filter(x => x.id !== r.id), plan: s.plan ? { ...s.plan, days: s.plan.days.map(d => ({ ...d, meals: d.meals.filter(m => m.recipeId !== r.id) })) } : null }))
-    setOpen(null)
+    if (run({ type: 'delete_recipe', recipe_name: r.name, recipe_id: r.id })) setOpen(null)
   }
   return (
     <div>
       <PageTitle title="Rezepte" sub={`${ctx.eligible.length} von ${state.recipes.length} passend`} right={<Btn className="shrink-0 whitespace-nowrap" onClick={() => setEdit({ id: '', name: '', slots: ['mittag'], minutes: 20, ingredients: [], steps: [''], tags: [], custom: true })}><Icon name="plus" size={18} />Neu</Btn>} />
+      {err && <div className="mb-3"><Notice level="error">{err}</Notice></div>}
       <div className="relative mb-3"><Icon name="search" size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
         <input className={`${inputCls} pl-10`} placeholder="Rezept oder Zutat suchen…" value={q} onChange={e => setQ(e.target.value)} aria-label="Rezepte suchen" /></div>
       <div className="flex gap-2 mb-4 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1">
@@ -55,7 +57,7 @@ export function RecipesPage() {
                   {bad && <div className="mt-1.5 flex items-start gap-1 text-xs leading-snug text-ink/75"><Icon name="info" size={14} className="shrink-0 mt-px text-warn" /><span className="line-clamp-4 break-words">Passt nicht: {String(bad)}</span></div>}
                 </div>
               </button>
-              <button aria-label="Favorit" aria-pressed={!!r.favorite} onClick={() => toggleFav(r.id)} className={`absolute top-2 right-2 h-11 w-11 rounded-full bg-paper/90 grid place-items-center shadow-sm ${r.favorite ? 'text-warn' : 'text-muted'}`}><Icon name="star" size={20} style={r.favorite ? { fill: 'currentColor' } : undefined} /></button>
+              <button aria-label="Favorit" aria-pressed={!!r.favorite} onClick={() => toggleFav(r)} className={`absolute top-2 right-2 h-11 w-11 rounded-full bg-paper/90 grid place-items-center shadow-sm ${r.favorite ? 'text-warn' : 'text-muted'}`}><Icon name="star" size={20} style={r.favorite ? { fill: 'currentColor' } : undefined} /></button>
             </Card>
           )
         })}
@@ -69,7 +71,7 @@ export function RecipesPage() {
         </Sheet>
       )}
       {edit && <RecipeEditor recipe={edit} onClose={() => setEdit(null)} onSave={r => {
-        update(s => ({ ...s, recipes: s.recipes.some(x => x.id === r.id) ? s.recipes.map(x => (x.id === r.id ? r : x)) : [...s.recipes, r] })); setEdit(null)
+        if (run({ type: 'save_recipe', recipe: r })) setEdit(null)
       }} />}
     </div>
   )

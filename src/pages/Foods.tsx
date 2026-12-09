@@ -10,7 +10,8 @@ type Filter = 'alle' | 'favoriten' | 'bevorzugt' | 'ausgeschlossen' | 'eigene'
 const blank = (): Food => ({ id: '', name: '', category: 'gemuese', kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, allergens: [], traces: [], allergenInfoKnown: false, animal: 'none', group: 'gemuese', prep: 'roh', source: 'Eigene Angabe', dataQuality: 'user', custom: true })
 
 export function FoodsPage() {
-  const { state, update } = useStore()
+  const { state, act } = useStore()
+  const [err, setErr] = useState('')
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<Category | 'alle'>('alle')
   const [filter, setFilter] = useState<Filter>('alle')
@@ -26,20 +27,17 @@ export function FoodsPage() {
     ).sort((a, b) => a.name.localeCompare(b.name, 'de'))
   }, [state.foods, q, cat, filter, prefs])
 
-  const toggle = (key: 'favoriteFoods' | 'preferredFoods' | 'excludedFoods', id: string) => update(s => {
-    const cur = s.prefs[key], has = cur.includes(id)
-    const next = { ...s.prefs, [key]: has ? cur.filter(x => x !== id) : [...cur, id] }
-    if (!has && key === 'excludedFoods') next.preferredFoods = next.preferredFoods.filter(x => x !== id)
-    if (!has && key === 'preferredFoods') next.excludedFoods = next.excludedFoods.filter(x => x !== id)
-    return { ...s, prefs: next }
-  })
+  const run = (cmd: Record<string, unknown>): boolean => { const r = act([cmd]); setErr(r.ok ? '' : r.reason); return r.ok }
+  const PREF = { favoriteFoods: ['favorite', 'unfavorite'], preferredFoods: ['preferred', 'not_preferred'], excludedFoods: ['excluded', 'allowed'] } as const
+  const toggle = (key: 'favoriteFoods' | 'preferredFoods' | 'excludedFoods', f: Food) =>
+    run({ type: 'update_food_preferences', food_name: f.name, food_id: f.id, preference: PREF[key][prefs[key].includes(f.id) ? 1 : 0] })
   const remove = (f: Food) => {
     const used = state.recipes.filter(r => r.ingredients.some(i => i.foodId === f.id))
     if (used.length && !confirm(`„${f.name}“ wird in ${used.length} Rezept(en) verwendet (${used.slice(0, 3).map(r => r.name).join(', ')}…). Diese Rezepte werden dann ohne diese Zutat berechnet und sind ggf. unvollständig. Trotzdem löschen?`)) return
     if (!used.length && !confirm(`„${f.name}“ löschen?`)) return
-    update(s => ({ ...s, foods: s.foods.filter(x => x.id !== f.id), prefs: { ...s.prefs, favoriteFoods: s.prefs.favoriteFoods.filter(x => x !== f.id), preferredFoods: s.prefs.preferredFoods.filter(x => x !== f.id), excludedFoods: s.prefs.excludedFoods.filter(x => x !== f.id) } }))
+    run({ type: 'remove_food', food_name: f.name, food_id: f.id })
   }
-  const save = (f: Food) => update(s => ({ ...s, foods: s.foods.some(x => x.id === f.id) ? s.foods.map(x => (x.id === f.id ? f : x)) : [...s.foods, f] }))
+  const save = (f: Food): boolean => run({ type: 'save_food', food: f })
 
   return (
     <div>
@@ -49,6 +47,7 @@ export function FoodsPage() {
         <Chip active={tab === 'bls'} onClick={() => setTab('bls')}>BLS-Datenbank (7.140)</Chip>
       </div>
       {tab === 'bls' ? <BlsBrowser /> : <>
+      {err && <div className="mb-3"><Notice level="error">{err}</Notice></div>}
       <input className={cx(inputCls, 'mb-3')} placeholder="Lebensmittel suchen…" value={q} onChange={e => setQ(e.target.value)} aria-label="Lebensmittel suchen" />
       <div className="flex gap-2 overflow-x-auto pb-2 items-start">
         <Chip active={cat === 'alle'} onClick={() => setCat('alle')}>Alle</Chip>
@@ -80,9 +79,9 @@ export function FoodsPage() {
                 </div>
               </div>
               <div className="flex gap-1.5 mt-2 flex-wrap">
-                <Chip active={prefs.favoriteFoods.includes(f.id)} onClick={() => toggle('favoriteFoods', f.id)}>Favorit</Chip>
-                <Chip active={prefs.preferredFoods.includes(f.id)} onClick={() => toggle('preferredFoods', f.id)}>Bevorzugen</Chip>
-                <Chip active={ex} tone="danger" onClick={() => toggle('excludedFoods', f.id)}>Ausschließen</Chip>
+                <Chip active={prefs.favoriteFoods.includes(f.id)} onClick={() => toggle('favoriteFoods', f)}>Favorit</Chip>
+                <Chip active={prefs.preferredFoods.includes(f.id)} onClick={() => toggle('preferredFoods', f)}>Bevorzugen</Chip>
+                <Chip active={ex} tone="danger" onClick={() => toggle('excludedFoods', f)}>Ausschließen</Chip>
                 <button className="ml-auto text-sm text-muted hover:text-danger px-3 min-h-11" onClick={() => remove(f)} aria-label={`${f.name} löschen`}>Löschen</button>
               </div>
             </Card>
@@ -91,7 +90,7 @@ export function FoodsPage() {
       </div>
       {list.length === 0 && <p className="text-center text-muted py-10">Keine Lebensmittel gefunden.</p>}
       </>}
-      {edit && <FoodEditor food={edit} onClose={() => setEdit(null)} onSave={f => { save(f); setEdit(null) }} />}
+      {edit && <FoodEditor food={edit} onClose={() => setEdit(null)} onSave={f => { if (save(f)) setEdit(null) }} />}
     </div>
   )
 }

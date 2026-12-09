@@ -10,7 +10,7 @@ import { RecipeThumb } from './RecipeDetail'
 import { macroTarget } from '../domain/rules'
 
 export function OverviewPage({ go }: { go: (p: string) => void }) {
-  const { state, update, ctx, target } = useStore()
+  const { state, act, ctx, target } = useStore()
   const plan = state.plan
   const day = plan?.days.find(d => d.date === todayISO())
   const planned = day ? dayTotals(day, ctx) : null
@@ -18,6 +18,7 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
   const mt = macroTarget(state.prefs.styles)
   const pT = (target * mt.protein) / 100 / 4, cT = (target * mt.carbs) / 100 / 4, fT = (target * mt.fat) / 100 / 9
   const [restrOpen, setRestrOpen] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
   const restr = state.prefs.restrictions
   const nextDay = plan?.days.find(d => d.date > todayISO())
   const pct = (v: number, t: number) => (t ? Math.round((v / t) * 100) : 0)
@@ -67,13 +68,14 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
       {day && (
         <section>
           <SectionHead title="Heute auf dem Plan" action={{ label: 'Alle', onClick: () => go('plan') }} />
+          {err && <div role="alert" className="mb-2"><Notice level="error">{err}</Notice></div>}
           <Card className="!p-0 divide-y divide-line overflow-hidden">
             {day.meals.map(m => { const r = ctx.recipes.get(m.recipeId); if (!r) return null; const mm = mealMacros(m, ctx.recipes, ctx.foods, ctx.oils); return (
               <div key={m.id} className="flex items-center gap-3 p-3">
                 <RecipeThumb r={r} size={56} />
                 <div className="flex-1 min-w-0"><div className="text-xs font-semibold text-forest">{SLOT_LABEL[m.slot]}</div><div className="font-semibold leading-snug line-clamp-2">{r.name}</div>
                   <div className="text-xs text-muted tnum">{fmt(mm.kcal)} kcal · {fmt(mm.protein)} g Eiweiß</div></div>
-                <button aria-pressed={!!state.eaten[m.id]} aria-label={`${r.name} als gegessen markieren`} onClick={() => update(st => ({ ...st, eaten: { ...st.eaten, [m.id]: !st.eaten[m.id] } }))}
+                <button aria-pressed={!!state.eaten[m.id]} aria-label={`${r.name} als gegessen markieren`} onClick={() => { const r = act([{ type: 'set_eaten', meal_id: m.id, eaten: !state.eaten[m.id] }]); setErr(r.ok ? null : r.reason) }}
                   className={`h-11 w-11 rounded-full border grid place-items-center shrink-0 transition ${state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'bg-paper border-sand text-forest'}`}><Icon name="check" size={20} /></button>
               </div>
             ) })}

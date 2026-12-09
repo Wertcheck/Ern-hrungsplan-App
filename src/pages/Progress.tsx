@@ -7,14 +7,16 @@ import { macroTarget } from '../domain/rules'
 import { Icon } from '../ui/Icon'
 
 export function ProgressPage() {
-  const { state, update, ctx, target } = useStore()
+  const { state, act, ctx, target } = useStore()
   const [kg, setKg] = useState<number | undefined>(state.weights.at(-1)?.kg ?? state.profile.weightKg)
   const [date, setDate] = useState(todayISO())
+  const [err, setErr] = useState('')
   const [tab, setTab] = useState<'uebersicht' | 'gewicht' | 'makros'>('uebersicht')
   const ws = [...state.weights].sort((a, b) => a.date.localeCompare(b.date))
   const add = () => {
     if (!kg || kg < 30 || kg > 300) return
-    update(s => ({ ...s, weights: [...s.weights.filter(w => w.date !== date), { date, kg }] }))
+    const r = act([{ type: 'update_weight', kg, date }], 'user')
+    setErr(r.ok ? '' : r.reason)
   }
   const plan = state.plan
   const past = plan ? plan.days.filter(d => d.date <= todayISO()) : []
@@ -61,6 +63,7 @@ export function ProgressPage() {
             <div className="w-28"><Field label="Gewicht (kg)"><NumInput value={kg} onChange={setKg} step={0.1} min={30} max={300} /></Field></div>
             <Btn onClick={add}>Eintragen</Btn>
           </div>
+          {err && <p role="alert" className="text-sm text-danger mb-2">{err}</p>}
           {ws.length === 0 ? <p className="text-sm text-muted">Noch keine Einträge.</p> : (
             <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Gewichtsverlauf">
               {state.profile.targetWeightKg && <g><line x1={pad} x2={W - pad} y1={y(state.profile.targetWeightKg)} y2={y(state.profile.targetWeightKg)} stroke="#b3641c" strokeDasharray="4 4" /><text x={W - pad} y={y(state.profile.targetWeightKg) - 4} textAnchor="end" fontSize="10" fill="#b3641c">Ziel {fmt(state.profile.targetWeightKg, 1)} kg</text></g>}

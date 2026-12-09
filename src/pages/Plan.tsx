@@ -3,9 +3,8 @@ import { useStore } from '../store'
 import { Btn, Card, Chip, Notice, PageTitle, Segmented, Sheet, fmt, todayISO, WEEKDAYS, WEEKDAYS_LONG, dateLabel, parseISO, cx } from '../ui/kit'
 import { PlanStatusButton } from '../ui/PlanStatus'
 import { Icon } from '../ui/Icon'
-import { FACTOR_MAX, PERIODS, PREF_MAX, PREF_MIN, alternativesFor, dayTotals, generatePlan, targetFor } from '../domain/planner'
+import { FACTOR_MAX, PERIODS, PREF_MAX, PREF_MIN, alternativesFor, dayTotals, targetFor } from '../domain/planner'
 import { macroShares, mealMacros } from '../domain/nutrition'
-import { addMeal, removeMeal, setFactor, swapMeal } from '../domain/planops'
 import { SLOT_LABEL, STYLE_LABEL, type MealSlot, type PlanDay, type PlannedMeal } from '../domain/types'
 import { RecipeDetail, RecipeThumb } from './RecipeDetail'
 import { analyzePrefs } from '../domain/rules'
@@ -14,7 +13,7 @@ import { analyzeGaps, type GapStatus } from '../domain/nutrients'
 type View = 'tag' | 'woche' | 'monat'
 
 export function PlanPage() {
-  const { state, update, ctx, analysis, target } = useStore()
+  const { state, act, ctx, analysis, target } = useStore()
   const plan = state.plan
   const [days, setDays] = useState<number>(7)
   const [start, setStart] = useState(todayISO())
@@ -24,15 +23,21 @@ export function PlanPage() {
   const [swap, setSwap] = useState<{ date: string; id: string } | null>(null)
   const [add, setAdd] = useState<{ date: string } | null>(null)
   const [confirmNew, setConfirmNew] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
 
   const conflicts = analyzePrefs(state.prefs).conflicts
+  /** Alle Planänderungen laufen durch die Action Engine; bei Ablehnung wird die Meldung angezeigt. */
+  const run = (cmd: Record<string, unknown>): boolean => {
+    const r = act([cmd])
+    setErr(r.ok ? null : r.reason)
+    return r.ok
+  }
   const generate = () => {
     if (conflicts.length) return
-    const p = generatePlan({ profile: state.profile, foods: state.foods, recipes: state.recipes, prefs: state.prefs, startDate: start, days, seed: Math.floor(Math.random() * 1e6) })
-    update(s => ({ ...s, plan: p, eaten: {}, shopping: { ...s.shopping, checked: [], removed: [] } }))
-    setSel(p.days[0].date); setConfirmNew(false); setView('tag')
+    if (run({ type: 'create_plan', days, start_date: start, seed: Math.floor(Math.random() * 1e6) })) { setSel(start); setView('tag') }
+    setConfirmNew(false)
   }
-  const patch = (fn: (p: NonNullable<typeof plan>) => NonNullable<typeof plan>) => update(s => (s.plan ? { ...s, plan: fn(s.plan) } : s))
+  const errBox = err ? <div role="alert" className="mb-3"><Notice level="error">{err}</Notice></div> : null
 
   if (!plan) {
     return (
@@ -44,6 +49,7 @@ export function PlanPage() {
           <p className="text-sm text-muted">Kalorienziel: <b>{fmt(target)} kcal</b> · {state.profile.mealCount} Mahlzeiten · {state.profile.persons} Person(en) · {ctx.eligible.length} passende Rezepte</p>
           {conflicts.map(c => <Notice key={c} level="error">Widerspruch in den Ernährungsweisen: {c}</Notice>)}
           {ctx.eligible.length === 0 && <Notice level="error">Mit deinen Einstellungen bleibt kein Rezept übrig. Lockere Ausschlüsse oder lege eigene Rezepte an.</Notice>}
+          {errBox}
           <Btn onClick={generate} disabled={ctx.eligible.length === 0 || conflicts.length > 0}>Plan erstellen →</Btn>
         </Card>
       </div>
@@ -68,6 +74,7 @@ export function PlanPage() {
         right={<div className="flex items-center gap-2 shrink-0 pb-1"><PlanStatusButton go={p => { location.hash = `#/${p}` }} />
           <button onClick={() => setConfirmNew(true)} aria-label="Neu generieren" title="Neu generieren" className="h-11 w-11 rounded-full bg-moss text-forest-dark grid place-items-center"><Icon name="refresh" size={20} /></button></div>} />
 
+      {errBox}
       <div className="mb-4"><Segmented label="Ansicht" value={view} onChange={setView} options={[{ id: 'tag', label: 'Tag' }, { id: 'woche', label: 'Woche' }, { id: 'monat', label: 'Monat' }]} /></div>
 
       {view === 'tag' && (
@@ -110,9 +117,9 @@ export function PlanPage() {
                     <div className="flex gap-2 mt-1.5 items-center justify-between">
                       <span className="text-xs text-muted whitespace-nowrap tnum">{fmt(m.factor, 2)}× Portion</span>
                       <div className="flex gap-1.5 shrink-0">
-                      <button title="Gegessen" aria-label="Als gegessen markieren" aria-pressed={!!state.eaten[m.id]} onClick={() => update(s => ({ ...s, eaten: { ...s.eaten, [m.id]: !s.eaten[m.id] } }))} className={cx('h-11 w-11 rounded-full border grid place-items-center', state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'border-sand bg-paper text-forest')}><Icon name="check" size={18} /></button>
+                      <button title="Gegessen" aria-label="Als gegessen markieren" aria-pressed={!!state.eaten[m.id]} onClick={() => run({ type: 'set_eaten', meal_id: m.id, eaten: !state.eaten[m.id] })} className={cx('h-11 w-11 rounded-full border grid place-items-center', state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'border-sand bg-paper text-forest')}><Icon name="check" size={18} /></button>
                       <button title="Austauschen" aria-label="Mahlzeit austauschen" onClick={() => setSwap({ date: day.date, id: m.id })} className="h-11 w-11 rounded-full border border-sand bg-paper text-forest grid place-items-center"><Icon name="refresh" size={18} /></button>
-                      <button title="Löschen" aria-label="Mahlzeit löschen" onClick={() => patch(p => removeMeal(p, day.date, m.id))} className="h-11 w-11 rounded-full border border-sand bg-paper text-muted grid place-items-center"><Icon name="trash" size={18} /></button>
+                      <button title="Löschen" aria-label="Mahlzeit löschen" onClick={() => run({ type: 'remove_meal', date: day.date, meal_id: m.id })} className="h-11 w-11 rounded-full border border-sand bg-paper text-muted grid place-items-center"><Icon name="trash" size={18} /></button>
                     </div>
                     </div>
                     {(m.factor > PREF_MAX + 1e-9 || m.factor < PREF_MIN - 1e-9 || bad) && <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -162,16 +169,16 @@ export function PlanPage() {
 
       {open && openMeal && ctx.recipes.get(openMeal.recipeId) && (
         <Sheet title={ctx.recipes.get(openMeal.recipeId)!.name} onClose={() => setOpen(null)}>
-          <RecipeDetail recipe={ctx.recipes.get(openMeal.recipeId)!} factor={openMeal.factor} onFactor={f => patch(p => setFactor(p, open.date, open.id, f))} />
+          <RecipeDetail recipe={ctx.recipes.get(openMeal.recipeId)!} factor={openMeal.factor} onFactor={f => run({ type: 'set_portion', date: open.date, meal_id: open.id, portion_factor: f })} />
         </Sheet>
       )}
       {swap && swapMealObj && (
         <Sheet title={`${SLOT_LABEL[swapMealObj.slot]} austauschen`} onClose={() => setSwap(null)}>
           <Alternatives slot={swapMealObj.slot} targetKcal={mealKcal(swapMealObj)} exclude={[swapMealObj.recipeId]}
-            onPick={(rid, f) => { patch(p => swapMeal(p, swap.date, swap.id, rid, f)); setSwap(null) }} />
+            onPick={rid => { run({ type: 'swap_meal', date: swap.date, meal_id: swap.id, recipe_id: rid }); setSwap(null) }} />
         </Sheet>
       )}
-      {add && <AddSheet day={plan.days.find(d => d.date === add.date)!} onClose={() => setAdd(null)} onAdd={(slot, rid, f) => { patch(p => addMeal(p, add.date, slot, rid, f)); setAdd(null) }} />}
+      {add && <AddSheet day={plan.days.find(d => d.date === add.date)!} onClose={() => setAdd(null)} onAdd={(slot, rid, f) => { run({ type: 'add_meal', date: add.date, slot, recipe_id: rid, portion_factor: f }); setAdd(null) }} />}
       {confirmNew && (
         <Sheet title="Plan neu generieren" onClose={() => setConfirmNew(false)}>
           <p className="text-sm mb-3">Der aktuelle Plan inklusive manueller Änderungen wird ersetzt.</p>
