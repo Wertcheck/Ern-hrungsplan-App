@@ -239,6 +239,26 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
     return { kind: 'commands', commands: [{ type: 'regenerate_plan', scope, ...(scope === 'day' && when.kind === 'date' ? { date: when.date } : {}) }], notes: [] }
   }
 
+  // ---- Gegessen markieren / Einkaufsliste zurücksetzen / Favorit / Rezept löschen / Gewichtseintrag löschen
+  {
+    const eatenSlot = slotOf(c)
+    const ate = /\b(habe|hab)\b.*\b(gegessen|gefruhstuckt)\b|\bmarkiere\b.*\bals gegessen\b|\b(war|ist)\b.*\bgegessen\b/.test(c)
+    if (ate && (eatenSlot || /gefruhstuckt/.test(c))) {
+      const slotX = eatenSlot ?? 'fruehstueck'
+      const d = when.kind === 'date' ? when.date : today
+      return { kind: 'commands', commands: [{ type: 'set_eaten', slot: slotX, eaten: !/\bnicht\b/.test(c), date: d }], notes: [] }
+    }
+    if (/(entfernte|geloschte|weggenommene).*(wiederherstellen|zuruck)|(stelle|hole).*(entfernte|geloschte).*(wieder|zuruck)/.test(c) && /(einkauf|liste)/.test(c)) return { kind: 'commands', commands: [{ type: 'shopping_reset', op: 'restore_removed' }], notes: [] }
+    if (/(haken|abgehakte|markierungen).*(entfern|loesch|losch|zurucksetz)|(entferne|setze).*(alle )?(haken|abgehakte)/.test(c) && /(einkauf|liste|alle)/.test(c)) return { kind: 'commands', commands: [{ type: 'shopping_reset', op: 'clear_checked' }], notes: [] }
+    const fav = c.match(/(?:markiere|setze|mach|mache)\s+(?:das\s+rezept\s+)?(.+?)\s+(?:als|zum)\s+favorit/)?.[1] ?? c.match(/(?:das\s+)?rezept\s+(.+?)\s+(?:ist|soll)\s+(?:ein\s+)?favorit/)?.[1]
+    if (fav) return { kind: 'commands', commands: [{ type: 'set_recipe_favorite', recipe_name: titleCase(fav.replace(/^rezept\s+/, '')), favorite: true }], notes: [] }
+    const unfav = c.match(/(?:entferne|nimm)\s+(?:das\s+rezept\s+)?(.+?)\s+(?:aus den|aus meinen|von den)\s+favoriten/)?.[1]
+    if (unfav) return { kind: 'commands', commands: [{ type: 'set_recipe_favorite', recipe_name: titleCase(unfav.replace(/^rezept\s+/, '')), favorite: false }], notes: [] }
+    const delR = c.match(/(?:loesche|losche|entferne)\s+(?:das\s+)?rezept\s+(.+)$/)?.[1]
+    if (delR) return { kind: 'commands', commands: [{ type: 'delete_recipe', recipe_name: titleCase(delR.trim()) }], notes: [] }
+    if (/(loesche|losche|entferne)\b.*\b(gewichtseintrag|gewichtseintrage|gewicht vom|gewicht von)\b/.test(c) && when.kind === 'date' && when.date) return { kind: 'commands', commands: [{ type: 'delete_weight', date: when.date }], notes: [] }
+  }
+
   // ---- Kühlschrank (vorhandene Lebensmittel; Namen prüft die Engine gegen die Lebensmittelliste)
   if (/kuhlschrank|kuehlschrank|vorrat/.test(c)) {
     const items = (t: string) => t.split(/\s*(?:,|;|\bund\b)\s*/).map(x => x.replace(/^(ein|eine|einen|etwas|noch|auch|die|das|den|der)\s+/, '').trim()).filter(Boolean)

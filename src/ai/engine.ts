@@ -44,6 +44,11 @@ export const newSchemas = [
   z.object({ type: z.literal('set_calorie_mode'), mode: z.enum(['auto', 'manual']), reason }),
   z.object({ type: z.literal('update_pantry'), op: z.enum(['add', 'remove', 'clear']), food_name: z.string().min(1).max(200).optional(), reason }),
   z.object({ type: z.literal('update_shopping_list'), op: z.enum(['add', 'remove', 'check', 'uncheck']), name: z.string().min(1).max(200), amount: z.string().max(60).optional(), reason }),
+  z.object({ type: z.literal('set_eaten'), slot, eaten: z.boolean(), date: date.optional(), reason }),
+  z.object({ type: z.literal('shopping_reset'), op: z.enum(['restore_removed', 'clear_checked']), reason }),
+  z.object({ type: z.literal('set_recipe_favorite'), recipe_name: z.string().min(1).max(120), favorite: z.boolean(), reason }),
+  z.object({ type: z.literal('delete_recipe'), recipe_name: z.string().min(1).max(120), reason }),
+  z.object({ type: z.literal('delete_weight'), date, reason }),
 ] as const
 const newSchema = z.discriminatedUnion('type', [...newSchemas])
 export type NewProposal = z.infer<typeof newSchema>
@@ -71,7 +76,7 @@ export function normalizeRaw(raw: unknown): unknown {
 }
 
 export const classOf = (p: { type: string; preference?: string }): ActionClass =>
-  ['set_portion', 'add_shopping_item', 'update_shopping_list', 'update_pantry', 'update_weight', 'update_target_weight', 'exclude_food'].includes(p.type) || (p.type === 'update_food_preferences' && p.preference !== 'allowed') ? 'A' : 'B'
+  ['set_portion', 'add_shopping_item', 'update_shopping_list', 'update_pantry', 'update_weight', 'set_eaten', 'shopping_reset', 'set_recipe_favorite', 'delete_weight', 'update_target_weight', 'exclude_food'].includes(p.type) || (p.type === 'update_food_preferences' && p.preference !== 'allowed') ? 'A' : 'B'
 
 // -------------------------------------------------------------------- Hilfen
 const shoppingDiff = (before: AppState, after: AppState): string | null => {
@@ -299,6 +304,43 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       const used = plan?.days.some(d => d.meals.some(m => m.recipeId === r0.id))
       const m0 = ingredientsMacros(r0.ingredients, ctx.foods), m1 = ingredientsMacros(ingredients, ctx.foods)
       return { ok: true, cls: 'B', next, preview: { title: 'Rezept ändern', lines: [`${r0.name}${updated.name !== r0.name ? ` → ${updated.name}` : ''}`, `Pro Portion (Engine): ${kcal(m0.kcal)} → ${kcal(m1.kcal)}`], warnings: used ? ['Das Rezept ist im Plan eingeplant – die Kalorien dieser Tage ändern sich'] : [] } }
+    }
+    case 'set_eaten': {
+      const d = p.date ?? today, day = state.plan?.days.find(x => x.date === d)
+      if (!day) return no(`Für den ${d} gibt es keinen Plan`)
+      const ms = day.meals.filter(m => m.slot === p.slot)
+      if (!ms.length) return no(`Am ${d} ist keine Mahlzeit „${SLOT_LABEL[p.slot as MealSlot]}“ geplant`)
+      const next = { ...state.eaten }; for (const m of ms) { if (p.eaten) next[m.id] = true; else delete next[m.id] }
+      if (ms.every(m => !!state.eaten[m.id] === p.eaten)) return no(p.eaten ? 'Schon als gegessen markiert' : 'Nicht als gegessen markiert')
+      return { ok: true, cls: 'A', next: { ...state, eaten: next }, preview: { title: p.eaten ? 'Als gegessen markieren' : 'Gegessen-Markierung entfernen', lines: [`${SLOT_LABEL[p.slot as MealSlot]} am ${d}`], warnings: [] } }
+    }
+    case 'shopping_reset': {
+      const sh = state.shopping
+      if (p.op === 'restore_removed') {
+        if (!sh.removed.length) return no('Es wurde nichts von der Einkaufsliste entfernt')
+        return { ok: true, cls: 'A', next: { ...state, shopping: { ...sh, removed: [] } }, preview: { title: 'Entfernte Einträge wiederherstellen', lines: [`${sh.removed.length} Einträge kommen zurück auf die Liste`], warnings: [] } }
+      }
+      const n = sh.checked.length + sh.manual.filter(m => m.checked).length
+      if (!n) return no('Es ist nichts abgehakt')
+      return { ok: true, cls: 'A', next: { ...state, shopping: { ...sh, checked: [], manual: sh.manual.map(m => ({ ...m, checked: false })) } }, preview: { title: 'Haken entfernen', lines: [`${n} abgehakte Einträge werden wieder offen`], warnings: [] } }
+    }
+    case 'set_recipe_favorite': {
+      const q = normalize(p.recipe_name), cands = state.recipes.filter(r => normalize(r.name) === q || normalize(r.name).startsWith(q))
+      if (cands.length !== 1) return no(cands.length ? `„${p.recipe_name}“ ist mehrdeutig` : `Rezept „${p.recipe_name}“ nicht gefunden`)
+      const r0 = cands[0]; if (!!r0.favorite === p.favorite) return no(p.favorite ? `„${r0.name}“ ist schon Favorit` : `„${r0.name}“ ist kein Favorit`)
+      return { ok: true, cls: 'A', next: { ...state, recipes: state.recipes.map(r => (r.id === r0.id ? { ...r, favorite: p.favorite } : r)) }, preview: { title: p.favorite ? 'Rezept als Favorit' : 'Favorit entfernen', lines: [r0.name], warnings: [] } }
+    }
+    case 'delete_recipe': {
+      const q = normalize(p.recipe_name), cands = state.recipes.filter(r => normalize(r.name) === q || normalize(r.name).startsWith(q))
+      if (cands.length !== 1) return no(cands.length ? `„${p.recipe_name}“ ist mehrdeutig` : `Rezept „${p.recipe_name}“ nicht gefunden`)
+      const r0 = cands[0]; if (!r0.custom) return no(`„${r0.name}“ ist ein Standardrezept und kann nicht gelöscht werden.`)
+      const inPlan = state.plan?.days.reduce((n, d) => n + d.meals.filter(m => m.recipeId === r0.id).length, 0) ?? 0
+      const next: AppState = { ...state, recipes: state.recipes.filter(r => r.id !== r0.id), plan: state.plan ? { ...state.plan, days: state.plan.days.map(d => ({ ...d, meals: d.meals.filter(m => m.recipeId !== r0.id) })) } : null }
+      return { ok: true, cls: 'B', next, preview: { title: 'Rezept löschen', lines: [r0.name], warnings: inPlan ? [`Das Rezept wird auch aus ${inPlan} Plan-Mahlzeit(en) entfernt`] : [] } }
+    }
+    case 'delete_weight': {
+      if (!state.weights.some(w => w.date === p.date)) return no(`Am ${p.date} gibt es keinen Gewichtseintrag`)
+      return { ok: true, cls: 'A', next: { ...state, weights: state.weights.filter(w => w.date !== p.date) }, preview: { title: 'Gewichtseintrag löschen', lines: [`Eintrag vom ${p.date}`], warnings: [] } }
     }
     case 'update_pantry': {
       const pantry = state.pantry ?? []

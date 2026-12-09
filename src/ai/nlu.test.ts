@@ -221,3 +221,56 @@ describe('Persönliche Präferenz-Angaben (Bestätigung nötig)', () => {
     if (r.kind === 'commands') { const b = evaluateBatch(r.commands, s2, TODAY); expect(JSON.stringify(b)).toMatch(/nie geplant/) }
   })
 })
+
+describe('Neue Aktionen per Regeln (gegessen, Einkauf zurücksetzen, Favorit, Löschen)', () => {
+  it('gegessen markieren', () => {
+    expect(only('Ich habe das Mittagessen gegessen')).toEqual([{ type: 'set_eaten', slot: 'mittag', eaten: true, date: TODAY }])
+  })
+  it('Einkaufsliste: Entferntes wiederherstellen, Haken entfernen', () => {
+    expect(only('Stelle die entfernten Einträge der Einkaufsliste wieder her')).toEqual([{ type: 'shopping_reset', op: 'restore_removed' }])
+    expect(only('Entferne alle Haken in der Einkaufsliste')).toEqual([{ type: 'shopping_reset', op: 'clear_checked' }])
+  })
+  it('Favorit und Löschen', () => {
+    expect(only('Markiere Linsensuppe als Favorit')).toEqual([{ type: 'set_recipe_favorite', recipe_name: 'Linsensuppe', favorite: true }])
+    expect(only('Lösche das Rezept Linsensuppe')).toEqual([{ type: 'delete_recipe', recipe_name: 'Linsensuppe' }])
+  })
+})
+
+describe('Neue Aktionen über die Engine (Vorschau, Zustand, Fehlerfälle)', () => {
+  const run = (c: Command[], s: AppState = state) => evaluateBatch(c as unknown[], s, TODAY)
+  it('set_eaten markiert die geplante Mahlzeit und lehnt Doppeltes ab', () => {
+    const day = state.plan!.days.find(d => d.date === TODAY)!, m = day.meals.find(x => x.slot === 'mittag')!
+    const r = run([{ type: 'set_eaten', slot: 'mittag', eaten: true, date: TODAY }] as Command[])
+    expect(r.ok, JSON.stringify(r)).toBe(true)
+    if (r.ok) { expect(r.next.eaten[m.id]).toBe(true); expect(run([{ type: 'set_eaten', slot: 'mittag', eaten: true, date: TODAY }] as Command[], r.next).ok).toBe(false) }
+  })
+  it('set_eaten ohne Plan-Tag wird abgelehnt', () => {
+    expect(run([{ type: 'set_eaten', slot: 'mittag', eaten: true, date: '2030-01-01' }] as Command[]).ok).toBe(false)
+  })
+  it('shopping_reset: nichts zu tun → abgelehnt, sonst Zustand zurückgesetzt', () => {
+    expect(run([{ type: 'shopping_reset', op: 'restore_removed' }] as Command[]).ok).toBe(false)
+    const s2 = { ...state, shopping: { ...state.shopping, removed: ['x'], checked: ['y'] } } as AppState
+    const a = run([{ type: 'shopping_reset', op: 'restore_removed' }] as Command[], s2), b = run([{ type: 'shopping_reset', op: 'clear_checked' }] as Command[], s2)
+    expect(a.ok && a.next.shopping.removed.length).toBe(0); expect(b.ok && b.next.shopping.checked.length).toBe(0)
+  })
+  it('Rezept-Favorit und Löschen: Standardrezepte nicht löschbar, eigene mit Plan-Warnung', () => {
+    const std = state.recipes[0]
+    expect(run([{ type: 'set_recipe_favorite', recipe_name: std.name, favorite: true }] as Command[]).ok).toBe(true)
+    expect(run([{ type: 'delete_recipe', recipe_name: std.name }] as Command[]).ok).toBe(false)
+    const own = { ...std, id: 'own1', name: 'Mein Testgericht', custom: true }
+    const s2 = { ...state, recipes: [...state.recipes, own], plan: { ...state.plan!, days: state.plan!.days.map((d, i) => (i === 0 ? { ...d, meals: [...d.meals, { id: 'mx', slot: 'mittag' as const, recipeId: 'own1', factor: 1 }] } : d)) } } as AppState
+    const r = run([{ type: 'delete_recipe', recipe_name: 'Mein Testgericht' }] as Command[], s2)
+    expect(r.ok).toBe(true)
+    if (r.ok) { expect(r.next.recipes.some(x => x.id === 'own1')).toBe(false); expect(JSON.stringify(r)).toMatch(/Plan-Mahlzeit/) }
+  })
+  it('delete_weight', () => {
+    const s2 = { ...state, weights: [{ date: '2026-11-10', kg: 80 }] } as AppState
+    const r = run([{ type: 'delete_weight', date: '2026-11-10' }] as Command[], s2)
+    expect(r.ok && r.next.weights.length).toBe(0)
+    expect(run([{ type: 'delete_weight', date: '2026-11-11' }] as Command[], s2).ok).toBe(false)
+  })
+  it('Cloud darf delete_recipe/delete_weight/set_eaten nicht vorschlagen (noch nicht freigegeben)', async () => {
+    const { isCloudAllowed } = await import('./cloudPolicy')
+    for (const t of ['delete_recipe', 'delete_weight', 'set_eaten', 'shopping_reset', 'set_recipe_favorite']) expect(isCloudAllowed(t)).toBe(false)
+  })
+})
