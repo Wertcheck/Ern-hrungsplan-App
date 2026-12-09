@@ -58,7 +58,7 @@ describe('Formulare → Action Engine (Ernährungsweise, Regeln, Öle, Allergien
     expect(run([{ type: 'custom_exclusion', op: 'add', term: '' }]).ok).toBe(false)
   })
   it('KI-Quelle wird für Nur-Nutzer-Aktionen abgelehnt, ohne Zustandsänderung', () => {
-    const s = baseState()
+    const s = baseState(), snap = JSON.stringify(s)
     for (const cmd of [
       { type: 'set_restriction', allergen: 'gluten', severity: 'allergy' }, { type: 'set_strict_traces', value: true },
       { type: 'custom_exclusion', op: 'add', term: 'Kürbis' }, { type: 'finish_onboarding' }, { type: 'update_user_profile', age: 40 },
@@ -66,7 +66,7 @@ describe('Formulare → Action Engine (Ernährungsweise, Regeln, Öle, Allergien
       const r = run([cmd], s, 'assistant'); expect(r.ok, cmd.type).toBe(false)
       if (!r.ok) expect(r.reason).toContain('nur der Nutzer')
     }
-    expect(JSON.stringify(s)).toBe(JSON.stringify(baseState()))
+    expect(JSON.stringify(s)).toBe(snap)
   })
 
   it('finish_onboarding: setzt onboarded; zweimal → Fehler', () => {

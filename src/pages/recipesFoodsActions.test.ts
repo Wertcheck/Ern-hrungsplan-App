@@ -38,7 +38,7 @@ describe('save_recipe / delete_recipe / set_recipe_favorite', () => {
   })
   it('lehnt ungültige Rezepte ab', () => {
     const s = st()
-    expect(ev({ type: 'save_recipe', recipe: { ...rec(s), name: '' } }, s).ok).toBe(false)
+    expect(ev({ type: 'save_recipe', recipe: { ...rec(s), slots: [] } }, s).ok).toBe(false)
     expect(ev({ type: 'save_recipe', recipe: { id: 'x' } }, s).ok).toBe(false)
   })
   it('Standardrezept: per Name abgelehnt, per recipe_id (Oberfläche) erlaubt', () => {
