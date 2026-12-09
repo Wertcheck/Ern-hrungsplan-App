@@ -29,7 +29,7 @@ const friendly = (e: unknown): string => {
  * Keine Aufnahme ohne Einwilligung; Aufnahme wird beim Verlassen der App sofort verworfen; Audio wird nie gespeichert.
  */
 export function useVoiceInput() {
-  const { state, update } = useStore()
+  const { state, act } = useStore()
   const ai = useAi()
   const consent = !!state.ai.voiceConsent
   const [pttState, setPttState] = useState<'idle' | 'requesting' | 'recording' | 'stopping'>('idle')
@@ -82,7 +82,7 @@ export function useVoiceInput() {
     return () => { document.removeEventListener('visibilitychange', h); pttRef.current?.cancel() }
   }, [])
 
-  const grantConsent = useCallback(() => { update(s => ({ ...s, ai: { ...s.ai, voiceConsent: true } })); setAskConsent(false) }, [update])
+  const grantConsent = useCallback(() => { act([{ type: 'set_consent', key: 'voice', value: true }]); setAskConsent(false) }, [act])
   const status: VoiceStatus = transcribing ? 'transcribing' : pttState === 'stopping' ? 'recording' : pttState
   return {
     status, error, clearError: () => setError(null), transcript, setTranscript, askConsent, dismissConsent: () => setAskConsent(false), grantConsent, consent,

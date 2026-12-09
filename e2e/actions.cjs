@@ -30,7 +30,7 @@ const results = []; const check = (n, ok, x = '') => { results.push(ok); console
   check('Tagesziel heute = 4000 gespeichert', s1.plan.dayTargets?.[today] === 4000)
   check('Profil und dauerhaftes Plan-Ziel unverändert', JSON.stringify(s1.profile) === profileTarget0 && s1.plan.kcalTarget === planTarget0)
   const dayKcal = s1.plan.days.find(d => d.date === today).meals.length
-  check('Änderungsprotokoll hat 1 Eintrag, Rückgängig-Knopf sichtbar', s1.changeLog.length === 1 && await p.getByTestId('undo-btn').isVisible())
+  check('Änderungsprotokoll hat 1 Eintrag, Rückgängig-Knopf sichtbar', s1.changeLog.length === s0.changeLog.length + 1 && await p.getByTestId('undo-btn').isVisible())
   // 2) Plan-Seite zeigt einmaliges Ziel
   await p.getByRole('button', { name: /Berater schließen|Zurück zur App/  }).click().catch(() => {})
   await p.goto(BASE + '/#/plan'); await p.waitForSelector('[data-testid=day-kcal]')

@@ -112,7 +112,7 @@ function DirectProfileForm({ onValidity }: { onValidity?: (valid: boolean) => vo
     if (Object.keys(profileErrors(next)).length) return
     const cmds = profileCommands(state.profile, next)
     if (!cmds.length) { setFail(null); return }
-    const r = act(cmds, 'user')
+    const r = act(cmds, 'user', { silent: !state.onboarded })
     setFail(r.ok ? null : r.reason)
   }
   return <><ProfileFields p={draft} set={set} />{fail && <div className="mt-3"><Notice level="error">{fail}</Notice></div>}</>

@@ -11,7 +11,8 @@
 import type { AppState } from '../../domain/types'
 import type { IntentProvider, IntentRequest, IntentResult } from '../providers'
 import { HostError, type ChatMessage } from '../local/host'
-import { buildSystemPrompt, llmActionSchema, parseModelOutput, resolveLlmAction, type LlmAction } from '../local/llmAction'
+import { buildSystemPrompt, parseModelOutput, resolveLlmAction, type LlmAction } from '../local/llmAction'
+import { findNumbers, fold } from '../nlu'
 import { toOutcome } from '../local/runner'
 import { MODEL, loadSettings, modelHealth } from './config'
 import { errorCode, errorText, isLocalModelSupported, plugin } from './bridge'
@@ -21,43 +22,37 @@ type Cmds = Extract<IntentResult, { kind: 'commands' }>['commands']
 type Opts = Extract<IntentResult, { kind: 'clarify' }>['options']
 export const LOCAL_PROVIDER_ID = 'local-gemma3-1b'
 
-const EXTRA_PROMPT = `
-Weitere Beispiele (Mengen gehören in das Feld "amount", nie in "name"):
-"Setz bitte 500 g Hähnchenbrust auf die Einkaufsliste." -> {"type":"update_shopping_list","op":"add","name":"Hähnchenbrust","amount":"500 g"}
-"Ich mag keinen Fisch mehr." -> {"type":"update_food_preferences","food_name":"Fisch","preference":"excluded"}
-"Ich möchte morgen etwas anderes zum Abendessen." -> {"type":"swap_meal_request","slot":"abend","day_offset":1}`
+/** Der Prompt enthält Schema, Beispiele je Aktionsgruppe und Mengen-Regel (Feld "amount") bereits kompakt (Kontext des 1B-Modells ist knapp). */
+export const systemPrompt = (): string => buildSystemPrompt()
 
-export const systemPrompt = (): string => buildSystemPrompt() + '\n' + EXTRA_PROMPT
-
-/** Wie `parseModelOutput`, erlaubt zusätzlich das Feld "amount" (kurze Menge) bei update_shopping_list. */
-export function parseWithAmount(text: string): { ok: true; value: LlmAction; amount?: string } | { ok: false; error: string } {
-  const plain = parseModelOutput(text)
-  if (plain.ok) return plain
-  let t = (text ?? '').trim()
-  const fence = t.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i); if (fence) t = fence[1].trim()
-  try {
-    const raw = JSON.parse(t) as Record<string, unknown>
-    if (raw && typeof raw === 'object' && !Array.isArray(raw) && raw.type === 'update_shopping_list' && typeof raw.amount === 'string') {
-      const { amount, ...rest } = raw
-      const r = llmActionSchema.safeParse(rest)
-      const a = String(amount).replace(/[<>]/g, ' ').trim().slice(0, 24)
-      if (r.success) return { ok: true, value: r.data, ...(a ? { amount: a } : {}) }
-    }
-  } catch { /* fällt auf den Parserfehler zurück */ }
-  return plain
+/** Wie `parseModelOutput`; bei update_shopping_list wird zusätzlich die bereinigte Menge ("amount") oben ausgewiesen. */
+export function parseWithAmount(text: string): { ok: true; value: LlmAction; amount?: string } | { ok: false; error: string; refused?: string } {
+  const p = parseModelOutput(text)
+  if (!p.ok) return p
+  const v = p.value
+  if (v.type === 'update_shopping_list' && typeof v.amount === 'string') {
+    const a = v.amount.replace(/[<>]/g, ' ').trim().slice(0, 24)
+    return { ok: true, value: v, ...(a ? { amount: a } : {}) }
+  }
+  return p
 }
 
 /** Zahlenfelder (kcal, Gramm) müssen im Nutzertext vorkommen – das Modell darf keine Werte erfinden. Tages-Offsets/Deltas sind ausgenommen. */
-const WORDS: Record<string, number> = { ein: 1, eine: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, zwanzig: 20, dreißig: 30, vierzig: 40, fünfzig: 50, hundert: 100, tausend: 1000 }
+/** Gezählte Zahlen eines Befehls (nie Tages-Offsets, Deltas, Portionsfaktoren oder Anzahl Tage): Kalorien, Makros, Gewicht, Zutatenmengen. */
+function numericFields(a: LlmAction): number[] {
+  const x = a as Record<string, unknown>, vals: number[] = []
+  for (const k of ['kcal', 'protein_g', 'carbs_g', 'fat_g', 'kg']) if (typeof x[k] === 'number') vals.push(x[k] as number)
+  if (Array.isArray(x.ingredients)) for (const i of x.ingredients) if (typeof (i as { grams?: unknown })?.grams === 'number') vals.push((i as { grams: number }).grams)
+  if (a.type === 'multi') for (const s of a.actions) vals.push(...numericFields(s))
+  return vals
+}
+/** Zahlenfelder müssen im Nutzertext vorkommen (Ziffern, Tausenderpunkte, Dezimalkomma oder Zahlwörter) – das Modell darf keine Werte erfinden. */
 export function numbersGrounded(a: LlmAction, text: string): boolean {
-  const vals: number[] = []
-  const x = a as Record<string, unknown>
-  for (const k of ['kcal', 'protein_g', 'carbs_g', 'fat_g']) if (typeof x[k] === 'number') vals.push(x[k] as number)
+  const vals = numericFields(a)
   if (!vals.length) return true
-  const digits = new Set<number>((text.replace(/(\d)[.\s](?=\d{3}\b)/g, '$1').match(/\d+(?:[.,]\d+)?/g) ?? []).map(n => Number(n.replace(',', '.'))))
-  const lower = text.toLowerCase()
-  const hasWord = Object.keys(WORDS).some(w => lower.includes(w))
-  return vals.every(v => digits.has(v) || (hasWord && v % 50 === 0))   // ausgeschriebene Zahlen („dreitausend“) nur grob prüfbar
+  const known = new Set<number>((text.replace(/(\d)[.\s](?=\d{3}\b)/g, '$1').match(/\d+(?:[.,]\d+)?/g) ?? []).map(n => Number(n.replace(',', '.'))))
+  for (const n of findNumbers(fold(text))) known.add(n.value)
+  return vals.every(v => known.has(v))
 }
 
 async function ensureLoaded(): Promise<void> {
@@ -72,13 +67,13 @@ export async function interpretLocal(text: string, state: AppState, today: strin
   const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt() }, { role: 'user', content: text }]
   for (let attempt = 0; attempt < 2; attempt++) {
     let out: { text: string }
-    try { out = await host.run(messages, { maxTokens: 160, signal }) }
+    try { out = await host.run(messages, { maxTokens: 220, signal }) }
     catch (e) { if (e instanceof HostError && e.code === 'aborted') return { kind: 'none' }; throw e }
     const p = parseWithAmount(out.text)
+    if (!p.ok && p.refused) return { kind: 'refuse', text: `${p.refused}\nEs wurde nichts geändert.` }
     if (!p.ok) { messages.push({ role: 'assistant', content: out.text.slice(0, 300) }, { role: 'user', content: `Ungültig: ${p.error} Antworte NUR mit einem JSON-Objekt für den Satz: ${text}` }); continue }
     if (!numbersGrounded(p.value, text)) { messages.push({ role: 'assistant', content: out.text.slice(0, 300) }, { role: 'user', content: `Ungültig: Zahlen müssen aus dem Satz stammen. Antworte NUR mit JSON für: ${text}` }); continue }
     const resolved = resolveLlmAction(p.value, state, today)
-    if (p.amount && resolved.kind === 'commands') for (const c of resolved.commands) if (c.type === 'update_shopping_list') (c as Record<string, unknown>).amount = p.amount
     const o = toOutcome(resolved, state, today)
     switch (o.kind) {
       case 'commands': return { kind: 'commands', commands: o.commands as Cmds, notes: [...o.notes, 'Vom lokalen Modell erkannt (Gemma 3 1B, auf dem Gerät).'], confirm: true }

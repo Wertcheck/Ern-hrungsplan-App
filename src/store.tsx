@@ -14,7 +14,7 @@ interface Store {
   /** INTERN: nur Action-Engine-Pfade (Chat/Vorschau) – Seiten ändern den Zustand ausschließlich über `act`. */
   update: (fn: (s: AppState) => AppState) => void
   /** Einziger Schreibpfad der Oberfläche: Aktionen laufen durch die Action Engine (Validierung, Protokoll, Undo). */
-  act: (commands: unknown[], source?: 'user' | 'assistant') => { ok: true; label: string } | { ok: false; reason: string }
+  act: (commands: unknown[], source?: 'user' | 'assistant', opts?: { silent?: boolean }) => { ok: true; label: string } | { ok: false; reason: string }
   /** Letzte Änderung rückgängig machen (Engine-Undo). */
   undoLast: () => string | null
   replace: (s: AppState) => void
@@ -49,10 +49,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const write = useCallback((n: AppState) => { skipPersist.current = false; ref.current = n; setState(n) }, [])
   const update = useCallback((fn: (s: AppState) => AppState) => write(fn(ref.current)), [write])
   const replace = useCallback((s: AppState) => write(s), [write])
-  const act = useCallback<Store['act']>((commands, source = 'user') => {
+  const act = useCallback<Store['act']>((commands, source = 'user', opts) => {
     const r = engineCommit(commands, ref.current, source, localToday())
     if (!r.ok) return r
-    write(r.state)
+    // silent: Ersteinrichtung – Engine-Validierung ja, aber kein Änderungsprotokoll-/Undo-Eintrag je Eingabe
+    write(opts?.silent ? { ...r.state, changeLog: ref.current.changeLog } : r.state)
     const nav = commands.map(c => (c as { type?: string; page?: string })).find(c => c?.type === 'navigate')
     if (nav?.page) { try { location.hash = `#/${nav.page}` } catch { /* ohne Browser */ } }
     return { ok: true, label: r.label }
