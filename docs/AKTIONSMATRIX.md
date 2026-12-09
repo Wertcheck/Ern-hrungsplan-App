@@ -56,7 +56,7 @@ Stand: 2026-12-09 (Version 0.12.0-test). Qualitätsstufe: automatisiert getestet
 | `navigate` | A (kein Zustand) | ja | nein | ja |
 
 ## Tests (tatsächlich ausgeführt, 2026-12-09)
-- Vitest 598/598 (u. a. `gemmaActions.test.ts` 77 Tests gegen die echte Engine, `noDirectWrites`, `offline.test.ts`, Aktionstests je migrierter Seite), pytest 211/211, `tsc` sauber.
+- Vitest 599/599 (u. a. `gemmaActions.test.ts` 77 Tests gegen die echte Engine, `noDirectWrites`, `offline.test.ts`, Aktionstests je migrierter Seite), pytest 211/211, `tsc` sauber.
 - Playwright: e2e:app 88/88, e2e:actions bestanden, e2e:ai 25/25, redesign 77/77, touch und screens ohne Fehler.
 - Offline: `offline.test.ts` blockiert fetch/XHR/WebSocket und führt Gemma → Engine → Zustand aus (0 Netzwerkaufrufe).
 - Android: Release-Build und `ModelDownloaderTest` (11 Tests).
@@ -64,6 +64,6 @@ Stand: 2026-12-09 (Version 0.12.0-test). Qualitätsstufe: automatisiert getestet
 
 ## Offene Punkte
 - **S23-Gerätetest bleibt OFFEN** (`docs/ABNAHMETEST_S23.md`): Modell-Download, Laden, Treffsicherheit des 1B-Modells bei ~31 Aktionstypen (Prompt ca. 3,1k Zeichen bei ~1.280 Token Kontext), RAM/Temperatur.
-- Die Regel-NLU parst „Füge Apfel hinzu … kcal“ falsch (QA L5, bestätigungspflichtig, kein Datenverlust).
 - Namensbasierte Adressierung in Einkauf bei Namensdubletten (QA L2).
 - Cloud-KI zurückgestellt.
+- QA L5 behoben: „Füge Apfel hinzu … pro 100 g“ erzeugt `add_food` (Nutzerangabe, bestätigungspflichtig) statt eines Makroziels.

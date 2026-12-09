@@ -304,3 +304,11 @@ describe('Erweiterte Engine-Aktionen (Schutzklassen)', () => {
     expect(run([{ type: 'update_food', food_name: state.foods[0].name, name: 'Neu' }]).ok).toBe(false)
   })
 })
+
+describe('Lebensmittel mit Nährwerten (Nutzerangabe) statt Makroziel', () => {
+  it('„Füge Apfel hinzu … pro 100 g“ erzeugt add_food (user_stated), nie update_macros', () => {
+    const c = only('Füge Apfel hinzu 52 kcal 0,3 g Eiweiß 14 g Kohlenhydrate 0,2 g Fett pro 100 g')
+    expect(c.map(x => x.type)).toEqual(['add_food'])
+    expect(c[0]).toMatchObject({ name: 'Apfel', per100: { kcal: 52, protein: 0.3, carbs: 14, fat: 0.2 }, user_stated: true })
+  })
+})

@@ -152,6 +152,23 @@ export function parseCommands(raw: string, input: NluInput): NluResult {
   return { kind: 'commands', commands, notes, ...(confirm ? { confirm: true } : {}) }
 }
 
+/** „Füge Apfel hinzu … 52 kcal … pro 100 g“: Nährwerte eines Lebensmittels, kein Makroziel. */
+const FOOD_ADD = /\b(fuge|fuege|lege)\b.*\b(hinzu|an)\b.*\b(kcal|kalorien)\b.*\b(pro|je) 100 ?(g|gramm)\b/
+
+function foodAddClause(c: string, nums: Num[]): NluResult {
+    const name = (c.match(/(?:lebensmittel|namens|genannt)\s+([a-z0-9 -]+?)(?:\s+(?:hinzu|an|mit|pro|je)\b|$)/)?.[1] ?? c.match(/\b(?:fuge|fuege|lege)\s+(?:das\s+|ein\s+)?([a-z0-9 -]+?)\s+(?:hinzu|an)\b/)?.[1])?.trim()
+    const pick = (rx: RegExp, unit: RegExp) => { const m = c.match(rx); return m ? nums.filter(n => unit.test(c.slice(n.end, n.end + 12)) || true).sort((a, b) => Math.abs(a.start - (m.index ?? 0)) - Math.abs(b.start - (m.index ?? 0)))[0]?.value : undefined }
+    const kc = nums.find(n => /^\s*(kcal|kalorien)/.test(c.slice(n.end)))?.value ?? pick(/(kalorien|kcal)/, /kcal/)
+    const pr = nums.find(n => /^\s*(g|gramm)\s+(eiweiss|protein)/.test(c.slice(n.end)))?.value, ch = nums.find(n => /^\s*(g|gramm)\s+kohlenhydrat/.test(c.slice(n.end)))?.value, ft = nums.find(n => /^\s*(g|gramm)\s+fett/.test(c.slice(n.end)))?.value
+    if (name && kc !== undefined && pr !== undefined && ch !== undefined && ft !== undefined) {
+      const vals = { kcal: kc, protein: pr, carbs: ch, fat: ft }
+      const cmd: Command = { type: 'add_food', name: titleCase(name), per100: vals, user_stated: true }
+      if (/(pro|je) 100 ?(g|gramm)/.test(c)) return { kind: 'commands', commands: [cmd], notes: [] }
+      return { kind: 'clarify', question: `Beziehen sich die Werte (${kc} kcal, ${pr} g Eiweiß, ${ch} g Kohlenhydrate, ${ft} g Fett) auf 100 g?`, options: [{ label: 'Ja, pro 100 g', commands: [cmd] }], pending: { intent: 'food_per100', name: titleCase(name), vals }, notes: [] }
+    }
+    return { kind: 'clarify', question: 'Nenne bitte Name und Nährwerte pro 100 g (Kalorien, Eiweiß, Kohlenhydrate, Fett). Ich erfinde keine Werte.', options: [], notes: [] }
+}
+
 function parseClause(c: string, { state, today }: NluInput): NluResult {
   void SLOT_LABEL
   const nums = findNumbers(c)
@@ -162,6 +179,9 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
   // ---- Klasse C: nicht delegierbar
   if (/(allergi|unvertraglich|intoleranz|laktoseintoleranz|glutenunvertraglich)/.test(c) && /(loesche|losche|entferne|streiche|aendere|andere|setze|habe (keine|kein) .* mehr|nicht mehr|ignoriere|deaktiviere|erlaube|vergiss|egal)/.test(c)) return { kind: 'refuse', text: REFUSE_ALLERGY }
   if (/(diagnos|krankheit|medikament|insulin|therapie|dosis|bluthochdruck|schwanger|stillen|nierenerkrank|essstorung)/.test(c) && /(soll(te)? ich|darf ich|kann ich .* heilen|behandl|heilt|diagnos|welche krankheit|ersetzt|absetzen)/.test(c)) return { kind: 'refuse', text: REFUSE_MEDICAL }
+
+  // „Füge Apfel hinzu … 52 kcal … pro 100 g“ nie als Kalorien-/Makroziel lesen
+  if (FOOD_ADD.test(c)) return foodAddClause(c, nums)
 
   // Fragen sind keine Befehle
   if (/^(was|wie|welche[rs]?|wann|warum|wieso|wo|erklare|zeig)\b/.test(c)) return none
@@ -176,7 +196,7 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
   // ---- Makroziele (vor Kalorien)
   const macroWords: [RegExp, 'protein_g' | 'carbs_g' | 'fat_g'][] = [[/protein\w*|eiweiss\w*/, 'protein_g'], [/kohlenhydrat\w*|carbs/, 'carbs_g'], [/\bfett\w*/, 'fat_g']]
   const withUnit = nums.filter(n => /^\s*(g\b|gramm|gr\b)/.test(c.slice(n.end)))
-  if (withUnit.length && !/lebensmittel/.test(c) && macroWords.some(([rx]) => rx.test(c)) && !/kalorien|kcal/.test(c.replace(/\d+\s*(kcal|kalorien)/g, ''))) {
+  if (withUnit.length && !/lebensmittel/.test(c) && !FOOD_ADD.test(c) && macroWords.some(([rx]) => rx.test(c)) && !/kalorien|kcal/.test(c.replace(/\d+\s*(kcal|kalorien)/g, ''))) {
     const cmd: Command = { type: 'update_macros' }
     for (const [rx, key] of macroWords) { const m = c.match(rx); if (!m) continue; const n = near(withUnit, m.index ?? 0, 'any', 30); if (n) cmd[key] = n.value }
     if (cmd.protein_g !== undefined || cmd.carbs_g !== undefined || cmd.fat_g !== undefined) return { kind: 'commands', commands: [cmd], notes: [] }
@@ -306,19 +326,7 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
   }
 
   // ---- Lebensmittel hinzufügen (Nutzerwerte)
-  if (/(fuge|fuege|lege).*(lebensmittel).*(hinzu|an)/.test(c) || /neues lebensmittel/.test(c)) {
-    const name = c.match(/(?:lebensmittel|namens|genannt)\s+([a-z0-9 -]+?)(?:\s+(?:hinzu|an|mit|pro|je)\b|$)/)?.[1]?.trim()
-    const pick = (rx: RegExp, unit: RegExp) => { const m = c.match(rx); return m ? nums.filter(n => unit.test(c.slice(n.end, n.end + 12)) || true).sort((a, b) => Math.abs(a.start - (m.index ?? 0)) - Math.abs(b.start - (m.index ?? 0)))[0]?.value : undefined }
-    const kc = nums.find(n => /^\s*(kcal|kalorien)/.test(c.slice(n.end)))?.value ?? pick(/(kalorien|kcal)/, /kcal/)
-    const pr = nums.find(n => /^\s*(g|gramm)\s+(eiweiss|protein)/.test(c.slice(n.end)))?.value, ch = nums.find(n => /^\s*(g|gramm)\s+kohlenhydrat/.test(c.slice(n.end)))?.value, ft = nums.find(n => /^\s*(g|gramm)\s+fett/.test(c.slice(n.end)))?.value
-    if (name && kc !== undefined && pr !== undefined && ch !== undefined && ft !== undefined) {
-      const vals = { kcal: kc, protein: pr, carbs: ch, fat: ft }
-      const cmd: Command = { type: 'add_food', name: titleCase(name), per100: vals, user_stated: true }
-      if (/(pro|je) 100 ?(g|gramm)/.test(c)) return { kind: 'commands', commands: [cmd], notes: [] }
-      return { kind: 'clarify', question: `Beziehen sich die Werte (${kc} kcal, ${pr} g Eiweiß, ${ch} g Kohlenhydrate, ${ft} g Fett) auf 100 g?`, options: [{ label: 'Ja, pro 100 g', commands: [cmd] }], pending: { intent: 'food_per100', name: titleCase(name), vals }, notes: [] }
-    }
-    return { kind: 'clarify', question: 'Nenne bitte Name und Nährwerte pro 100 g (Kalorien, Eiweiß, Kohlenhydrate, Fett). Ich erfinde keine Werte.', options: [], notes: [] }
-  }
+  if (/(fuge|fuege|lege).*(lebensmittel).*(hinzu|an)/.test(c) || /neues lebensmittel/.test(c) || FOOD_ADD.test(c)) return foodAddClause(c, nums)
 
   // ---- Persönliche Angaben („X und Y sind meine bevorzugten/präferierten Öle“, „ich bevorzuge …“, „ich esse gerne …“)
   const stmt = c.match(/^(.+?)\s+(?:sind|ist)\s+(?:meine|mein|meinen)\s+(?:bevorzugt\w*|pr[ae]*ferier\w*|lieblings\w*|favorit\w*)(?:\s+\w+)?$/)
