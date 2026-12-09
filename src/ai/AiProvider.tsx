@@ -12,6 +12,7 @@ import { buildContext } from '../domain/planner'
 import { commit as engineCommit, evaluate as engineEvaluate, evaluateBatch, undo as engineUndo } from './engine'
 import type { NluResult, Pending } from './nlu'
 import { IntentRouter, RulesIntentProvider } from './providers'
+import { aiAllowed } from './engineExt'
 import { LOCAL_PROVIDER_ID, LocalModelIntentProvider, chatLocal, localModelReady, localModelUnavailableReason } from './localModel/provider'
 import { lastUndoable } from '../domain/changelog'
 import { APP_BACK_EVENT } from '../native'
@@ -116,11 +117,14 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     const route = await router.route({ text, state: st, today, pending: pend, signal })
     if (route.providerId === LOCAL_PROVIDER_ID) label = 'Gemma 3 1B (lokal auf dem Gerät)'
     const r: NluResult = route.result
+    const fromGemma = route.providerId === LOCAL_PROVIDER_ID
     const mkAction = (label: string, cmds: unknown[]): ChatAction => {
+      // Zweite Sicherungsschicht: Vorschläge des lokalen Modells tragen die Quelle „assistant“ – Nur-Nutzer-Aktionen scheitern schon in der Vorschau und beim Übernehmen
+      if (fromGemma && cmds.some(c => !aiAllowed(String((c as { type?: string })?.type)))) return { id: uid(), proposal: { type: 'batch', actions: cmds }, status: 'rejected', note: 'Diese Aktion darf nur du selbst auslösen', summary: { title: label, lines: [] } }
       const b = evaluateBatch(cmds, st, today)
       if (!b.ok) { const bad = b.items.find(i => !i.ev.ok)!.ev as { reason: string }; return { id: uid(), proposal: { type: 'batch', actions: cmds }, status: 'rejected', note: bad.reason, summary: { title: label, lines: [] } } }
       const ok = b.items.map(i => (i.ev as { preview: { title: string; lines: string[]; warnings: string[] } }).preview)
-      return { id: uid(), proposal: { type: 'batch', actions: cmds, cls: b.cls, ...(label ? { choice: true } : {}) }, status: 'pending', summary: fitSummary(label || ok.map(o => o.title).join(' + '), [...ok.flatMap(o => o.warnings.map(w => `⚠ ${w}`)), ...ok.flatMap(o => o.lines)]) }
+      return { id: uid(), proposal: { type: 'batch', actions: cmds, cls: b.cls, ...(fromGemma ? { source: 'assistant' as const } : {}), ...(label ? { choice: true } : {}) }, status: 'pending', summary: fitSummary(label || ok.map(o => o.title).join(' + '), [...ok.flatMap(o => o.warnings.map(w => `⚠ ${w}`)), ...ok.flatMap(o => o.lines)]) }
     }
     switch (r.kind) {
       case 'none': return false

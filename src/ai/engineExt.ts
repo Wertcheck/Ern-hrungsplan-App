@@ -104,7 +104,7 @@ export function evaluateExt(p: Ext, state: AppState, today: string): Evaluation 
       const cur = rules.find(x => x.id === p.id); if (!cur) return no('Regel nicht gefunden')
       return p.op === 'remove'
         ? ok('B', { ...state, prefs: { ...state.prefs, customRules: rules.filter(x => x.id !== cur.id) } }, 'Eigene Regel entfernen', [cur.name], ['Entfernen lockert deine Ernährungsregeln'])
-        : ok('B', { ...state, prefs: { ...state.prefs, customRules: rules.map(x => (x.id === cur.id ? { ...x, enabled: !x.enabled } : x)) } }, cur.enabled ? 'Regel ausschalten' : 'Regel einschalten', [cur.name])
+        : ok('B', { ...state, prefs: { ...state.prefs, customRules: rules.map(x => (x.id === cur.id ? { ...x, enabled: !x.enabled } : x)) } }, cur.enabled ? 'Regel ausschalten' : 'Regel einschalten', [cur.name], cur.enabled ? ['Ausschalten lockert deine Ernährungsregeln'] : [])
     }
     case 'set_restriction': {
       const rest = state.prefs.restrictions.filter(r => r.allergen !== p.allergen)

@@ -33,7 +33,7 @@ export function FoodsPage() {
     run({ type: 'update_food_preferences', food_name: f.name, food_id: f.id, preference: PREF[key][prefs[key].includes(f.id) ? 1 : 0] })
   const remove = (f: Food) => {
     const used = state.recipes.filter(r => r.ingredients.some(i => i.foodId === f.id))
-    if (used.length && !confirm(`„${f.name}“ wird in ${used.length} Rezept(en) verwendet (${used.slice(0, 3).map(r => r.name).join(', ')}…). Diese Rezepte werden dann ohne diese Zutat berechnet und sind ggf. unvollständig. Trotzdem löschen?`)) return
+    if (used.length && !confirm(`„${f.name}“ wird in ${used.length} Rezept(en) verwendet (${used.slice(0, 3).map(r => r.name).join(', ')}…). Falls das Lebensmittel im Plan vorkommt, lehnt die Engine das Löschen ab (zuerst austauschen). Trotzdem löschen?`)) return
     if (!used.length && !confirm(`„${f.name}“ löschen?`)) return
     run({ type: 'remove_food', food_name: f.name, food_id: f.id })
   }

@@ -169,7 +169,7 @@ export function PlanPage() {
 
       {open && openMeal && ctx.recipes.get(openMeal.recipeId) && (
         <Sheet title={ctx.recipes.get(openMeal.recipeId)!.name} onClose={() => setOpen(null)}>
-          <RecipeDetail recipe={ctx.recipes.get(openMeal.recipeId)!} factor={openMeal.factor} onFactor={f => run({ type: 'set_portion', date: open.date, meal_id: open.id, portion_factor: f })} />
+          {errBox}<RecipeDetail recipe={ctx.recipes.get(openMeal.recipeId)!} factor={openMeal.factor} onFactor={f => run({ type: 'set_portion', date: open.date, meal_id: open.id, portion_factor: f })} />
         </Sheet>
       )}
       {swap && swapMealObj && (

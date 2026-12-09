@@ -53,9 +53,9 @@ export function RecipeDetail({ recipe, factor, onFactor }: { recipe: Recipe; fac
       {onFactor && (
         <div className="flex items-center gap-3">
           <span className="text-sm font-medium">Portion</span>
-          <button aria-label="Portion verkleinern" className="h-10 w-10 rounded-full bg-moss text-xl" onClick={() => onFactor(Math.max(0.25, Math.round((factor - 0.25) * 100) / 100))}>−</button>
+          <button aria-label="Portion verkleinern" className="h-10 w-10 rounded-full bg-moss text-xl" onClick={() => onFactor(Math.max(0.5, Math.round((factor - 0.25) * 100) / 100))}>−</button>
           <span className="font-semibold w-16 text-center">{fmt(factor, 2)}×</span>
-          <button aria-label="Portion vergrößern" className="h-10 w-10 rounded-full bg-moss text-xl" onClick={() => onFactor(Math.min(4, Math.round((factor + 0.25) * 100) / 100))}>+</button>
+          <button aria-label="Portion vergrößern" className="h-10 w-10 rounded-full bg-moss text-xl" onClick={() => onFactor(Math.min(3, Math.round((factor + 0.25) * 100) / 100))}>+</button>
         </div>
       )}
       <div className="grid grid-cols-4 gap-2 text-center">

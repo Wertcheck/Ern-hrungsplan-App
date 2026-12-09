@@ -38,3 +38,19 @@ describe('Offline: lokale KI ohne Netzwerk', () => {
     expect(net).toBe(0)
   })
 })
+
+import { aiAllowed } from '../engineExt'
+import { numbersGrounded, parseWithAmount } from './provider'
+describe('Nachträgliche QA-Sicherungen', () => {
+  it('Gemma darf Ausschlüsse nicht aufheben („allowed“ ist im lokalen Schema nicht erlaubt)', () => {
+    expect(parseWithAmount('{"type":"update_food_preferences","food_name":"Pilze","preference":"allowed"}').ok).toBe(false)
+  })
+  it('delta_kcal muss im Nutzertext vorkommen', () => {
+    expect(numbersGrounded({ type: 'update_calorie_target', delta_kcal: -2500, scope: 'today' } as never, 'etwas weniger')).toBe(false)
+    expect(numbersGrounded({ type: 'update_calorie_target', delta_kcal: -200, scope: 'today' } as never, 'heute 200 kcal weniger')).toBe(true)
+  })
+  it('Nur-Nutzer-Aktionen sind für die KI nicht erlaubt', () => {
+    for (const t of ['set_restriction', 'set_consent', 'save_food', 'update_user_profile']) expect(aiAllowed(t)).toBe(false)
+    expect(aiAllowed('set_eaten')).toBe(true)
+  })
+})

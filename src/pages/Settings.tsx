@@ -6,6 +6,7 @@ import { OilForm, ProfileForm, RestrictionForm, RulesForm, StyleForm } from './f
 import { ServerConnectionCard } from './ServerConnection'
 import { SyncCard } from './SyncCard'
 import { saveConnection } from '../connection'
+import { recordChange } from '../domain/changelog'
 import { defaultState } from '../domain/defaults'
 import { AiSettingsCard } from '../ai/AiSettings'
 import { LocalModelCard } from '../ai/localModel/LocalModelCard'
@@ -42,7 +43,8 @@ export function SettingsPage({ section, go }: { section?: string; go?: (p: strin
   const restoreDb = () => {
     if (!confirm('Lebensmittel- und Rezeptdatenbank auf den Auslieferungszustand zurücksetzen? Eigene Einträge gehen verloren.')) return
     const d = defaultState()
-    replace({ ...state, foods: d.foods, recipes: d.recipes, plan: null }) // Systemoperation (wie Import), nicht über die Action Engine
+    // Systemoperation (wie Import), aber mit Änderungsprotokoll-Eintrag: über „Rückgängig“ wiederherstellbar
+    replace(recordChange(state, { ...state, foods: d.foods, recipes: d.recipes, plan: null, eaten: {} }, 'Datenbank zurückgesetzt', 'user'))
     setMsg({ level: 'info', text: 'Datenbank zurückgesetzt, Plan entfernt.' })
   }
   return (

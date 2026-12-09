@@ -42,6 +42,7 @@ export function parseWithAmount(text: string): { ok: true; value: LlmAction; amo
 function numericFields(a: LlmAction): number[] {
   const x = a as Record<string, unknown>, vals: number[] = []
   for (const k of ['kcal', 'protein_g', 'carbs_g', 'fat_g', 'kg']) if (typeof x[k] === 'number') vals.push(x[k] as number)
+  if (typeof x.delta_kcal === 'number') vals.push(Math.abs(x.delta_kcal as number))
   if (Array.isArray(x.ingredients)) for (const i of x.ingredients) if (typeof (i as { grams?: unknown })?.grams === 'number') vals.push((i as { grams: number }).grams)
   if (a.type === 'multi') for (const s of a.actions) vals.push(...numericFields(s))
   return vals

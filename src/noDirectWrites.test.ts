@@ -19,6 +19,10 @@ describe('Architekturregel: nur die Action Engine ändert den Zustand', () => {
       expect(bad, `Direkte Schreibzugriffe (${name}) – stattdessen act()/undoLast() verwenden`).toEqual([])
     })
   }
+  it('keine Umgehung über useStore().update/replace/reset oder Zuweisung an eine Variable', () => {
+    const bad = files.filter(f => !/AiProvider|Settings|SyncProvider/.test(f) && (/useStore\(\)\s*\.(update|replace|reset)\b/.test(readFileSync(f, 'utf8')) || /=\s*useStore\(\)\s*;?\s*\n[^\n]*\b\w+\.(update|replace|reset)\(/.test(readFileSync(f, 'utf8'))))
+    expect(bad).toEqual([])
+  })
   it('keine direkten localStorage-Zustandsschreibzugriffe in Seiten', () => {
     const bad = files.filter(f => f.startsWith('src/pages') && /localStorage\.setItem\(\s*['"]ernaehrungsplan-state/.test(readFileSync(f, 'utf8')))
     expect(bad).toEqual([])

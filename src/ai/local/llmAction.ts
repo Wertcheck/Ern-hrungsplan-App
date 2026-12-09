@@ -22,7 +22,7 @@ import { targetFor } from '../../domain/planner'
 
 const STYLES = ['carnivore', 'vegan', 'vegetarisch', 'pescetarisch', 'flexitarisch', 'keto', 'lowcarb', 'highprotein', 'paleo', 'mediterran', 'basisch', 'mischkost'] as const
 const SLOTS = ['fruehstueck', 'mittag', 'abend', 'snack'] as const
-const PREFS = ['favorite', 'unfavorite', 'preferred', 'not_preferred', 'excluded', 'allowed'] as const
+const PREFS = ['favorite', 'unfavorite', 'preferred', 'not_preferred', 'excluded'] as const
 const WEEKDAYS = ['montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag'] as const
 const WD_INDEX: Record<(typeof WEEKDAYS)[number], number> = { sonntag: 0, montag: 1, dienstag: 2, mittwoch: 3, donnerstag: 4, freitag: 5, samstag: 6 }
 const SHOP_OPS = ['add', 'remove', 'check', 'uncheck'] as const
