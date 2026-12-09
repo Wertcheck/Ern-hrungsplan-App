@@ -4,12 +4,19 @@ import { clearAllStorage, loadFromStorage, saveToStorage, type KV } from './doma
 import { analyzePlan, buildContext, type PlanAnalysis, type PlanContext } from './domain/planner'
 import { kcalTarget } from './domain/nutrition'
 import type { AppState } from './domain/types'
+import { commit as engineCommit, localToday } from './ai/engine'
+import { undo as engineUndoState } from './ai/engine'
 
 const storage = (): KV | null => { try { return window.localStorage } catch { return null } }
 
 interface Store {
   state: AppState
+  /** INTERN: nur Action-Engine-Pfade (Chat/Vorschau) – Seiten ändern den Zustand ausschließlich über `act`. */
   update: (fn: (s: AppState) => AppState) => void
+  /** Einziger Schreibpfad der Oberfläche: Aktionen laufen durch die Action Engine (Validierung, Protokoll, Undo). */
+  act: (commands: unknown[], source?: 'user' | 'assistant') => { ok: true; label: string } | { ok: false; reason: string }
+  /** Letzte Änderung rückgängig machen (Engine-Undo). */
+  undoLast: () => string | null
   replace: (s: AppState) => void
   /** Löscht alle lokalen Anwendungsdaten und schreibt nichts zurück */
   reset: () => string[]
@@ -38,20 +45,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!s) return
     setSaveError(!saveToStorage(s, state))
   }, [state])
-  const update = useCallback((fn: (s: AppState) => AppState) => { skipPersist.current = false; setState(fn) }, [])
-  const replace = useCallback((s: AppState) => { skipPersist.current = false; setState(s) }, [])
+  const ref = useRef(initial.state)
+  const write = useCallback((n: AppState) => { skipPersist.current = false; ref.current = n; setState(n) }, [])
+  const update = useCallback((fn: (s: AppState) => AppState) => write(fn(ref.current)), [write])
+  const replace = useCallback((s: AppState) => write(s), [write])
+  const act = useCallback<Store['act']>((commands, source = 'user') => {
+    const r = engineCommit(commands, ref.current, source, localToday())
+    if (!r.ok) return r
+    write(r.state)
+    const nav = commands.map(c => (c as { type?: string; page?: string })).find(c => c?.type === 'navigate')
+    if (nav?.page) { try { location.hash = `#/${nav.page}` } catch { /* ohne Browser */ } }
+    return { ok: true, label: r.label }
+  }, [write])
+  const undoLast = useCallback(() => { const u = engineUndoState(ref.current); if (!u) return null; write(u.state); return u.entry.label }, [write])
   const reset = useCallback(() => {
     skipPersist.current = true
     const s = storage()
     const removed = s ? clearAllStorage(s) : []
-    setState(defaultState()); setWarnings([])
+    ref.current = defaultState(); setState(ref.current); setWarnings([])
     return removed
   }, [])
   const ctx = useMemo(() => buildContext(state.foods, state.recipes, state.prefs), [state.foods, state.recipes, state.prefs])
   const analysis = useMemo(() => (state.plan ? analyzePlan(state.plan, ctx, state.profile.mealCount) : null), [state.plan, ctx, state.profile.mealCount])
   const target = useMemo(() => kcalTarget(state.profile), [state.profile])
   const dismissWarnings = useCallback(() => setWarnings([]), [])
-  return <Ctx.Provider value={{ state, update, replace, reset, ctx, analysis, target, saveError, warnings, dismissWarnings }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ state, update, act, undoLast, replace, reset, ctx, analysis, target, saveError, warnings, dismissWarnings }}>{children}</Ctx.Provider>
 }
 
 /** Fängt Laufzeitfehler ab, damit nie ein leerer weißer Bildschirm entsteht; Daten bleiben unangetastet. */

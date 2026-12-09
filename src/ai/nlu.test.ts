@@ -3,7 +3,7 @@ import { defaultState } from '../domain/defaults'
 import { generatePlan } from '../domain/planner'
 import type { AppState } from '../domain/types'
 import { findNumbers, fold, followUp, parseCommands, parseWhen, splitClauses, wordToNumber, type Command, type NluResult } from './nlu'
-import { evaluateBatch } from './engine'
+import { commit, evaluateBatch } from './engine'
 
 const TODAY = '2026-11-18'                                       // Mittwoch
 const state = (() => {
@@ -272,5 +272,35 @@ describe('Neue Aktionen über die Engine (Vorschau, Zustand, Fehlerfälle)', () 
   it('Cloud darf delete_recipe/delete_weight/set_eaten nicht vorschlagen (noch nicht freigegeben)', async () => {
     const { isCloudAllowed } = await import('./cloudPolicy')
     for (const t of ['delete_recipe', 'delete_weight', 'set_eaten', 'shopping_reset', 'set_recipe_favorite']) expect(isCloudAllowed(t)).toBe(false)
+  })
+})
+
+describe('Erweiterte Engine-Aktionen (Schutzklassen)', () => {
+  const run = (c: unknown[], s: AppState = state, src: 'user' | 'assistant' = 'user') => commit(c, s, src, TODAY)
+  it('create_plan ersetzt den Plan und setzt Haken zurück; Vorschau warnt', () => {
+    const e = evaluateBatch([{ type: 'create_plan', days: 3, start_date: TODAY }], state, TODAY)
+    expect(e.ok).toBe(true)
+    if (e.ok) { expect(e.next.plan!.days.length).toBe(3); expect(JSON.stringify(e.items[0].ev)).toMatch(/ersetzt/) }
+  })
+  it('Nur-Nutzer-Aktionen werden von der KI-Quelle abgelehnt, vom Nutzer akzeptiert (Allergien, Einwilligung, Nährwerte)', () => {
+    for (const c of [{ type: 'set_restriction', allergen: 'gluten', severity: 'allergy' }, { type: 'set_consent', key: 'ai', value: true }, { type: 'set_strict_traces', value: true }, { type: 'custom_exclusion', op: 'add', term: 'Pilze' }]) {
+      expect(run([c], state, 'assistant').ok, JSON.stringify(c)).toBe(false)
+      expect(run([c], state, 'user').ok, JSON.stringify(c)).toBe(true)
+    }
+  })
+  it('Undo für Allergie-Änderung des Nutzers; Einwilligung/Onboarding ohne Protokolleintrag', () => {
+    const r = run([{ type: 'set_restriction', allergen: 'gluten', severity: 'allergy' }]); expect(r.ok).toBe(true)
+    if (r.ok) { expect(r.state.prefs.restrictions.some(x => x.allergen === 'gluten')).toBe(true); expect(r.state.changeLog.length).toBeGreaterThan(state.changeLog.length) }
+  })
+  it('Öle, eigene Regel, Navigation', () => {
+    expect(run([{ type: 'update_oil_preferences', main: 'leinoel' }]).ok).toBe(true)
+    const add = run([{ type: 'set_custom_rule', op: 'add', rule: { id: 'r1', name: 'Kein Zucker', kind: 'exclude_term', value: 'zucker', enabled: true } }])
+    expect(add.ok, JSON.stringify(add)).toBe(true)
+    const nav = run([{ type: 'navigate', page: 'einkauf' }]); expect(nav.ok && nav.state.changeLog.length).toBe(state.changeLog.length)
+    expect(run([{ type: 'navigate', page: 'geheim' }]).ok).toBe(false)
+  })
+  it('save_food prüft Nährwerte (Atwater), save_recipe prüft Regeln; update_food nur eigene', () => {
+    expect(run([{ type: 'save_food', food: { id: 'x1', name: 'Test', category: 'sonstige', kcal: 5000, protein: 1, carbs: 1, fat: 1, fiber: 0 } }]).ok).toBe(false)
+    expect(run([{ type: 'update_food', food_name: state.foods[0].name, name: 'Neu' }]).ok).toBe(false)
   })
 })

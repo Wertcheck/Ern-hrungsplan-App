@@ -17,6 +17,7 @@ import { MEAL_CAP_G } from '../domain/plausibility'
 import { recordChange, undoLast } from '../domain/changelog'
 import { normalize } from '../domain/bls'
 import { confirmProposal, findFood, validateProposal } from './actions'
+import { evaluateExt, extSchemas, USER_ONLY } from './engineExt'
 
 export type ActionClass = 'A' | 'B'
 export const localToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
@@ -44,13 +45,13 @@ export const newSchemas = [
   z.object({ type: z.literal('set_calorie_mode'), mode: z.enum(['auto', 'manual']), reason }),
   z.object({ type: z.literal('update_pantry'), op: z.enum(['add', 'remove', 'clear']), food_name: z.string().min(1).max(200).optional(), reason }),
   z.object({ type: z.literal('update_shopping_list'), op: z.enum(['add', 'remove', 'check', 'uncheck']), name: z.string().min(1).max(200), amount: z.string().max(60).optional(), reason }),
-  z.object({ type: z.literal('set_eaten'), slot, eaten: z.boolean(), date: date.optional(), reason }),
+  z.object({ type: z.literal('set_eaten'), slot: slot.optional(), meal_id: z.string().max(80).optional(), eaten: z.boolean(), date: date.optional(), reason }),
   z.object({ type: z.literal('shopping_reset'), op: z.enum(['restore_removed', 'clear_checked']), reason }),
   z.object({ type: z.literal('set_recipe_favorite'), recipe_name: z.string().min(1).max(120), favorite: z.boolean(), reason }),
   z.object({ type: z.literal('delete_recipe'), recipe_name: z.string().min(1).max(120), reason }),
   z.object({ type: z.literal('delete_weight'), date, reason }),
 ] as const
-const newSchema = z.discriminatedUnion('type', [...newSchemas])
+const newSchema = z.discriminatedUnion('type', [...newSchemas, ...extSchemas])
 export type NewProposal = z.infer<typeof newSchema>
 const OLD_TYPES = ['swap_meal', 'add_meal', 'remove_meal', 'set_portion', 'create_recipe', 'exclude_food', 'add_shopping_item'] as const
 /** Alternative Bezeichnungen der Vorgabe */
@@ -138,6 +139,7 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
   const p = parsed.data
   const ctx = buildContext(state.foods, state.recipes, state.prefs)
   const plan = state.plan
+  if (extSchemas.some(x => x.shape.type.value === p.type)) return evaluateExt(p as never, state, today)
   switch (p.type) {
     case 'update_calorie_target': {
       if (p.scope === 'permanent') {
@@ -306,13 +308,14 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       return { ok: true, cls: 'B', next, preview: { title: 'Rezept ändern', lines: [`${r0.name}${updated.name !== r0.name ? ` → ${updated.name}` : ''}`, `Pro Portion (Engine): ${kcal(m0.kcal)} → ${kcal(m1.kcal)}`], warnings: used ? ['Das Rezept ist im Plan eingeplant – die Kalorien dieser Tage ändern sich'] : [] } }
     }
     case 'set_eaten': {
-      const d = p.date ?? today, day = state.plan?.days.find(x => x.date === d)
-      if (!day) return no(`Für den ${d} gibt es keinen Plan`)
-      const ms = day.meals.filter(m => m.slot === p.slot)
+      if (!p.slot && !p.meal_id) return no('Mahlzeit fehlt')
+      const d = p.date ?? today, day = p.meal_id ? state.plan?.days.find(x => x.meals.some(m => m.id === p.meal_id)) : state.plan?.days.find(x => x.date === d)
+      if (!day) return no(p.meal_id ? 'Mahlzeit nicht gefunden' : `Für den ${d} gibt es keinen Plan`)
+      const ms = p.meal_id ? day.meals.filter(m => m.id === p.meal_id) : day.meals.filter(m => m.slot === p.slot)
       if (!ms.length) return no(`Am ${d} ist keine Mahlzeit „${SLOT_LABEL[p.slot as MealSlot]}“ geplant`)
       const next = { ...state.eaten }; for (const m of ms) { if (p.eaten) next[m.id] = true; else delete next[m.id] }
       if (ms.every(m => !!state.eaten[m.id] === p.eaten)) return no(p.eaten ? 'Schon als gegessen markiert' : 'Nicht als gegessen markiert')
-      return { ok: true, cls: 'A', next: { ...state, eaten: next }, preview: { title: p.eaten ? 'Als gegessen markieren' : 'Gegessen-Markierung entfernen', lines: [`${SLOT_LABEL[p.slot as MealSlot]} am ${d}`], warnings: [] } }
+      return { ok: true, cls: 'A', next: { ...state, eaten: next }, preview: { title: p.eaten ? 'Als gegessen markieren' : 'Gegessen-Markierung entfernen', lines: [`${SLOT_LABEL[ms[0].slot]} am ${day.date}`], warnings: [] } }
     }
     case 'shopping_reset': {
       const sh = state.shopping
@@ -368,6 +371,7 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       const on = p.op === 'check'
       return { ok: true, cls: 'A', next: { ...state, shopping: man ? { ...sh, manual: sh.manual.map(m => (m.id === man.id ? { ...m, checked: on } : m)) } : { ...sh, checked: on ? [...new Set([...sh.checked, food!.id])] : sh.checked.filter(x => x !== food!.id) } }, preview: { title: on ? 'Abhaken' : 'Abhaken aufheben', lines: [man?.name ?? food!.name], warnings: [] } }
     }
+    default: return no('Unbekannter Aktionstyp')
   }
 }
 
@@ -388,6 +392,7 @@ export function evaluateBatch(raws: unknown[], state: AppState, today: string = 
 
 /** Führt eine bestätigte (oder direkte) Aktionsfolge aus: erneute Prüfung gegen den aktuellen Zustand, dann Protokoll-Eintrag (Undo). */
 export function commit(raws: unknown[], state: AppState, source: 'user' | 'assistant', today: string = localToday()): { ok: true; state: AppState; label: string } | { ok: false; reason: string } {
+  if (source === 'assistant' && raws.some(r => USER_ONLY.has(String((normalizeRaw(r) as { type?: string })?.type)))) return { ok: false, reason: 'Diese Aktion darf nur der Nutzer selbst auslösen' }
   const b = evaluateBatch(raws, state, today)
   if (!b.ok) { const bad = b.items.find(i => !i.ev.ok)!.ev as { reason: string }; return { ok: false, reason: bad.reason } }
   const label = b.items.map(i => (i.ev as { preview: Preview }).preview.title).join(' + ')

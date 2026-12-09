@@ -1,0 +1,130 @@
+/**
+ * Erweiterung der Action Engine (gleiche Engine, nur nach Größe getrennt – `evaluate` in engine.ts ruft `evaluateExt` auf).
+ * Enthält die Aktionen, mit denen alle Oberflächen-Schreibzugriffe über die Engine laufen: Plan erstellen, Lebensmittel/Rezepte speichern,
+ * Öle & Fette, eigene Regeln, Allergien (nur Nutzer), Einwilligungen (nur Nutzer), Onboarding, Navigation.
+ *
+ * Schutzklassen:
+ *  - USER_ONLY: nur durch den Nutzer selbst (Formulare/Regel-Sprachbefehle nach Bestätigung); nie durch KI/Gemma (`aiAllowed` = false).
+ *  - sonst KI-fähig, aber immer mit Vorschau/Bestätigung gemäß Klasse (A direkt, B mit Bestätigung).
+ */
+import { z } from 'zod'
+import type { AppState, Food, Recipe } from '../domain/types'
+import { CATEGORIES } from '../domain/types'
+import { generatePlan } from '../domain/planner'
+import { analyzePrefs, recipeViolation } from '../domain/rules'
+import { buildContext } from '../domain/planner'
+import { foodInputSchema, foodSchema, recipeSchema, customRuleSchema } from '../domain/schemas'
+import { kcalTarget } from '../domain/nutrition'
+import { normalize } from '../domain/bls'
+import { findFood } from './actions'
+import type { Evaluation } from './engine'
+
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const reason = z.string().max(300).optional()
+const ALLERGENS = ['laktose', 'milch', 'gluten', 'fruktose', 'histamin', 'nuesse', 'erdnuesse', 'soja', 'eier', 'fisch', 'schalentiere', 'sellerie', 'senf', 'sesam', 'sulfite', 'lupine', 'weichtiere'] as const
+export const PAGES = ['uebersicht', 'plan', 'rezepte', 'einkauf', 'fortschritt', 'kuehlschrank', 'lebensmittel', 'mehr', 'einstellungen'] as const
+
+export const extSchemas = [
+  z.object({ type: z.literal('create_plan'), days: z.number().int().min(1).max(31), start_date: date.optional(), reason }),
+  z.object({ type: z.literal('update_food'), food_name: z.string().min(1).max(200), name: z.string().min(1).max(80).optional(), category: z.enum(CATEGORIES as [string, ...string[]]).optional(), reason }),
+  z.object({ type: z.literal('save_food'), food: z.record(z.string(), z.unknown()), reason }),
+  z.object({ type: z.literal('save_recipe'), recipe: z.record(z.string(), z.unknown()), reason }),
+  z.object({ type: z.literal('update_oil_preferences'), preferred: z.array(z.string().max(60)).max(30).optional(), excluded: z.array(z.string().max(60)).max(30).optional(), main: z.string().max(60).nullable().optional(), warm: z.string().max(60).nullable().optional(), cold: z.string().max(60).nullable().optional(), reason }),
+  z.object({ type: z.literal('set_custom_rule'), op: z.enum(['add', 'remove', 'toggle']), rule: z.record(z.string(), z.unknown()).optional(), id: z.string().max(80).optional(), reason }),
+  z.object({ type: z.literal('set_restriction'), allergen: z.enum(ALLERGENS), severity: z.enum(['allergy', 'intolerance']).nullable(), reason }),
+  z.object({ type: z.literal('set_strict_traces'), value: z.boolean(), reason }),
+  z.object({ type: z.literal('custom_exclusion'), op: z.enum(['add', 'remove']), term: z.string().min(1).max(60), reason }),
+  z.object({ type: z.literal('set_consent'), key: z.enum(['ai', 'voice', 'share_body', 'share_plan', 'share_shopping', 'share_progress', 'share_foodPrefs']), value: z.boolean(), reason }),
+  z.object({ type: z.literal('finish_onboarding'), reason }),
+  z.object({ type: z.literal('navigate'), page: z.enum(PAGES), reason }),
+] as const
+
+/** Nur der Nutzer selbst darf diese Aktionen auslösen – nie KI/Gemma (sensible Profildaten, Allergien, Einwilligungen, Nährwerte, Löschen). */
+export const USER_ONLY: ReadonlySet<string> = new Set([
+  'save_food', 'save_recipe', 'set_restriction', 'set_strict_traces', 'custom_exclusion', 'set_consent', 'finish_onboarding',
+  'add_food', 'remove_food', 'update_user_profile', 'set_calorie_mode',
+])
+export const aiAllowed = (type: string): boolean => !USER_ONLY.has(type)
+const no = (reason: string): Evaluation => ({ ok: false, reason })
+const ok = (cls: 'A' | 'B', next: AppState, title: string, lines: string[], warnings: string[] = []): Evaluation => ({ ok: true, cls, next, preview: { title, lines, warnings } })
+
+type Ext = z.infer<(typeof extSchemas)[number]>
+export const isExtType = (t: string) => extSchemas.some(s => s.shape.type.value === t)
+
+export function evaluateExt(p: Ext, state: AppState, today: string): Evaluation {
+  switch (p.type) {
+    case 'create_plan': {
+      const conflicts = analyzePrefs(state.prefs).conflicts
+      if (conflicts.length) return no('Deine Ernährungsregeln widersprechen sich – bitte zuerst auflösen')
+      const start = p.start_date ?? today
+      const plan = generatePlan({ profile: state.profile, foods: state.foods, recipes: state.recipes, prefs: state.prefs, startDate: start, days: p.days, seed: 1 })
+      const next: AppState = { ...state, plan, eaten: {}, shopping: { ...state.shopping, checked: [], removed: [] } }
+      return ok('B', next, 'Plan erstellen', [`${p.days} Tag(e) ab ${start}`, `Tagesziel ca. ${Math.round(kcalTarget(state.profile))} kcal (Ernährungs-Engine)`], state.plan ? ['Der bisherige Plan inklusive manueller Änderungen wird ersetzt'] : [])
+    }
+    case 'update_food': {
+      const { food, error } = findFood(state.foods, p.food_name); if (!food) return no(error!)
+      if (!p.name && !p.category) return no('Keine Änderung angegeben')
+      if (!food.custom) return no(`„${food.name}“ stammt aus der Datenbank und kann nicht umbenannt werden`)
+      const name = (p.name ?? food.name).replace(/[<>]/g, '').trim()
+      if (state.foods.some(f => f.id !== food.id && normalize(f.name) === normalize(name))) return no(`„${name}“ existiert bereits`)
+      const upd: Food = { ...food, name, category: (p.category as Food['category'] | undefined) ?? food.category }
+      return ok('B', { ...state, foods: state.foods.map(f => (f.id === food.id ? upd : f)) }, 'Lebensmittel ändern', [`${food.name}${name !== food.name ? ` → ${name}` : ''}`, 'Nährwerte bleiben unverändert (nur der Nutzer ändert sie selbst)'])
+    }
+    case 'save_food': {
+      const f = p.food as Partial<Food>
+      const v = foodInputSchema.safeParse({ name: f.name, category: f.category, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, fiber: f.fiber ?? 0 })
+      if (!v.success) return no(`Nährwerte abgelehnt: ${v.error.issues[0]?.message}`)
+      const full = foodSchema.safeParse(f); if (!full.success) return no(`Lebensmittel ungültig: ${full.error.issues[0]?.message}`)
+      const food = full.data as unknown as Food
+      if (state.foods.some(x => x.id !== food.id && normalize(x.name) === normalize(food.name))) return no(`„${food.name}“ existiert bereits`)
+      const exists = state.foods.some(x => x.id === food.id)
+      return ok('B', { ...state, foods: exists ? state.foods.map(x => (x.id === food.id ? food : x)) : [...state.foods, food] }, exists ? 'Lebensmittel speichern' : 'Lebensmittel hinzufügen', [food.name, `${food.kcal} kcal / 100 g (vom Nutzer angegeben)`])
+    }
+    case 'save_recipe': {
+      const full = recipeSchema.safeParse(p.recipe); if (!full.success) return no(`Rezept ungültig: ${full.error.issues[0]?.message}`)
+      const r = full.data as unknown as Recipe
+      const ctx = buildContext(state.foods, state.recipes, state.prefs)
+      const viol = recipeViolation(r, ctx.foods, state.prefs, ctx.oils); if (viol) return no(`Verstößt gegen deine Regeln: ${viol}`)
+      const exists = state.recipes.some(x => x.id === r.id)
+      return ok('B', { ...state, recipes: exists ? state.recipes.map(x => (x.id === r.id ? r : x)) : [...state.recipes, r] }, exists ? 'Rezept speichern' : 'Rezept anlegen', [r.name])
+    }
+    case 'update_oil_preferences': {
+      const o = { ...state.prefs.oils }
+      for (const k of ['preferred', 'excluded', 'main', 'warm', 'cold'] as const) if (p[k] !== undefined) (o as Record<string, unknown>)[k] = p[k]
+      if (JSON.stringify(o) === JSON.stringify(state.prefs.oils)) return no('Keine Änderung')
+      return ok('A', { ...state, prefs: { ...state.prefs, oils: o } }, 'Öle & Fette', ['Einstellung für Öle und Fette wird angepasst'])
+    }
+    case 'set_custom_rule': {
+      const rules = state.prefs.customRules
+      if (p.op === 'add') {
+        const r = customRuleSchema.safeParse(p.rule); if (!r.success) return no(`Regel ungültig: ${r.error.issues[0]?.message}`)
+        if (rules.some(x => x.id === r.data.id)) return no('Regel existiert bereits')
+        return ok('B', { ...state, prefs: { ...state.prefs, customRules: [...rules, r.data as never] } }, 'Eigene Regel hinzufügen', [r.data.name])
+      }
+      const cur = rules.find(x => x.id === p.id); if (!cur) return no('Regel nicht gefunden')
+      return p.op === 'remove'
+        ? ok('B', { ...state, prefs: { ...state.prefs, customRules: rules.filter(x => x.id !== cur.id) } }, 'Eigene Regel entfernen', [cur.name], ['Entfernen lockert deine Ernährungsregeln'])
+        : ok('B', { ...state, prefs: { ...state.prefs, customRules: rules.map(x => (x.id === cur.id ? { ...x, enabled: !x.enabled } : x)) } }, cur.enabled ? 'Regel ausschalten' : 'Regel einschalten', [cur.name])
+    }
+    case 'set_restriction': {
+      const rest = state.prefs.restrictions.filter(r => r.allergen !== p.allergen)
+      const next = p.severity ? [...rest, { allergen: p.allergen, severity: p.severity }] : rest
+      return ok('B', { ...state, prefs: { ...state.prefs, restrictions: next as never } }, 'Allergie/Unverträglichkeit', [`${p.allergen}: ${p.severity ?? 'entfernt'}`], ['Allergie-Angaben sind Näherungen und keine medizinische Beratung'])
+    }
+    case 'set_strict_traces': return ok('B', { ...state, prefs: { ...state.prefs, strictTraces: p.value } }, 'Spuren-Strenge', [p.value ? 'Spuren werden wie Allergene behandelt' : 'Spuren werden nicht berücksichtigt'])
+    case 'custom_exclusion': {
+      const t = p.term.trim(), list = state.prefs.customExclusions
+      if (p.op === 'add') return list.some(x => normalize(x) === normalize(t)) ? no('Schon vorhanden') : ok('B', { ...state, prefs: { ...state.prefs, customExclusions: [...list, t] } }, 'Eigener Ausschluss', [t])
+      return list.includes(t) ? ok('B', { ...state, prefs: { ...state.prefs, customExclusions: list.filter(x => x !== t) } }, 'Ausschluss entfernen', [t]) : no('Nicht vorhanden')
+    }
+    case 'set_consent': {
+      const ai = { ...state.ai }
+      if (p.key === 'ai') ai.consent = p.value
+      else if (p.key === 'voice') ai.voiceConsent = p.value
+      else ai.share = { ...ai.share, [p.key.slice(6)]: p.value }
+      return ok('A', { ...state, ai }, 'Einwilligung', [`${p.key}: ${p.value ? 'ja' : 'nein'}`])
+    }
+    case 'finish_onboarding': return state.onboarded ? no('Einrichtung ist bereits abgeschlossen') : ok('A', { ...state, onboarded: true }, 'Einrichtung abschließen', [])
+    case 'navigate': return ok('A', state, 'Seite öffnen', [p.page])
+  }
+}
