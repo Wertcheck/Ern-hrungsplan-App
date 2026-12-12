@@ -47,8 +47,11 @@ describe('Beispiel 1: Eier zum Frühstück (wiederkehrende Präferenz)', () => {
     const noPlan = { ...base, plan: null } as AppState
     expect(res({ type: 'ensure_food_in_slot', food_name: 'Eier', slot: 'fruehstueck', scope: 'plan' }, noPlan).kind).toBe('clarify')
   })
-  it('die Regel-Erkennung kennt den Satz nicht (Gemma wird gebraucht) – ohne Modell bleibt es ehrlich bei „nicht verstanden“', () => {
-    expect(parseCommands(EGG, { state: base, today: T } as never).kind).toBe('none')
+  it('auch OHNE Modell: die Regel-Erkennung versteht den Originalsatz → Zeitraum-Rückfrage, dann Engine-Befehle', () => {
+    const r = parseCommands(EGG, { state: base, today: T } as never)
+    expect(r.kind).toBe('clarify'); if (r.kind !== 'clarify') return
+    expect(r.options.length).toBe(2)
+    const ev = evaluateBatch(r.options[0].commands, base, T); expect(ev.ok).toBe(true)
   })
 })
 

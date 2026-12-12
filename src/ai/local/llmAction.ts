@@ -234,7 +234,7 @@ const slug = (s: string) => fold(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g
 const none = ask
 
 /** „Jeden Tag mindestens <Lebensmittel> zum <Slot>“: Plan-Tage ohne passendes Rezept bekommen ein vorhandenes Rezept mit dem Lebensmittel (add_meal je Tag → Vorschau/Bestätigung/Undo über die Engine). Keine Mengen/Nährwerte vom Modell. */
-function ensureFoodInSlot(a: Extract<LlmSingle, { type: 'ensure_food_in_slot' }>, state: AppState, today: string): Resolved {
+export function ensureFoodInSlot(a: Extract<LlmSingle, { type: 'ensure_food_in_slot' }>, state: AppState, today: string): Resolved {
   const plan = state.plan
   if (!plan) return ask('Es gibt noch keinen Plan. Soll ich zuerst einen Plan erstellen?')
   let food = findFood(state.foods, a.food_name).food

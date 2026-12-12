@@ -9,6 +9,7 @@ import { SLOT_LABEL, STYLE_LABEL } from '../domain/types'
 import { alternativesFor, buildContext, targetFor } from '../domain/planner'
 import { kcalTarget, mealMacros } from '../domain/nutrition'
 import { findFood } from './actions'
+import { ensureFoodInSlot } from './local/llmAction'   // zirkulär, aber nur zur Laufzeit in Funktionen genutzt
 
 export type Command = Record<string, unknown> & { type: string }
 export interface Option { label: string; commands: Command[] }
@@ -297,6 +298,12 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
       const name = nm.replace(/^(das|die|den|der|einen|eine|ein)\s+/, '').trim()
       return { kind: 'commands', commands: [{ type: 'update_shopping_list', op, name: titleCase(name) }], notes: [] }
     }
+  }
+
+  // ---- „Jeden Tag zum Frühstück mindestens zwei Eier essen“ → wiederkehrende Mahlzeitenpräferenz (Rückfrage Zeitraum, Vorschau, Undo über die Engine)
+  {
+    const sl = slotOf(c), fd = c.match(/(?:mindestens\s+)?(?:(?:\d+|ein|eine|einen|zwei|drei|vier|funf)\s+)?([a-z]{2,})\s+(?:zu\s+)?(?:essen|haben|einplanen)\b/)?.[1]
+    if (sl && fd && /\b(jeden tag|taglich|jeden morgen|jeden mittag|jeden abend)\b/.test(c) && !/^(etwas|mehr|nichts|das|es|alles)$/.test(fd)) return ensureFoodInSlot({ type: 'ensure_food_in_slot', food_name: fd, slot: sl }, state, today) as NluResult
   }
 
   // ---- Mahlzeiten
