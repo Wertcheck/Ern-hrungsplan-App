@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Btn, Card, Field, InfoTip, Notice, inputCls } from '../../ui/kit'
-import { MODEL, loadSettings, saveSettings, type LocalModelSettings } from './config'
+import { MODEL, activeFile, fileNameForUrl, loadSettings, saveSettings, type LocalModelSettings } from './config'
 import { errorCode, errorText, isLocalModelSupported, plugin, type NativeStatus } from './bridge'
 import { getHost, releaseHost } from './nativeEngine'
 
@@ -18,7 +18,7 @@ export function LocalModelCard() {
   const [token, setToken] = useState('')
   const alive = useRef(true)
 
-  const refresh = useCallback(async () => { try { const r = await plugin().status({ file: MODEL.file }); if (alive.current) setSt(r) } catch (e) { if (alive.current) setMsg({ level: 'error', text: errorText(e) }) } }, [])
+  const refresh = useCallback(async () => { try { const r = await plugin().status({ file: activeFile() }); if (alive.current) setSt(r) } catch (e) { if (alive.current) setMsg({ level: 'error', text: errorText(e) }) } }, [])
   useEffect(() => {
     alive.current = true
     if (!supported) return
@@ -51,7 +51,8 @@ export function LocalModelCard() {
     const url = s.url.trim()
     if (!url.startsWith('https://')) throw Object.assign(new Error('Nur HTTPS-Adressen sind erlaubt.'), { code: 'insecure_url' })
     const t = token.trim()
-    try { await plugin().download({ file: MODEL.file, url, ...(t ? { token: t } : {}), expectedBytes: 0 }) } finally { setToken('') }  // Token nie speichern
+    const file = fileNameForUrl(url); set({ file })  // Endung (.litertlm/.task) bestimmt das Modellformat der Runtime
+    try { await plugin().download({ file, url, ...(t ? { token: t } : {}), expectedBytes: 0 }) } finally { setToken('') }  // Token nie speichern
   }, 'Modell heruntergeladen.')
 
   return (
@@ -90,9 +91,9 @@ export function LocalModelCard() {
       <div className="flex flex-wrap gap-2 mt-2">
         {!present && !downloading && <Btn disabled={busy} onClick={() => void download()}>{st?.partialBytes ? 'Download fortsetzen' : 'Modell herunterladen'}</Btn>}
         {downloading && <Btn variant="ghost" onClick={() => void plugin().cancelDownload()}>Download abbrechen</Btn>}
-        {present && !st?.loaded && <Btn variant="soft" disabled={busy} onClick={() => void run(() => getHost().load(MODEL.file), 'Modell geladen.')}>Jetzt laden</Btn>}
+        {present && !st?.loaded && <Btn variant="soft" disabled={busy} onClick={() => void run(() => getHost().load(activeFile()), 'Modell geladen.')}>Jetzt laden</Btn>}
         {present && st?.loaded && <Btn variant="soft" disabled={busy} onClick={() => void run(() => releaseHost(), 'Modell entladen, Speicher freigegeben.')}>Entladen</Btn>}
-        {present && <Btn variant="danger" disabled={busy || downloading} onClick={() => { if (window.confirm('Modelldatei vom Gerät löschen?')) { set({ enabled: false }); void run(() => plugin().deleteModel({ file: MODEL.file }), 'Modell gelöscht.') } }}>Modell löschen</Btn>}
+        {present && <Btn variant="danger" disabled={busy || downloading} onClick={() => { if (window.confirm('Modelldatei vom Gerät löschen?')) { set({ enabled: false }); void run(() => plugin().deleteModel({ file: activeFile() }), 'Modell gelöscht.') } }}>Modell löschen</Btn>}
       </div>
 
       <details className="mt-4">

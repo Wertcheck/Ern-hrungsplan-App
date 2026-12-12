@@ -14,7 +14,7 @@ import { HostError, type ChatMessage } from '../local/host'
 import { buildSystemPrompt, parseModelOutput, resolveLlmAction, type LlmAction } from '../local/llmAction'
 import { findNumbers, fold } from '../nlu'
 import { toOutcome } from '../local/runner'
-import { MODEL, loadSettings, modelHealth } from './config'
+import { activeFile, loadSettings, modelHealth } from './config'
 import { errorCode, errorText, isLocalModelSupported, plugin } from './bridge'
 import { getHost } from './nativeEngine'
 
@@ -58,12 +58,12 @@ export function numbersGrounded(a: LlmAction, text: string): boolean {
 
 async function ensureLoaded(): Promise<void> {
   const host = getHost()
-  if (host.state === 'idle' || host.state === 'disposed') await host.load(MODEL.file)
+  if (host.state === 'idle' || host.state === 'disposed') await host.load(activeFile())
 }
 
 /** Antwort → NluResult. Aktionen immer mit Bestätigung. */
 export async function interpretLocal(text: string, state: AppState, today: string, signal?: AbortSignal): Promise<IntentResult> {
-  await ensureLoaded()
+  try { await ensureLoaded() } catch (e) { noteLocalRuntimeError(e); throw e }
   const host = getHost()
   const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt() }, { role: 'user', content: text }]
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -92,7 +92,7 @@ export class LocalModelIntentProvider implements IntentProvider {
   readonly sendsDataOffDevice = false
   async isAvailable(): Promise<boolean> {
     if (!isLocalModelSupported() || !loadSettings().enabled) return false
-    try { return modelHealth(await plugin().status({ file: MODEL.file })) === 'ok' } catch { return false }
+    try { return modelHealth(await plugin().status({ file: activeFile() })) === 'ok' } catch { return false }
   }
   interpret(req: IntentRequest): Promise<IntentResult> { return interpretLocal(req.text, req.state, req.today, req.signal) }
 }
@@ -116,20 +116,35 @@ export async function localModelUnavailableReason(): Promise<string | null> {
   if (!isLocalModelSupported()) return 'Die lokale KI läuft nur in der Android-App.'
   if (!loadSettings().enabled) return 'Die lokale KI (Gemma 3 1B) ist ausgeschaltet. Einstellungen › Lokale KI: Modell herunterladen und einschalten.'
   try {
-    const h = modelHealth(await plugin().status({ file: MODEL.file }))
+    const h = modelHealth(await plugin().status({ file: activeFile() }))
     if (h === 'missing') return 'Das Gemma-Modell ist noch nicht heruntergeladen. Einstellungen › Lokale KI › Modell herunterladen.'
     if (h === 'incomplete') return 'Der Modell-Download ist unvollständig. Einstellungen › Lokale KI › Download fortsetzen.'
     if (h === 'suspect') return 'Die Modelldatei ist zu klein und wahrscheinlich beschädigt. Einstellungen › Lokale KI › Löschen und neu laden.'
     return null
   } catch (e) { return `Lokale KI nicht erreichbar: ${errorText(e)}` }
 }
+/** Letzter Laufzeitfehler des lokalen Modells (Start/Inferenz) – macht „Modell nicht verfügbar“ ehrlich sichtbar. */
+let lastRuntimeError: string | null = null
+export const noteLocalRuntimeError = (e: unknown): void => { lastRuntimeError = errorText(e).slice(0, 300) }
+export const clearLocalRuntimeError = (): void => { lastRuntimeError = null }
+
+export type LocalLlmKind = 'active' | 'fallback' | 'unavailable'
+export interface LocalLlmState { kind: LocalLlmKind; label: string; reason: string }
+/** Dreistufiger Status: Lokales LLM aktiv / Regelbasierter Fallback (kein LLM-Betrieb möglich, z. B. Web) / Modell nicht verfügbar (Android, aber Datei fehlt/aus/Fehler). */
+export async function localLlmState(): Promise<LocalLlmState> {
+  if (!isLocalModelSupported()) return { kind: 'fallback', label: 'Regelbasierter Fallback', reason: 'Das lokale Sprachmodell läuft nur in der Android-App; hier antwortet die regelbasierte Erkennung (kein LLM).' }
+  const why = await localModelUnavailableReason()
+  if (why) return { kind: 'unavailable', label: 'Modell nicht verfügbar', reason: why }
+  if (lastRuntimeError) return { kind: 'unavailable', label: 'Modell nicht verfügbar', reason: `Das Modell konnte nicht gestartet werden: ${lastRuntimeError}` }
+  return { kind: 'active', label: 'Lokales LLM aktiv', reason: 'Gemma 3 1B läuft auf dem Gerät (Start bei der ersten Anfrage); einfache Befehle erkennt zuerst die Regel-Erkennung.' }
+}
 export async function localModelReady(): Promise<boolean> { return new LocalModelIntentProvider().isAvailable() }
 
 /** Freies Gespräch mit dem lokalen Modell. Wirft bei Fehlern (der Aufrufer fällt auf den regelbasierten Berater zurück). */
 export async function chatLocal(history: { role: 'user' | 'assistant'; content: string }[], signal?: AbortSignal): Promise<string> {
-  await ensureLoaded()
+  try { await ensureLoaded() } catch (e) { noteLocalRuntimeError(e); throw e }
   const msgs: ChatMessage[] = [{ role: 'system', content: CHAT_SYSTEM }, ...history.slice(-6).map(m => ({ role: m.role, content: m.content.slice(0, 600) }))]
-  try { return guardChatText((await getHost().run(msgs, { maxTokens: 220, signal })).text).text }
-  catch (e) { throw new Error(e instanceof HostError ? e.message : errorText(e)) }
+  try { const r = guardChatText((await getHost().run(msgs, { maxTokens: 220, signal })).text).text; clearLocalRuntimeError(); return r }
+  catch (e) { noteLocalRuntimeError(e); throw new Error(e instanceof HostError ? e.message : errorText(e)) }
 }
 export { errorCode }

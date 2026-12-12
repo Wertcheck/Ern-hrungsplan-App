@@ -39,7 +39,7 @@ afterEach(() => { __setPluginForTests(null); resetHostForTests() })
 
 describe('Modelldatei: fehlend, unvollständig, beschädigt', () => {
   it('Dateiname ist die vorgegebene SM8550-Variante', () => {
-    expect(MODEL.file).toBe('Gemma3-1B-IT_q4_ekv1280_sm8550.litertlm')
+    expect(MODEL.file).toBe('Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm')
     expect(MODEL.defaultUrl.endsWith('/' + MODEL.file)).toBe(true)
   })
   it('modelHealth unterscheidet fehlend / unvollständig / verdächtig klein / ok', () => {

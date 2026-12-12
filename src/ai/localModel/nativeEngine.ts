@@ -3,7 +3,7 @@
  * Der Host sorgt für „nie zwei Läufe gleichzeitig“, Zeitlimit, Abbruch und kontrollierte Wiederherstellung nach Fehlern.
  */
 import { LlmEngineHost, type ChatMessage, type ChatOptions, type ChatStats, type LlmEngine } from '../local/host'
-import { MODEL, loadSettings } from './config'
+import { activeFile, loadSettings } from './config'
 import { errorCode, plugin } from './bridge'
 
 export class NativeLlmEngine implements LlmEngine {
@@ -18,7 +18,7 @@ export class NativeLlmEngine implements LlmEngine {
       catch (e) {
         // Das Plugin gibt das Modell nach Inaktivität selbst frei → bei „not_loaded“ einmal nachladen und wiederholen
         if (errorCode(e) !== 'not_loaded') throw e
-        await plugin().load({ file: MODEL.file, idleSeconds: loadSettings().idleSeconds })
+        await plugin().load({ file: activeFile(), idleSeconds: loadSettings().idleSeconds })
         r = await gen()
       }
       return { text: r.text, stats: { ttftMs: null, totalMs: r.ms ?? Date.now() - t0, prefillTps: null, decodeTps: null, completionTokens: null } }
@@ -26,7 +26,7 @@ export class NativeLlmEngine implements LlmEngine {
   }
   async resetChat() { /* jede Anfrage startet eine frische Konversation im Plugin */ }
   interrupt() { void plugin().cancelGenerate().catch(() => undefined) }
-  async unload() { await plugin().unload({ file: MODEL.file }) }
+  async unload() { await plugin().unload({ file: activeFile() }) }
 }
 
 let host: LlmEngineHost | null = null
@@ -34,11 +34,11 @@ let host: LlmEngineHost | null = null
 export function getHost(): LlmEngineHost {
   host ??= new LlmEngineHost(async () => {
     const s = loadSettings()
-    await plugin().load({ file: MODEL.file, idleSeconds: s.idleSeconds })
+    await plugin().load({ file: activeFile(), idleSeconds: s.idleSeconds })
     return new NativeLlmEngine()
   }, { timeoutMs: 100_000 })
   return host
 }
 export function resetHostForTests() { host = null }
 /** Entlädt das Modell und verwirft den Host (ein beendeter Host wäre dauerhaft unbrauchbar); der nächste Zugriff erzeugt einen frischen. */
-export async function releaseHost(): Promise<void> { const h = host; host = null; if (h) await h.dispose().catch(() => undefined); await plugin().unload({ file: MODEL.file }) }
+export async function releaseHost(): Promise<void> { const h = host; host = null; if (h) await h.dispose().catch(() => undefined); await plugin().unload({ file: activeFile() }) }

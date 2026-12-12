@@ -3,6 +3,7 @@ import { useStore } from '../store'
 import { Btn, Notice, Sheet, cx } from '../ui/kit'
 import { Icon, type IconName } from '../ui/Icon'
 import { useAi } from './AiProvider'
+import { localLlmState, type LocalLlmState } from './localModel/provider'
 import { validateProposal } from './actions'
 import type { ChatAction, ChatMessage } from '../domain/types'
 import { useVoiceInput } from '../speech/useVoiceInput'
@@ -91,6 +92,9 @@ export function ChatPanel() {
   const voice = useVoiceInput()
   const [showStatus, setShowStatus] = useState(false)
   const cloud = ai.mode === 'cloud', kind = ai.aiMode.kind
+  const [llm, setLlm] = useState<LocalLlmState | null>(null)
+  const nMsgs = state.ai.chat.length
+  useEffect(() => { let on = true; void localLlmState().then(r => { if (on) setLlm(r) }).catch(() => undefined); return () => { on = false } }, [nMsgs, showStatus, ai.busy])
   const provider = ai.status?.provider
   const preview = showData ? ai.previewContext(input || 'Plan Mahlzeit tausch Rezept') : null
   return (
@@ -106,6 +110,7 @@ export function ChatPanel() {
             <span>{cloud ? `Cloud · ${PROVIDER_LABEL[provider ?? ''] ?? provider}` : ai.aiMode.label}</span>
             <Icon name="chevronDown" size={14} className={showStatus ? 'rotate-180 transition shrink-0' : 'transition shrink-0'} />
           </button>
+          {!cloud && llm && <p data-testid="local-llm" data-kind={llm.kind} className={cx('text-[12px] leading-tight pl-3.5', llm.kind === 'active' ? 'text-forest font-medium' : 'text-muted')}>{llm.label}</p>}
         </div>
         {ai.undoLabel && <button className="h-10 w-10 grid place-items-center rounded-full text-forest hover:bg-moss/60" data-testid="undo-btn" aria-label="Rückgängig" title={ai.undoLabel} onClick={() => ai.undoChange()}><Icon name="undo" size={20} /></button>}
         <button className="h-10 w-10 grid place-items-center rounded-full text-forest hover:bg-moss/60" aria-label="Daten" title="Welche Daten gesendet werden" onClick={() => setShowData(true)}><Icon name="info" size={20} /></button>
@@ -119,7 +124,7 @@ export function ChatPanel() {
             : kind === 'error'
               ? <><p className="text-danger"><b>Cloud-KI nicht verfügbar:</b> {ai.modeReason}.</p>
                 <p className="text-muted">Du hast die KI-Nutzung freigegeben, aber der Anbieter ist nicht erreichbar oder nicht fertig eingerichtet. Bis dahin antwortet der lokale Berater (ohne KI, ohne Datenübertragung) mit seiner Ernährungs-Engine.</p></>
-              : <><p><b>Lokaler Berater (ohne KI).</b> {ai.modeReason ? `${ai.modeReason}.` : 'Es werden keine Nutzerdaten übertragen.'} Nur die Statusabfrage beim Server (ohne Nutzerdaten) ist möglich.</p>
+              : <><p><b>{llm ? llm.label : 'Lokaler Berater'}.</b> {llm ? `${llm.reason} ` : ''}{ai.modeReason ? `${ai.modeReason}.` : 'Es werden keine Nutzerdaten übertragen.'} Nur die Statusabfrage beim Server (ohne Nutzerdaten) ist möglich.</p>
               <p className="text-muted">Einfache Fragen und Befehle beantwortet die App weiterhin lokal mit ihrer Ernährungs-Engine; Änderungen laufen wie immer über die Engine mit Änderungsprotokoll und Rückgängig.</p></>}
           <button className="text-forest underline min-h-10" onClick={() => { ai.setOpen(false); location.hash = '#/einstellungen/server' }}>KI &amp; Server einstellen</button>
         </div>
