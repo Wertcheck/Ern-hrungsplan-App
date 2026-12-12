@@ -90,3 +90,21 @@ Befunde, behoben und getestet bzw. kompiliert: „Entladen“ machte die lokale 
 **Umsetzung 0.12.2-test:** `ModelDiagnosis.headerParts` liest aus den ersten 1 MB des Dateikopfs nur Bezeichner von Modellteilen/Backends (z. B. `tf_lite_prefill_decode`, `tokenizer`, `backend_constraint`, `npu`, `sm8550`; keine Inhalte) und zeigt sie in der Fehlermeldung („Dateiteile …“). Meldung gekürzt und nicht mehr abgeschnitten. Tests: 23 JVM-Tests (11 Diagnose inkl. Kopfbezeichner, 11 Download, 1 Beispiel). Gerät: nicht geprüft.
 
 **Nächster Schritt mit der Meldung:** Zeigt „Dateiteile“ nur NPU-/sm8550-Teile (kein CPU/GPU-Prefill/Decode), ist die Datei NPU-only → eine CPU-fähige `.litertlm` (unter „Erweitert“ per HTTPS-Adresse) verwenden. Fehlt dagegen `tokenizer`/`metadata`, ist der Download unvollständig/falsch.
+
+### Gerätebefund 3 (S23 Ultra, 0.12.2-test): Ursache eingegrenzt (0.12.3-test)
+
+**Beleg vom Gerät (Screenshot):** Kontext 1280; Dateiteile `tf_lite_prefill_decode`, `tf_lite_aux`, `tf_lite_embedder`, `npu`, `constra…` (Zeile war rechts abgeschnitten – Umbruch behoben, bis 24 Bezeichner).
+
+**Beleg aus dem LiteRT-LM-Quellcode (Stand 2026-12-11):**
+- `tf_lite_aux` wird als NPU-Zusatzmodell klassifiziert (`schema/model_info/model_info.cc`, `SectionKind::kNpuAux`) und schaltet in den Metadaten „NPU“ ein – daher die Anzeige „CPU/GPU/NPU“.
+- `litert_compiled_model_executor_utils.cc`: „AOT NPU models carry a non-empty TF_LITE_AUX“; Modelle ohne `TF_LITE_AUX` sind die generischen CPU/GPU-Modelle.
+- `llm_litert_compiled_model_executor_factory.cc`: Der NPU-Pfad braucht `TF_LITE_AUX` und `Backend.NPU(nativeLibraryDir)` mit herstellerspezifischen Bibliotheken.
+
+**Schluss (belegt durch Gerät + Quellcode):** Die Datei `Gemma3-1B-IT_q4_ekv1280_sm8550.litertlm` ist ein vorab für die Qualcomm-NPU (SM8550) kompiliertes AOT-Modell. Die App startet nur CPU/GPU (`Backend.CPU/GPU`), beides scheitert mit `NOT_FOUND`. Für den NPU-Pfad fehlen im APK die Qualcomm-Laufzeitbibliotheken; NPU wird deshalb nicht aktiviert (Vorgabe: nur bei nachweislicher Kompatibilität, keine automatische Wahl nicht unterstützter Backends).
+**Nicht belegt:** welcher einzelne Teil die native Meldung auslöst, und ob eine bestimmte generische Datei (z. B. `gemma3-1b-it-int4.litertlm`, im LiteRT-LM-Repository als Testdatei genannt; Name im Hugging-Face-Repository unverifiziert, Zugriff aus der Cloud gesperrt) auf dem S23 läuft.
+
+**Umsetzung 0.12.3-test:** `ModelProbe.aotNpu` (aus `tf_lite_aux`); bei `NOT_FOUND` zeigt die App eine eindeutige Meldung („vorab für die NPU kompiliertes Modell … CPU/GPU-fähige .litertlm verwenden“). Download und Initialisierung bleiben getrennt, die Datei wird nicht gelöscht. 24 JVM-Tests (12 Diagnose, 11 Download, 1 Beispiel). Gerät: nicht geprüft.
+
+**RAM/Stabilität:** Vor dem Laden wird `freier RAM ≥ Dateigröße + 700 MB` geprüft (sonst kontrollierter Abbruch `no_memory`); OutOfMemoryError und native Fehler werden abgefangen; Entladen nach Inaktivität (Standard 300 s, `idleSeconds`). Gerätemessung steht aus (S23 zeigte 2,0 GB von 6,9 GB frei).
+
+**Nächster Schritt (Nutzer):** Eine CPU/GPU-fähige Gemma-3-1B-`.litertlm`-Datei von Hugging Face (litert-community/Gemma3-1B-IT; Datei **ohne** `_sm8550`-Zusatz) per HTTPS-Adresse unter „Erweitert“ laden. Der Dateiname der App bleibt dabei unverändert; die vorhandene NPU-Datei wird dabei überschrieben, sonst bleibt sie unangetastet.

@@ -18,6 +18,9 @@ data class ModelProbe(
     /** Bezeichner der im Dateikopf (erste MB) gefundenen Modellteile, z. B. tf_lite_prefill_decode, Tokenizer, Backend-Angaben. */
     val parts: List<String> = emptyList(),
 ) {
+    /** `tf_lite_aux` ist laut LiteRT-LM-Quellcode das Kennzeichen eines vorab für die NPU kompilierten (AOT-)Modells. */
+    val aotNpu: Boolean get() = parts.any { it == "tf_lite_aux" }
+
     fun summary(): String = if (!readable) "Metadaten nicht lesbar${probeError?.let { " ($it)" } ?: ""}"
     else listOfNotNull(
         modelType?.let { "Typ $it" },
@@ -26,7 +29,7 @@ data class ModelProbe(
         npuBrand?.takeIf { it != "UNKNOWN" }?.let { "NPU $it" },
         minRuntime?.takeIf { it.isNotBlank() }?.let { "min. Runtime $it" },
         maxContext?.takeIf { it > 0 }?.let { "Kontext $it" },
-        parts.takeIf { it.isNotEmpty() }?.let { "Dateiteile " + it.joinToString(",") },
+        parts.takeIf { it.isNotEmpty() }?.let { "Dateiteile " + it.joinToString(", ") },
     ).joinToString(", ")
 }
 
@@ -40,7 +43,7 @@ object ModelDiagnosis {
     private val PART = Regex("(?i)(tf_?lite[a-z_0-9]*|tokenizer[a-z_0-9]*|[a-z_]*metadata[a-z_]*|prefill[a-z_0-9]*|decode[a-z_0-9]*|embedder[a-z_0-9]*|[a-z_]*weights|npu|cpu|gpu|qualcomm|sm\\d{4}|[a-z_]*constraint[a-z_]*)")
 
     /** Liest druckbare ASCII-Folgen (>= 3 Zeichen) aus dem Dateikopf und behält nur Modellteil-/Backend-Bezeichner (ohne Inhalte). */
-    fun headerParts(head: ByteArray, max: Int = 14): List<String> {
+    fun headerParts(head: ByteArray, max: Int = 24): List<String> {
         val out = LinkedHashSet<String>(); val sb = StringBuilder()
         fun flush() { if (sb.length >= 3) PART.findAll(sb).forEach { m -> if (m.value.length in 3..32) out.add(m.value.lowercase()) }; sb.setLength(0) }
         for (b in head) { val c = b.toInt() and 0xFF; if (c in 0x20..0x7E) sb.append(c.toChar()) else flush() }
@@ -64,6 +67,9 @@ object ModelDiagnosis {
     fun friendly(raw: String?, p: ModelProbe, tried: List<String>): String {
         val r = (raw ?: "").replace(Regex("\\s+"), " ").trim()
         val head = when {
+            r.contains("NOT_FOUND", ignoreCase = true) && p.aotNpu ->
+                "Diese Datei ist ein vorab für die NPU kompiliertes Modell (enthält tf_lite_aux${p.soc?.takeIf { it.isNotBlank() }?.let { ", SoC $it" } ?: ""}) und startet auf ${tried.joinToString("/")} nicht. " +
+                    "NPU-Betrieb ist in dieser App nicht aktiviert (Qualcomm-Bibliotheken fehlen). Bitte eine CPU/GPU-fähige .litertlm-Datei verwenden."
             r.contains("NOT_FOUND", ignoreCase = true) ->
                 "Modelldatei und Runtime passen nicht zusammen: Engine nicht erstellbar (${tried.joinToString("/")}), ein Modellteil fehlt."
             r.contains("out of memory", ignoreCase = true) || r.contains("OutOfMemory") -> "Nicht genug Arbeitsspeicher zum Laden des Modells."

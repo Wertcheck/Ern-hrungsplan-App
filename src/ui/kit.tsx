@@ -117,7 +117,7 @@ export function PageTitle({ title, sub, right }: { title: string; sub?: string; 
 
 export function Notice({ level, children }: { level: 'error' | 'warn' | 'info'; children: ReactNode }) {
   const t = { error: 'bg-danger/10 border-danger/40 text-danger', warn: 'bg-[#fbeedd] border-warn/40 text-warn', info: 'bg-moss/60 border-olive/40 text-forest-dark' }[level]
-  return <div role={level === 'error' ? 'alert' : undefined} className={cx('rounded-2xl border px-4 py-3 text-sm', t)}>{children}</div>
+  return <div role={level === 'error' ? 'alert' : undefined} className={cx('rounded-2xl border px-4 py-3 text-sm break-words', t)}>{children}</div>
 }
 
 export const fmt = (n: number, d = 0) => n.toLocaleString('de-DE', { maximumFractionDigits: d, minimumFractionDigits: d })

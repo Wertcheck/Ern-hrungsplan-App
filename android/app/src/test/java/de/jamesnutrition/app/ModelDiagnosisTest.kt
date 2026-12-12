@@ -41,6 +41,13 @@ class ModelDiagnosisTest {
     }
     @Test fun header_parts_are_bounded() { assertTrue(ModelDiagnosis.headerParts(("tf_lite_a\u0000".repeat(100)).toByteArray(), 5).size <= 5) }
     @Test fun summary_includes_parts() { assertTrue(cpuGpu.copy(parts = listOf("tf_lite_prefill_decode")).summary().contains("Dateiteile tf_lite_prefill_decode")) }
+    @Test fun aot_npu_file_gets_specific_diagnosis() {
+        val p = npuOnly.copy(backends = listOf("CPU", "GPU", "NPU"), parts = listOf("tf_lite_prefill_decode", "tf_lite_aux", "tf_lite_embedder", "npu"))
+        assertTrue(p.aotNpu)
+        val m = ModelDiagnosis.friendly("Failed to create engine: NOT_FOUND", p, listOf("CPU", "GPU"))
+        assertTrue(m.startsWith("Diese Datei ist ein vorab für die NPU kompiliertes Modell") && m.contains("CPU/GPU-fähige"))
+        assertTrue(!ModelProbe(true, parts = listOf("tf_lite_prefill_decode")).aotNpu)
+    }
     @Test fun oom_and_corruption_are_distinguished() {
         assertTrue(ModelDiagnosis.friendly("java.lang.OutOfMemoryError", cpuGpu, listOf("CPU")).startsWith("Nicht genug Arbeitsspeicher"))
         assertTrue(ModelDiagnosis.friendly("INVALID_ARGUMENT: bad", cpuGpu, listOf("CPU")).startsWith("Die Modelldatei ist beschädigt"))
