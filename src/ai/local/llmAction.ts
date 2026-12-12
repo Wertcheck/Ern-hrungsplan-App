@@ -241,7 +241,7 @@ export function setSlotFoods(a: Extract<LlmSingle, { type: 'set_slot_foods' }>, 
   if (!plan) return ask('Es gibt noch keinen Plan. Soll ich zuerst einen Plan erstellen?')
   const items = a.items.map(i => { const f = findFood(state.foods, i.food_name).food ?? alias(state, i.food_name); return { ...i, food_name: f?.name ?? i.food_name, found: !!f } })
   const miss = items.find(i => !i.found)
-  if (miss) return ask(`„${miss.food_name}“ finde ich nicht (eindeutig) in deiner Lebensmittelliste. Wie heißt es dort genau?`)
+  if (miss) return missingFood(state, miss.food_name)
   const cmd = (scope: 'week' | 'plan'): Cmd => {
     const last = scope === 'week' ? addDays(today, 6) : '9999-12-31'
     return { type: 'set_slot_foods', slot: a.slot, items: items.map(i => ({ food_name: i.food_name, ...(i.grams !== undefined ? { grams: i.grams } : {}), ...(i.count !== undefined ? { count: i.count } : {}) })), dates: plan.days.filter(d => d.date >= today && d.date <= last).map(d => d.date) }
@@ -251,24 +251,31 @@ export function setSlotFoods(a: Extract<LlmSingle, { type: 'set_slot_foods' }>, 
   if (!(w.dates as string[]).length) return ask('Im Plan gibt es keine kommenden Tage. Soll ich den Plan verlängern?')
   return { kind: 'clarify', question: `Für welchen Zeitraum soll das ${SLOT_LABEL[a.slot]} gelten?`, options: [{ label: `Nächste 7 Tage (${(w.dates as string[]).length} Tage)`, commands: [w] }, { label: `Ganzer Plan (${(p.dates as string[]).length} Tage)`, commands: [p] }], notes: [] }
 }
-/** Alltagswort („Eier“) → Lebensmittel mit passendem Wortende („Hühnerei“); nur bei genau einem Treffer. */
+/** Alltagswort → Lebensmittel nur bei ganzem Wort oder bekanntem Synonym (kein Suffix-Raten: „Milch“ ≠ „Kokosmilch“). */
+const SYN: Record<string, string> = { ei: 'hühnerei', eier: 'hühnerei', hack: 'hackfleisch', hähnchen: 'hähnchenbrust', hahnchen: 'hähnchenbrust' }
 function alias(state: AppState, name: string) {
-  const q = fold(name), stems = [...new Set([q, q.replace(/(er|en|e|n|s)$/, '')])].filter(x => x.length >= 2)
-  const hits = state.foods.filter(x => fold(x.name).split(/[^a-z0-9]+/).some(w => stems.some(st => w === st || w.endsWith(st))))
-  return hits.length === 1 ? hits[0] : undefined
+  const q = fold(name), want = fold(SYN[q] ?? SYN[name.toLowerCase()] ?? q)
+  const hits = state.foods.filter(x => fold(x.name).split(/[^a-z0-9]+/).some(w => w === want || w === q))
+  if (hits.length === 1) return hits[0]
+  // Zusammensetzung „Hackfleisch“ → „Rinderhackfleisch“: nur bei eindeutigem Wortende, längerem Suchwort und kein Oberbegriff
+  if (q.length >= 6 && !/^(fleisch|fisch|milch|kaese|käse|obst|gemuese|gemüse|brot|oel|öl|saft|wurst|nuss|nuesse|salat|suppe|getraenk)$/.test(q)) {
+    const ends = state.foods.filter(x => fold(x.name).split(/[^a-z0-9]+/).some(w => w.endsWith(q)))
+    if (ends.length === 1) return ends[0]
+  }
+  return undefined
 }
+/** Ähnliche Lebensmittel für eine Rückfrage statt stiller Zuordnung. */
+function similar(state: AppState, name: string): string[] {
+  const q = fold(name).replace(/(er|en|e|n|s)$/, '')
+  return q.length < 3 ? [] : state.foods.filter(x => fold(x.name).includes(q)).slice(0, 4).map(x => x.name)
+}
+const missingFood = (state: AppState, name: string): Resolved => { const c = similar(state, name); return ask(`„${name}“ finde ich nicht eindeutig in deiner Lebensmittelliste.${c.length ? ` Meinst du: ${c.join(', ')}?` : ''} Bitte nenne den genauen Namen.`) }
 
 export function ensureFoodInSlot(a: Extract<LlmSingle, { type: 'ensure_food_in_slot' }>, state: AppState, today: string): Resolved {
   const plan = state.plan
   if (!plan) return ask('Es gibt noch keinen Plan. Soll ich zuerst einen Plan erstellen?')
-  let food = findFood(state.foods, a.food_name).food
-  if (!food) {   // Alltagswort („Eier“) → Wortende/Plural-Stamm („Hühnerei“); nur bei genau einem Treffer
-    const q = fold(a.food_name), stems = [...new Set([q, q.replace(/(er|en|e|n|s)$/, '')])].filter(x => x.length >= 2)
-    const hits = state.foods.filter(x => fold(x.name).split(/[^a-z0-9]+/).some(w => stems.some(st => w === st || w.endsWith(st))))
-    if (hits.length === 1) food = hits[0]
-    else if (hits.length > 1) return ask(`Welches Lebensmittel ist „${a.food_name}“ gemeint: ${hits.slice(0, 4).map(x => x.name).join(', ')}? Bitte nenne den genauen Namen.`)
-    else return ask(`„${a.food_name}“ finde ich nicht in deiner Lebensmittelliste. Wie heißt es dort genau?`)
-  }
+  const food = findFood(state.foods, a.food_name).food ?? alias(state, a.food_name)
+  if (!food) return missingFood(state, a.food_name)
   const foodName = food.name, foodId = food.id
   const build = (scope: 'week' | 'plan', pickFirst = false): Resolved => {
     const last = scope === 'week' ? addDays(today, 6) : '9999-12-31'

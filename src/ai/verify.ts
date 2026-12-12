@@ -3,6 +3,7 @@
  * der Befehle tatsächlich enthält (Plan ausgelesen, nicht nur Engine-Rückgabe vertraut). Reine Funktion.
  */
 import type { AppState } from '../domain/types'
+import { findFood } from './actions'
 
 type Cmd = Record<string, unknown> & { type?: string }
 const day = (s: AppState, d: unknown) => s.plan?.days.find(x => x.date === d)
@@ -31,11 +32,13 @@ export function verifyApplied(commands: unknown[], after: AppState): string | nu
         break
       }
       case 'set_slot_foods': {
-        const dates = (c.dates as string[]) ?? []
-        const ids = new Set((c.items as { food_name: string }[]).map(i => i.food_name.toLowerCase()))
-        for (const dt of dates) {
-          const d = day(after, dt)
-          const ok = d?.meals.some(m => m.slot === c.slot && after.recipes.find(r => r.id === m.recipeId)?.id.startsWith('custom-slot-') && ids.size > 0)
+        const want = ((c.items as { food_name: string; grams?: number }[]) ?? []).map(i => findFood(after.foods, i.food_name).food?.id)
+        for (const dt of (c.dates as string[]) ?? []) {
+          const ok = day(after, dt)?.meals.some(m => {
+            if (m.slot !== c.slot) return false
+            const r = after.recipes.find(x => x.id === m.recipeId)
+            return !!r && r.id.startsWith('custom-slot-') && r.ingredients.length === want.length && want.every(id => id && r.ingredients.some(i => i.foodId === id))
+          })
           if (!ok) return `Am ${dt} fehlt die gewünschte Mahlzeit nach dem Speichern im Plan.`
         }
         break

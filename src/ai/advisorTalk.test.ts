@@ -66,3 +66,31 @@ describe('Persistenz: Schreiben + erneutes Auslesen', () => {
   it('Speicher verwirft still (setItem ohne Wirkung) → false', () => { const kv = mk(); kv.setItem = () => undefined; expect(saveAndVerify(kv, base)).toBe(false) })
   it('veralteter Inhalt wird beim Auslesen erkannt → false', () => { const kv = mk(); kv.setItem = (k, v) => { kv.m.set(k, v.replace(/"changeLog":\[/, '"changeLog":[{"x":1},')) }; expect(saveAndVerify(kv, base)).toBe(false) })
 })
+
+describe('QA-Befunde (unabhängiger Review) – Regressionen', () => {
+  const nlu = (t: string) => parseCommands(t, { state: base, today: T } as never)
+  it('Zutat ohne Menge wird nicht stillschweigend verworfen → Rückfrage', () => {
+    const r = nlu('Ich möchte zum Frühstück immer 2 Eier und Haferflocken essen'); expect(r.kind).toBe('clarify')
+    expect(JSON.stringify(r)).toMatch(/Wie viel/)
+  })
+  it('Negation und Fragen lösen keine Planänderung aus', () => {
+    for (const t of ['Ich möchte zum Frühstück immer 2 Eier und 200 g Hackfleisch nicht essen', 'Darf ich zum Frühstück immer 2 Eier essen?', 'Soll ich zum Frühstück immer 2 Eier essen?']) expect(JSON.stringify(nlu(t))).not.toMatch(/set_slot_foods|Zeitraum/)
+  })
+  it('keine Suffix-Zuordnung: „Fleisch“/„Milch“ werden nicht still zu anderen Lebensmitteln', () => {
+    const r = nlu('Ich möchte zum Frühstück immer 100 g Fleisch essen'); expect(JSON.stringify(r)).not.toMatch(/set_slot_foods/); expect(r.kind).toBe('clarify')
+  })
+  it('Zähl-/Zeitwörter sind keine Lebensmittel', () => { for (const t of ['Ich möchte zum Frühstück immer 2 mal essen', 'Ich möchte zum Frühstück immer 3 Stunden vorher essen']) expect(JSON.stringify(nlu(t))).not.toMatch(/finde ich nicht|set_slot_foods/) })
+  it('„1 Ei“ wird erkannt', () => { expect(JSON.stringify(nlu('Ich möchte zum Frühstück immer 1 Ei essen'))).toMatch(/Zeitraum|set_slot_foods/) })
+  it('andere Befehle im selben Satz werden nicht verschluckt', () => { expect(JSON.stringify(nlu('Setze Milch auf die Einkaufsliste, ich möchte immer zum Frühstück 2 Eier essen'))).toMatch(/update_shopping_list/) })
+  it('Floskel + Auftrag wird NICHT als Smalltalk beantwortet', () => {
+    for (const t of ['Guten Tag Plan erstellen', 'Hallo keto', 'Danke das war falsch', 'Alles klar', 'Was machst du heute Abend', 'Was kannst du mit Eiern machen', 'Bis später Plan löschen']) expect(talkKind(t), t).toBeNull()
+    for (const t of ['Hallo James', 'Guten Morgen zusammen', 'Was kannst du?']) expect(talkKind(t), t).not.toBeNull()
+  })
+  it('verifyApplied erkennt ein falsches Rezept bei set_slot_foods', () => {
+    const d = base.plan!.days.filter(x => x.date >= T).map(x => x.date)
+    const mk = (food: string) => [{ type: 'set_slot_foods', slot: 'fruehstueck', items: [{ food_name: food, grams: 100 }], dates: d }]
+    const c = commit(mk('Hühnerei'), base, 'user', T); if (!c.ok) throw new Error(c.reason)
+    expect(verifyApplied(mk('Hühnerei'), c.state)).toBeNull()
+    expect(verifyApplied(mk('Banane'), c.state)).toMatch(/fehlt/)
+  })
+})

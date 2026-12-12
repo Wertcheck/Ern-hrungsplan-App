@@ -18,12 +18,13 @@ export type TalkKind = 'greeting' | 'farewell' | 'thanks' | 'how' | 'who' | 'can
 export function talkKind(text: string): TalkKind | null {
   const t = fold(text)
   if (!t || t.split(' ').length > 9) return null
-  if (/^(was kannst du (fuer mich )?(planen|einplanen)|was kann ich (mit dir )?(alles )?planen)\b/.test(t)) return 'plan_can'
-  if (/^(was kannst du|wobei kannst du (mir )?helfen|wie kannst du mir helfen|was kann ich dich fragen|was machst du)\b/.test(t)) return 'can'
+  if (/^(was kannst du (fuer mich )?(alles )?(planen|einplanen)|was kann ich (mit dir )?(alles )?planen)$/.test(t)) return 'plan_can'
+  if (/^(was kannst du( fuer mich)?( alles)?( tun| machen)?|wobei kannst du (mir )?helfen|wie kannst du mir helfen|was kann ich dich fragen|was machst du( so)?)$/.test(t)) return 'can'
   if (/^(wer bist du|was bist du|wie heisst du|stell dich vor)\b/.test(t)) return 'who'
-  if (/^(wie geht es dir|wie gehts|wie gehts dir|alles klar)\b/.test(t)) return 'how'
+  if (/^(wie geht es dir|wie gehts|wie gehts dir)\b/.test(t)) return 'how'
   // Soziale Eingaben: führende Floskel + höchstens 3 weitere Wörter ohne Ziffern (sonst steckt ein Auftrag dahinter)
-  const lead = (rx: RegExp): boolean => { const m = t.match(rx); if (!m) return false; const rest = t.slice(m[0].length).trim(); return rest.split(' ').filter(Boolean).length <= 3 && !/\d/.test(rest) }
+  const FLUFF = new Set(['zusammen', 'james', 'berater', 'coach', 'beraterin', 'dir', 'euch', 'ihnen', 'allerseits', 'schoen', 'sehr', 'nochmal', 'dann', 'auch', 'ebenfalls', 'dir', 'dafuer', 'dass', 'du', 'da', 'bist'])
+  const lead = (rx: RegExp): boolean => { const m = t.match(rx); if (!m) return false; const rest = t.slice(m[0].length).trim().split(' ').filter(Boolean); return rest.length <= 3 && rest.every(w => FLUFF.has(w)) }
   if (lead(/^(danke|dankeschoen|vielen dank|besten dank|merci|danke dir|danke schoen|super danke|top danke)\b/) || /^(super|top|prima|perfekt|klasse|toll)( danke)?$/.test(t)) return 'thanks'
   if (lead(/^(tschuess|tschau|ciao|bis (spaeter|bald|morgen|dann)|auf wiedersehen|gute nacht|machs gut|bye)\b/)) return 'farewell'
   if (lead(/^(hallo|hi|hey|moin|servus|gruess gott|guten (morgen|tag|abend)|gude|huhu|hallihallo)\b/)) return 'greeting'

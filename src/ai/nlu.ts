@@ -303,17 +303,27 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
   // ---- „Jeden Tag zum Frühstück 2 Eier und 200 g Hackfleisch essen“ → wiederkehrende Mahlzeitenfestlegung (Rückfrage Zeitraum, Vorschau, Undo über die Engine)
   {
     const c1 = c.split(/[.!?]\s/)[0], sl = slotOf(c1)
-    if (sl && /\b(jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage)\b/.test(c1) && /\b(essen|haben|einplanen|zu mir nehmen)\b/.test(c1)) {
+    const blocked = /\b(nicht|kein|keine|keinen|keiner|nie|niemals|ohne)\b/.test(c1) || /\?|^(darf|soll|kann|sollte|wie viel|wieviel|was|warum|welche)\b/.test(c1) || /\b(plane|erstelle|tausche|ersetze|setze|loesche|entferne|streiche|berechne|aendere)\b/.test(c1)
+    if (sl && !blocked && /\b(jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage)\b/.test(c1) && /\b(essen|haben|einplanen|zu mir nehmen)\b/.test(c1)) {
       const m = c1.match(/\b(?:jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:jeden tag|taglich|immer|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:essen|haben|einplanen|zu mir nehmen)\b/)
       const body = (m?.[1] ?? '').replace(/\bmindestens\b|\bmindestens\b|\bbitte\b|\bgerne\b/g, ' ')
       const items: { food_name: string; grams?: number; count?: number }[] = []
-      const re = /(\d+(?:[.,]\d+)?|ein|eine|einen|zwei|drei|vier|funf)\s*(kg|g|gramm)?\s+(?:von\s+)?([a-z]{3,})/g
+      let bad = false
+      const re = /(\d+(?:[.,]\d+)?|ein|eine|einen|zwei|drei|vier|funf)\s*(kg|g|gramm)?\s+(?:von\s+)?([a-z]{2,})/g
+      const NOT_FOOD = /^(mal|male|stunden?|minuten?|tage|tagen|wochen|uhr|prozent|portionen?|scheiben?|stuecke?|stuck|essloeffel|teeloeffel|el|tl|kcal|gramm|tag|woche)$/
       for (let x = re.exec(body); x; x = re.exec(body)) {
         const n = /^\d/.test(x[1]) ? Number(x[1].replace(',', '.')) : wordToNumber(x[1]) ?? 1
+        if (NOT_FOOD.test(x[3]) || !(n > 0)) { items.length = 0; bad = true; break }
         if (x[2]) items.push({ food_name: x[3], grams: Math.round(x[2] === 'kg' ? n * 1000 : n) }); else items.push({ food_name: x[3], count: n })
       }
-      const plain = items.length ? null : body.trim().match(/^([a-z]{3,})$/)?.[1]
-      if (items.length) return setSlotFoods({ type: 'set_slot_foods', slot: sl, items: items.slice(0, 6) }, state, today) as NluResult
+      // Zutaten ohne Menge dürfen nicht stillschweigend wegfallen → Rückfrage
+      if (!bad && items.length) {
+        const segs = body.split(/\s+und\s+|,\s*|\s+sowie\s+/).map(x => x.trim()).filter(x => /[a-z]{3,}/.test(x))
+        const lost = segs.find(sg => !items.some(i => sg.includes(fold(i.food_name))) && !/^(mindestens|bitte|gerne|immer|jeden tag|taglich)$/.test(sg))
+        if (lost && segs.length > items.length) return { kind: 'clarify', question: `Wie viel „${lost}“ soll es sein (Gramm oder Stückzahl)? Ich ergänze es nicht ohne Menge.`, options: [], notes: [] } as NluResult
+      }
+      const plain = items.length || bad ? null : body.trim().match(/^([a-z]{3,})$/)?.[1]
+      if (items.length && !bad) return setSlotFoods({ type: 'set_slot_foods', slot: sl, items: items.slice(0, 6) }, state, today) as NluResult
       if (plain && !/^(etwas|mehr|nichts|das|es|alles)$/.test(plain)) return ensureFoodInSlot({ type: 'ensure_food_in_slot', food_name: plain, slot: sl }, state, today) as NluResult
     }
   }
