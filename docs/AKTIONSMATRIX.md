@@ -67,3 +67,8 @@ Stand: 2026-12-09 (Version 0.12.0-test). Qualitätsstufe: automatisiert getestet
 - Namensbasierte Adressierung in Einkauf bei Namensdubletten (QA L2).
 - Cloud-KI zurückgestellt.
 - QA L5 behoben: „Füge Apfel hinzu … pro 100 g“ erzeugt `add_food` (Nutzerangabe, bestätigungspflichtig) statt eines Makroziels.
+
+## Nachtrag 0.12.6: `set_slot_foods` (täglich feste Mahlzeit mit Mengen)
+- **Engine-Aktion** (`engineExt.ts`, Klasse B, KI-fähig): `slot`, `items[{food_name, grams | count}]`, `dates[]`. Die Engine legt ein Rezept mit deterministischer ID (`custom-slot-<slot>-<hash>`) an – Stückzahl × `Food.unit.grams`, nie vom Modell –, prüft Ernährungsregeln/Allergien (`foodViolation`, `recipeViolation`) und Höchstmengen (`MEAL_CAP_G`), ersetzt die erste Mahlzeit dieses Typs je Tag (sonst ergänzt sie) und zeigt Nährwerte (Engine) sowie Abweichungen vom Tagesziel in der Vorschau. Undo über das Änderungsprotokoll.
+- **Zugänge:** Regel-Erkennung (`nlu.ts`: „… zum Frühstück immer 2 Eier und 200 g Hackfleisch essen“) und Gemma (`llmAction.ts`: `set_slot_foods`, `ensure_food_in_slot`). Zeitraum wird erfragt (7 Tage / ganzer Plan).
+- **Verifizierte Übernahme:** `verifyApplied` (`src/ai/verify.ts`) prüft nach dem Commit, dass die Wirkung im Plan steht; sonst „Nicht übernommen – …“, nichts wird geändert. Der Speicher wird nach dem Schreiben zurückgelesen (`saveAndVerify`); bei Abweichung zeigt der Chat statt „Übernommen“ eine Warnung.
