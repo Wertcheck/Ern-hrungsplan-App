@@ -33,7 +33,7 @@ const txt = (max = 80) => z.string().min(1).max(max)
 
 const SINGLE_INTENTS = [
   'update_calorie_target', 'update_macros', 'set_diets', 'update_nutrition_goal', 'update_activity_level', 'update_weight', 'update_target_weight', 'delete_weight',
-  'update_food_preferences', 'update_food', 'swap_meal_request', 'add_meal', 'ensure_food_in_slot', 'remove_meal', 'set_portion', 'set_eaten', 'regenerate_plan', 'create_plan',
+  'update_food_preferences', 'update_food', 'swap_meal_request', 'add_meal', 'ensure_food_in_slot', 'set_slot_foods', 'remove_meal', 'set_portion', 'set_eaten', 'regenerate_plan', 'create_plan',
   'create_recipe', 'update_recipe', 'set_recipe_favorite', 'delete_recipe', 'update_shopping_list', 'shopping_reset', 'update_pantry', 'update_oil_preferences',
   'set_custom_rule', 'navigate', 'restore_previous_calorie_target', 'undo_last', 'clarify', 'none',
 ] as const
@@ -58,6 +58,7 @@ const singleSchema = z.discriminatedUnion('type', [
   o({ type: z.literal('swap_meal_request'), slot: z.enum(SLOTS), focus: z.enum(['protein', 'none']).optional(), recipe_name: txt(120).optional(), ...when }),
   o({ type: z.literal('add_meal'), slot: z.enum(SLOTS), recipe_name: txt(120), portion_factor: z.number().min(0.25).max(3).optional(), ...when }),
   o({ type: z.literal('ensure_food_in_slot'), food_name: txt(), slot: z.enum(SLOTS), scope: z.enum(['week', 'plan']).optional() }),
+  o({ type: z.literal('set_slot_foods'), slot: z.enum(SLOTS), items: z.array(o({ food_name: txt(), grams: z.number().min(1).max(3000).optional(), count: z.number().min(0.5).max(20).optional() })).min(1).max(6), scope: z.enum(['week', 'plan']).optional() }),
   o({ type: z.literal('remove_meal'), slot: z.enum(SLOTS), ...when }),
   o({ type: z.literal('set_portion'), slot: z.enum(SLOTS), portion_factor: z.number().min(0.25).max(3), ...when }),
   o({ type: z.literal('set_eaten'), slot: z.enum(SLOTS), eaten: z.boolean(), ...when }),
@@ -93,6 +94,7 @@ const SCHEMA_PROPS = {
   styles: { type: 'array', items: { enum: [...STYLES] } }, mode: { enum: ['set', 'add', 'remove'] },
   goal: { enum: ['halten', 'reduzieren', 'aufbauen', 'ausgewogen'] }, activity: { enum: ['sitzend', 'leicht', 'moderat', 'hoch'] }, kg: { type: 'number' },
   food_name: { type: 'string' }, preference: { enum: [...PREFS] }, new_name: { type: 'string' }, category: { type: 'string' },
+  items: { type: 'array', items: { type: 'object', properties: { food_name: { type: 'string' }, grams: { type: 'number' }, count: { type: 'number' } } } },
   slot: { enum: [...SLOTS] }, focus: { enum: ['protein', 'none'] }, recipe_name: { type: 'string' }, portion_factor: { type: 'number' }, eaten: { type: 'boolean' },
   range: { enum: ['day', 'week', 'month'] }, days: { type: 'integer' },
   name: { type: 'string' }, slots: { type: 'array', items: { enum: [...SLOTS] } }, steps: { type: 'array', items: { type: 'string' } },
@@ -121,7 +123,7 @@ set_diets: styles (${STYLES.join(',')}), mode set|add|remove
 update_nutrition_goal: goal halten|reduzieren|aufbauen|ausgewogen; update_activity_level: activity sitzend|leicht|moderat|hoch
 update_weight: kg (+Tag); delete_weight (+Tag); update_target_weight: kg
 update_food_preferences: food_name, preference ${PREFS.join('|')}; update_food: food_name, new_name
-swap_meal_request: slot (+Tag), focus protein, recipe_name; add_meal: slot, recipe_name, portion_factor (+Tag); ensure_food_in_slot (täglich X zur Mahlzeit): food_name, slot, scope week|plan; remove_meal: slot (+Tag); set_portion: slot, portion_factor 0.25-3 (+Tag)
+swap_meal_request: slot (+Tag), focus protein, recipe_name; add_meal: slot, recipe_name, portion_factor (+Tag); set_slot_foods (täglich Mengen): slot, items [{food_name,grams|count}], scope week|plan; ensure_food_in_slot: food_name, slot; remove_meal: slot (+Tag); set_portion: slot, portion_factor 0.25-3 (+Tag)
 set_eaten: slot, eaten true|false (+Tag); regenerate_plan: range day|week|month (+Tag); create_plan: days (+Tag)
 create_recipe: name, slots, ingredients [{food_name,grams}]; update_recipe: recipe_name, new_name, slots, ingredients; set_recipe_favorite: recipe_name, favorite; delete_recipe: recipe_name
 update_shopping_list: op add|remove|check|uncheck, name, amount; shopping_reset: op restore_removed|clear_checked
@@ -135,7 +137,6 @@ Beispiele:
 "Ich habe heute das Mittagessen gegessen." -> {"type":"set_eaten","slot":"mittag","eaten":true,"day_offset":0}
 "Frühstück morgen nur halbe Portion." -> {"type":"set_portion","slot":"fruehstueck","portion_factor":0.5,"day_offset":1}
 "Plane 7 Tage ab Montag, dann Einkaufsliste öffnen." -> {"type":"multi","actions":[{"type":"create_plan","days":7,"weekday":"montag"},{"type":"navigate","page":"einkauf"}]}
-"Ich will jeden Tag zum Frühstück Eier." -> {"type":"ensure_food_in_slot","food_name":"Ei","slot":"fruehstueck"}
 "Ändere es." -> {"type":"clarify","question":"Was soll ich ändern?"}
 "Erkläre mir Keto." -> {"type":"none"}`
 
@@ -234,6 +235,29 @@ const slug = (s: string) => fold(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g
 const none = ask
 
 /** „Jeden Tag mindestens <Lebensmittel> zum <Slot>“: Plan-Tage ohne passendes Rezept bekommen ein vorhandenes Rezept mit dem Lebensmittel (add_meal je Tag → Vorschau/Bestätigung/Undo über die Engine). Keine Mengen/Nährwerte vom Modell. */
+/** „Jeden Tag zum Frühstück 2 Eier und 200 g Hackfleisch“: die Engine legt ein Rezept mit genau diesen Mengen an und setzt es in die Plan-Tage (Vorschau, Bestätigung, Undo). */
+export function setSlotFoods(a: Extract<LlmSingle, { type: 'set_slot_foods' }>, state: AppState, today: string): Resolved {
+  const plan = state.plan
+  if (!plan) return ask('Es gibt noch keinen Plan. Soll ich zuerst einen Plan erstellen?')
+  const items = a.items.map(i => { const f = findFood(state.foods, i.food_name).food ?? alias(state, i.food_name); return { ...i, food_name: f?.name ?? i.food_name, found: !!f } })
+  const miss = items.find(i => !i.found)
+  if (miss) return ask(`„${miss.food_name}“ finde ich nicht (eindeutig) in deiner Lebensmittelliste. Wie heißt es dort genau?`)
+  const cmd = (scope: 'week' | 'plan'): Cmd => {
+    const last = scope === 'week' ? addDays(today, 6) : '9999-12-31'
+    return { type: 'set_slot_foods', slot: a.slot, items: items.map(i => ({ food_name: i.food_name, ...(i.grams !== undefined ? { grams: i.grams } : {}), ...(i.count !== undefined ? { count: i.count } : {}) })), dates: plan.days.filter(d => d.date >= today && d.date <= last).map(d => d.date) }
+  }
+  if (a.scope) { const c = cmd(a.scope); return (c.dates as string[]).length ? cmds([c]) : ask('Im Plan gibt es keine kommenden Tage in diesem Zeitraum. Soll ich den Plan verlängern?') }
+  const w = cmd('week'), p = cmd('plan')
+  if (!(w.dates as string[]).length) return ask('Im Plan gibt es keine kommenden Tage. Soll ich den Plan verlängern?')
+  return { kind: 'clarify', question: `Für welchen Zeitraum soll das ${SLOT_LABEL[a.slot]} gelten?`, options: [{ label: `Nächste 7 Tage (${(w.dates as string[]).length} Tage)`, commands: [w] }, { label: `Ganzer Plan (${(p.dates as string[]).length} Tage)`, commands: [p] }], notes: [] }
+}
+/** Alltagswort („Eier“) → Lebensmittel mit passendem Wortende („Hühnerei“); nur bei genau einem Treffer. */
+function alias(state: AppState, name: string) {
+  const q = fold(name), stems = [...new Set([q, q.replace(/(er|en|e|n|s)$/, '')])].filter(x => x.length >= 2)
+  const hits = state.foods.filter(x => fold(x.name).split(/[^a-z0-9]+/).some(w => stems.some(st => w === st || w.endsWith(st))))
+  return hits.length === 1 ? hits[0] : undefined
+}
+
 export function ensureFoodInSlot(a: Extract<LlmSingle, { type: 'ensure_food_in_slot' }>, state: AppState, today: string): Resolved {
   const plan = state.plan
   if (!plan) return ask('Es gibt noch keinen Plan. Soll ich zuerst einen Plan erstellen?')
@@ -325,6 +349,7 @@ function resolveSingle(a: LlmSingle, state: AppState, today: string): Resolved {
       const date = w ?? today
       return recipeRef(state, a.recipe_name, r => ({ type: 'add_meal', date, slot: a.slot, recipe_id: r.id, ...(a.portion_factor !== undefined ? { portion_factor: a.portion_factor } : {}) }))
     }
+    case 'set_slot_foods': return setSlotFoods(a, state, today)
     case 'ensure_food_in_slot': return ensureFoodInSlot(a, state, today)
     case 'remove_meal': { const w = day(a); if (w === null) return none(BAD_DATE); const date = w ?? today; return mealRef(state, date, a.slot, m => ({ type: 'remove_meal', date, meal_id: m.id })) }
     case 'set_portion': { const w = day(a); if (w === null) return none(BAD_DATE); const date = w ?? today; return mealRef(state, date, a.slot, m => ({ type: 'set_portion', date, meal_id: m.id, portion_factor: a.portion_factor })) }

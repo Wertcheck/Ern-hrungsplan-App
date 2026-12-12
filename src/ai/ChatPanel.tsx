@@ -27,7 +27,7 @@ function Rich({ text }: { text: string }) {
 }
 
 function ActionCard({ msg, a }: { msg: ChatMessage; a: ChatAction }) {
-  const { state, ctx } = useStore()
+  const { state, ctx, saveError } = useStore()
   const ai = useAi()
   const batch = a.proposal.type === 'batch'
   const v = useMemo(() => (a.status === 'pending' && !batch ? validateProposal(a.proposal, state, ctx) : null), [a, state, ctx, batch])
@@ -40,7 +40,8 @@ function ActionCard({ msg, a }: { msg: ChatMessage; a: ChatAction }) {
       {v?.ok && <><ul className="space-y-0.5 text-[13px]">{v.preview.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>{v.preview.warnings.map(w => <div key={w} className="text-warn text-xs mt-1">⚠ {w}</div>)}</>}
       {a.status === 'pending' && v && !v.ok && <div className="text-danger text-xs">Von der Engine abgelehnt: {v.reason}</div>}
       {a.status === 'rejected' && <div className="text-danger text-xs">Abgelehnt: {a.note ?? 'Engine-Prüfung nicht bestanden'}</div>}
-      {a.status === 'applied' && <div className="text-forest-dark text-xs">✓ Übernommen (nach Prüfung durch die Ernährungs-Engine){batch ? ' · rückgängig machbar' : ''}</div>}
+      {a.status === 'applied' && !saveError && <div className="text-forest-dark text-xs">✓ Übernommen und im Plan gespeichert (geprüft durch die Ernährungs-Engine){batch ? ' · rückgängig machbar' : ''}</div>}
+      {a.status === 'applied' && saveError && <div role="alert" className="text-danger text-xs">⚠ Die Änderung ist in der App sichtbar, konnte aber nicht dauerhaft gespeichert werden (Speicher voll oder blockiert). Bitte Daten exportieren; „Rückgängig“ ist möglich.</div>}
       {a.status === 'dismissed' && <div className="text-muted text-xs">Verworfen</div>}
       {a.status === 'pending' && (v?.ok || batch) && (
         <div className="flex gap-2 mt-2">

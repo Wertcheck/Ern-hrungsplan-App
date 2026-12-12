@@ -17,6 +17,7 @@ import { toOutcome } from '../local/runner'
 import { activeFile, loadSettings, modelHealth } from './config'
 import { errorCode, errorText, isLocalModelSupported, plugin } from './bridge'
 import { getHost } from './nativeEngine'
+import { PERSONA_PROMPT } from '../persona'
 
 type Cmds = Extract<IntentResult, { kind: 'commands' }>['commands']
 type Opts = Extract<IntentResult, { kind: 'clarify' }>['options']
@@ -98,7 +99,7 @@ export class LocalModelIntentProvider implements IntentProvider {
 }
 
 // ---------------------------------------------------------------- Gespräch
-const CHAT_SYSTEM = `Du bist ein freundlicher deutschsprachiger Ernährungs-Assistent in einer App. Antworte kurz (höchstens 4 Sätze) und praktisch.
+const CHAT_SYSTEM = `${PERSONA_PROMPT}
 Regeln: Nenne KEINE Zahlen zu Kalorien, Nährstoffen oder Mengen in Gramm – diese berechnet die App. Keine Diagnosen, keine Therapie, keine Aussagen zu Medikamenten oder Allergien (verweise auf Ärztin/Arzt). Wenn du etwas nicht sicher weißt, sag das.
 Rezept- und Mahlzeitenideen: nenne nur Gerichte und Zutaten in Worten, ohne Mengen.`
 

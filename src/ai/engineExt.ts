@@ -8,9 +8,13 @@
  *  - sonst KI-fähig, aber immer mit Vorschau/Bestätigung gemäß Klasse (A direkt, B mit Bestätigung).
  */
 import { z } from 'zod'
-import type { AppState, Food, Recipe } from '../domain/types'
-import { CATEGORIES } from '../domain/types'
-import { generatePlan } from '../domain/planner'
+import type { AppState, Food, MealSlot, Recipe } from '../domain/types'
+import { CATEGORIES, SLOT_LABEL } from '../domain/types'
+import { generatePlan, dayTotals, targetFor } from '../domain/planner'
+import { addMeal, swapMeal } from '../domain/planops'
+import { ingredientsMacros } from '../domain/nutrition'
+import { MEAL_CAP_G } from '../domain/plausibility'
+import { foodViolation } from '../domain/rules'
 import { analyzePrefs, recipeViolation } from '../domain/rules'
 import { buildContext } from '../domain/planner'
 import { foodInputSchema, foodSchema, recipeSchema, customRuleSchema } from '../domain/schemas'
@@ -26,6 +30,7 @@ export const PAGES = ['uebersicht', 'plan', 'rezepte', 'einkauf', 'fortschritt',
 
 export const extSchemas = [
   z.object({ type: z.literal('create_plan'), days: z.number().int().min(1).max(31), start_date: date.optional(), seed: z.number().int().min(0).max(1_000_000_000).optional(), reason }),
+  z.object({ type: z.literal('set_slot_foods'), slot: z.enum(['fruehstueck', 'mittag', 'abend', 'snack']), items: z.array(z.object({ food_name: z.string().min(1).max(200), grams: z.number().min(1).max(3000).optional(), count: z.number().min(0.5).max(20).optional() })).min(1).max(6), dates: z.array(date).min(1).max(31), reason }),
   z.object({ type: z.literal('update_food'), food_name: z.string().min(1).max(200), name: z.string().min(1).max(80).optional(), category: z.enum(CATEGORIES as [string, ...string[]]).optional(), reason }),
   z.object({ type: z.literal('save_food'), food: z.record(z.string(), z.unknown()), reason }),
   z.object({ type: z.literal('save_recipe'), recipe: z.record(z.string(), z.unknown()), reason }),
@@ -60,6 +65,52 @@ export function evaluateExt(p: Ext, state: AppState, today: string): Evaluation 
       const plan = generatePlan({ profile: state.profile, foods: state.foods, recipes: state.recipes, prefs: state.prefs, startDate: start, days: p.days, seed: p.seed ?? 1 })
       const next: AppState = { ...state, plan, eaten: {}, shopping: { ...state.shopping, checked: [], removed: [] } }
       return ok('B', next, 'Plan erstellen', [`${p.days} Tag(e) ab ${start}`, `Tagesziel ca. ${Math.round(kcalTarget(state.profile))} kcal (Ernährungs-Engine)`], state.plan ? ['Der bisherige Plan inklusive manueller Änderungen wird ersetzt'] : [])
+    }
+    case 'set_slot_foods': {
+      const plan = state.plan; if (!plan) return no('Es gibt noch keinen Plan')
+      const ctx = buildContext(state.foods, state.recipes, state.prefs)
+      const ings: { foodId: string; grams: number }[] = [], parts: string[] = [], errs: string[] = []
+      for (const i of p.items) {
+        const { food, error } = findFood(state.foods, i.food_name)
+        if (!food) { errs.push(error ?? `„${i.food_name}“ nicht gefunden`); continue }
+        let grams = i.grams
+        if (grams === undefined) {
+          if (i.count === undefined) { errs.push(`${food.name}: Menge fehlt (Gramm oder Stückzahl)`); continue }
+          if (!food.unit) { errs.push(`${food.name}: keine Stückangabe hinterlegt – bitte in Gramm angeben`); continue }
+          grams = Math.round(i.count * food.unit.grams)
+        }
+        const v = foodViolation(food, state.prefs); if (v) { errs.push(`${food.name}: ${v}`); continue }
+        const cap = food.category === 'getraenke' ? undefined : MEAL_CAP_G[food.group]
+        if (cap && grams > cap) { errs.push(`${food.name}: ${grams} g überschreitet die plausible Höchstmenge von ${cap} g pro Mahlzeit`); continue }
+        if (ings.some(x => x.foodId === food.id)) { errs.push(`${food.name} ist doppelt aufgeführt`); continue }
+        ings.push({ foodId: food.id, grams }); parts.push(`${i.count !== undefined && i.grams === undefined ? `${i.count}× ` : ''}${food.name} ${grams} g`)
+      }
+      if (errs.length) return no(`Abgelehnt: ${errs.slice(0, 3).join('; ')}`)
+      const days = [...new Set(p.dates)].sort().map(d => plan.days.find(x => x.date === d))
+      if (days.some(d => !d)) return no('Mindestens ein Tag liegt nicht im Plan')
+      const sig = ings.map(i => `${i.foodId}:${i.grams}`).sort().join('|')
+      let h = 0; for (const ch of `${p.slot}|${sig}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+      const id = `custom-slot-${p.slot}-${h.toString(36)}`
+      const existing = state.recipes.find(r => r.id === id)
+      const recipe: Recipe = existing ?? { id, name: `${SLOT_LABEL[p.slot as MealSlot]}: ${parts.join(' + ')}`.slice(0, 80), slots: [p.slot as MealSlot], minutes: 10, ingredients: ings, steps: [], tags: [], custom: true }
+      const viol = recipeViolation(recipe, ctx.foods, state.prefs, ctx.oils); if (viol) return no(`Verstößt gegen deine Ernährungsregeln: ${viol}`)
+      let next: AppState = existing ? state : { ...state, recipes: [...state.recipes, recipe] }
+      let np = plan, changed = 0
+      const lines: string[] = []
+      for (const d of days as NonNullable<(typeof days)[number]>[]) {
+        const cur = np.days.find(x => x.date === d.date)!
+        if (cur.meals.some(m => m.recipeId === id)) continue
+        const old = cur.meals.find(m => m.slot === p.slot)
+        np = old ? swapMeal(np, d.date, old.id, id, 1) : addMeal(np, d.date, p.slot as MealSlot, id, 1)
+        changed++
+      }
+      if (!changed) return no('Der Plan enthält diese Mahlzeit an den gewählten Tagen bereits')
+      next = { ...next, plan: np }
+      const m = ingredientsMacros(ings, ctx.foods)
+      const devs = (days as NonNullable<(typeof days)[number]>[]).map(d => { const day = np.days.find(x => x.date === d.date)!, t = targetFor(np, d.date); return t ? ((dayTotals(day, buildContext(next.foods, next.recipes, next.prefs)).kcal - t) / t) * 100 : 0 })
+      const big = devs.filter(x => Math.abs(x) > 5), worst = devs.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0)
+      lines.push(`${SLOT_LABEL[p.slot as MealSlot]} an ${changed} Tag(en): ${parts.join(' + ')}`, `Berechnet von der Engine (pro Mahlzeit): ${Math.round(m.kcal)} kcal · E ${Math.round(m.protein)} g · KH ${Math.round(m.carbs)} g · F ${Math.round(m.fat)} g`, 'Eine vorhandene Mahlzeit dieses Typs wird ersetzt (rückgängig machbar)')
+      return ok('B', next, `${SLOT_LABEL[p.slot as MealSlot]} im Plan festlegen`, lines, big.length ? [`An ${big.length} Tag(en) weicht die Tagessumme um mehr als 5 % vom Ziel ab (max. ${worst > 0 ? '+' : ''}${worst.toFixed(0)} %)`] : [])
     }
     case 'update_food': {
       const { food, error } = findFood(state.foods, p.food_name); if (!food) return no(error!)

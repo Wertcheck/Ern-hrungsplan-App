@@ -13,6 +13,8 @@ import { commit as engineCommit, evaluate as engineEvaluate, evaluateBatch, undo
 import type { NluResult, Pending } from './nlu'
 import { IntentRouter, RulesIntentProvider } from './providers'
 import { aiAllowed } from './engineExt'
+import { verifyApplied } from './verify'
+import { talkKind } from './persona'
 import { LOCAL_PROVIDER_ID, LocalModelIntentProvider, chatLocal, localModelReady, localModelUnavailableReason } from './localModel/provider'
 import { lastUndoable } from '../domain/changelog'
 import { APP_BACK_EVENT } from '../native'
@@ -104,7 +106,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   const answerLocally = useCallback((text: string, note?: string) => {
     const st = stateRef.current, c = buildContext(st.foods, st.recipes, st.prefs)
     const a = localAnswer(text, st, c, analysis, target, todayISO(), { kind: aiMode.kind, reason: aiMode.reason })
-    commit({ id: uid(), role: 'assistant', content: (note ? `${note}\n\n` : '') + a.text, ts: new Date().toISOString(), provider: 'local', model: 'Lokaler Berater (ohne KI)', actions: a.proposals.length ? toActions(a.proposals) : undefined })
+    commit({ id: uid(), role: 'assistant', content: (note ? `${note}\n\n` : '') + a.text, ts: new Date().toISOString(), provider: 'local', model: talkKind(text) ? 'Ernährungsberater' : 'Lokaler Berater (ohne KI)', actions: a.proposals.length ? toActions(a.proposals) : undefined })
   }, [analysis, target, commit, toActions, aiMode])
 
 
@@ -180,6 +182,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     let handled = false
     try { handled = await handleRules(text, rctl.signal) } catch { handled = false } finally { setBusy(false); abort.current = null }
     if (handled || rctl.signal.aborted) return
+    if (talkKind(text)) { answerLocally(text); return }   // Begrüßung/Dank/Hilfe: immer sofort, offline und ohne Cloud
     if (mode === 'local' && await tryLocalModelChat(text)) return
     if (mode === 'local') {
       const why = await localModelUnavailableReason().catch(() => null)
@@ -231,12 +234,15 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
       const ap = a.proposal as { actions: unknown[]; choice?: boolean; group?: string; source?: 'user' | 'assistant' }
       const c = engineCommit(ap.actions, s, ap.source ?? 'user', todayISO())
       if (!c.ok) return setActionState(msgId, actionId, 'rejected', c.reason)(s)
+      const bad = verifyApplied(ap.actions, c.state)
+      if (bad) return setActionState(msgId, actionId, 'rejected', `Nicht übernommen – ${bad} Es wurde nichts geändert.`)(s)
       const next = setActionState(msgId, actionId, 'applied')(c.state)
       // Auswahl-Chips derselben Rückfrage sind nach der Wahl überholt
       return { ...next, ai: { ...next.ai, chat: next.ai.chat.map(m => (m.id !== msgId ? m : { ...m, actions: m.actions?.map(x => (x.id !== actionId && x.status === 'pending' && (((x.proposal as { choice?: boolean }).choice && ap.choice) || (ap.group && (x.proposal as { group?: string }).group === ap.group)) ? { ...x, status: 'dismissed' as const, note: 'andere Variante gewählt' } : x)) })) } }
     }
     const r = confirmProposal(a.proposal, s)          // Engine validiert erneut gegen den aktuellen Zustand
     if (!r.ok) return setActionState(msgId, actionId, 'rejected', r.reason)(s)
+    { const bad = verifyApplied([a.proposal], r.state); if (bad) return setActionState(msgId, actionId, 'rejected', `Nicht übernommen – ${bad} Es wurde nichts geändert.`)(s) }
     // Weitere Alternativen für dieselbe Mahlzeit aus derselben Nachricht sind nach der Wahl überholt
     const mealId = (a.proposal as { meal_id?: string }).meal_id
     const next = setActionState(msgId, actionId, 'applied')(r.state)

@@ -56,6 +56,7 @@ describe('Abdeckung: jeder KI-fähige Engine-Aktionstyp ist über Gemma erreichb
   const engineTypes = [...newSchemas.map(s => s.shape.type.value as string), ...extSchemas.map(s => s.shape.type.value as string), ...OLD]
   /** Gemma-Eingaben, die je Engine-Typ mindestens einen Befehl dieses Typs erzeugen (alles andere ist in den Tests unten ausgeführt). */
   const produces: Record<string, object> = {
+    set_slot_foods: { type: 'set_slot_foods', slot: 'fruehstueck', items: [{ food_name: 'Hühnerei', count: 2 }, { food_name: 'Rinderhackfleisch', grams: 200 }], scope: 'plan' },
     update_calorie_target: { type: 'update_calorie_target', kcal: 3000, scope: 'today' }, update_macros: { type: 'update_macros', protein_g: 150 },
     update_nutrition_goal: { type: 'update_nutrition_goal', goal: 'aufbauen' }, update_activity_level: { type: 'update_activity_level', activity: 'hoch' },
     update_weight: { type: 'update_weight', kg: 80 }, update_target_weight: { type: 'update_target_weight', kg: 75 }, delete_weight: { type: 'delete_weight', day_offset: -1 },

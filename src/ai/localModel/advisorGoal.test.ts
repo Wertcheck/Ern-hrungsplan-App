@@ -85,3 +85,35 @@ describe('Modelldatei: CPU/GPU-Variante statt NPU-Datei', () => {
     expect(fileNameForUrl('kein url')).toBe(MODEL.file)
   })
 })
+
+describe('Mengen: „2 Eier und 200 g Hackfleisch“ zum Frühstück (set_slot_foods über die Engine)', () => {
+  const TXT = 'Ich möchte In meinem Plan zum Frühstück immer 2 Eier und 200 G Hackfleisch essen. Bitte anpassen für jeden Tag'
+  it('Regel-Erkennung: beide Lebensmittel mit Menge, Zeitraum-Rückfrage', () => {
+    const r = parseCommands(TXT, { state: base, today: T } as never)
+    expect(r.kind).toBe('clarify'); if (r.kind !== 'clarify') return
+    const c = r.options[1].commands[0] as { type: string; items: { food_name: string; grams?: number; count?: number }[]; dates: string[] }
+    expect(c.type).toBe('set_slot_foods')
+    expect(c.items).toEqual([{ food_name: 'Hühnerei', count: 2 }, { food_name: expect.stringMatching(/hackfleisch/i), grams: 200 }])
+    expect(c.dates.length).toBe(base.plan!.days.filter(d => d.date >= T).length)
+  })
+  it('Engine: Rezept mit den Mengen wird angelegt, JEDER Tag hat das Frühstück, Nährwerte von der Engine, Undo stellt alles her', () => {
+    const r = parseCommands(TXT, { state: base, today: T } as never) as { options: { commands: Record<string, unknown>[] }[] }
+    const cmds = r.options[1].commands
+    const ev = evaluateBatch(cmds, base, T); expect(ev.ok, JSON.stringify(ev.items.map(i => i.ev))).toBe(true)
+    const prev = (ev.items[0].ev as { preview: { lines: string[] } }).preview.lines.join(' ')
+    expect(prev).toMatch(/Berechnet von der Engine/)
+    const before = JSON.stringify(base)
+    const c = commit(cmds, base, 'user', T); expect(c.ok).toBe(true); if (!c.ok) return
+    const rec = c.state.recipes.find(x => x.id.startsWith('custom-slot-fruehstueck'))!
+    expect(rec.ingredients.map(i => i.grams).sort((a, b) => a - b)[1]).toBe(200)
+    for (const d of c.state.plan!.days.filter(x => x.date >= T)) expect(d.meals.some(m => m.slot === 'fruehstueck' && m.recipeId === rec.id)).toBe(true)
+    const u = undo(c.state); expect(u).not.toBeNull(); expect(JSON.stringify({ ...u!.state, changeLog: base.changeLog })).toBe(before.replace(/"changeLog":\[[^\]]*\]/, '"changeLog":' + JSON.stringify(base.changeLog)))
+  })
+  it('unbekanntes Lebensmittel / fehlende Stückangabe / absurde Menge → Rückfrage bzw. Engine-Ablehnung, kein Zustand', () => {
+    const d = base.plan!.days.map(x => x.date)
+    expect(res({ type: 'set_slot_foods', slot: 'fruehstueck', items: [{ food_name: 'Einhornfleisch', grams: 100 }], scope: 'plan' }).kind).toBe('clarify')
+    const cmd = { type: 'set_slot_foods', slot: 'fruehstueck', items: [{ food_name: 'Hühnerei', grams: 100000 }], dates: d.slice(0, 1) }
+    expect(evaluateBatch([cmd], base, T).ok).toBe(false)
+    expect(evaluateBatch([{ type: 'set_slot_foods', slot: 'fruehstueck', items: [{ food_name: 'Hühnerei' }], dates: d.slice(0, 1) }], base, T).ok).toBe(false)
+  })
+})

@@ -9,7 +9,7 @@ import { SLOT_LABEL, STYLE_LABEL } from '../domain/types'
 import { alternativesFor, buildContext, targetFor } from '../domain/planner'
 import { kcalTarget, mealMacros } from '../domain/nutrition'
 import { findFood } from './actions'
-import { ensureFoodInSlot } from './local/llmAction'   // zirkulär, aber nur zur Laufzeit in Funktionen genutzt
+import { ensureFoodInSlot, setSlotFoods } from './local/llmAction'   // zirkulär, aber nur zur Laufzeit in Funktionen genutzt
 
 export type Command = Record<string, unknown> & { type: string }
 export interface Option { label: string; commands: Command[] }
@@ -300,10 +300,22 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
     }
   }
 
-  // ---- „Jeden Tag zum Frühstück mindestens zwei Eier essen“ → wiederkehrende Mahlzeitenpräferenz (Rückfrage Zeitraum, Vorschau, Undo über die Engine)
+  // ---- „Jeden Tag zum Frühstück 2 Eier und 200 g Hackfleisch essen“ → wiederkehrende Mahlzeitenfestlegung (Rückfrage Zeitraum, Vorschau, Undo über die Engine)
   {
-    const sl = slotOf(c), fd = c.match(/(?:mindestens\s+)?(?:(?:\d+|ein|eine|einen|zwei|drei|vier|funf)\s+)?([a-z]{2,})\s+(?:zu\s+)?(?:essen|haben|einplanen)\b/)?.[1]
-    if (sl && fd && /\b(jeden tag|taglich|jeden morgen|jeden mittag|jeden abend)\b/.test(c) && !/^(etwas|mehr|nichts|das|es|alles)$/.test(fd)) return ensureFoodInSlot({ type: 'ensure_food_in_slot', food_name: fd, slot: sl }, state, today) as NluResult
+    const c1 = c.split(/[.!?]\s/)[0], sl = slotOf(c1)
+    if (sl && /\b(jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage)\b/.test(c1) && /\b(essen|haben|einplanen|zu mir nehmen)\b/.test(c1)) {
+      const m = c1.match(/\b(?:jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:jeden tag|taglich|immer|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:essen|haben|einplanen|zu mir nehmen)\b/)
+      const body = (m?.[1] ?? '').replace(/\bmindestens\b|\bmindestens\b|\bbitte\b|\bgerne\b/g, ' ')
+      const items: { food_name: string; grams?: number; count?: number }[] = []
+      const re = /(\d+(?:[.,]\d+)?|ein|eine|einen|zwei|drei|vier|funf)\s*(kg|g|gramm)?\s+(?:von\s+)?([a-z]{3,})/g
+      for (let x = re.exec(body); x; x = re.exec(body)) {
+        const n = /^\d/.test(x[1]) ? Number(x[1].replace(',', '.')) : wordToNumber(x[1]) ?? 1
+        if (x[2]) items.push({ food_name: x[3], grams: Math.round(x[2] === 'kg' ? n * 1000 : n) }); else items.push({ food_name: x[3], count: n })
+      }
+      const plain = items.length ? null : body.trim().match(/^([a-z]{3,})$/)?.[1]
+      if (items.length) return setSlotFoods({ type: 'set_slot_foods', slot: sl, items: items.slice(0, 6) }, state, today) as NluResult
+      if (plain && !/^(etwas|mehr|nichts|das|es|alles)$/.test(plain)) return ensureFoodInSlot({ type: 'ensure_food_in_slot', food_name: plain, slot: sl }, state, today) as NluResult
+    }
   }
 
   // ---- Mahlzeiten

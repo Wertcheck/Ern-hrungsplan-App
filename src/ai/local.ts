@@ -10,12 +10,13 @@ import { allDiets } from '../domain/diets'
 import { analyzeGaps } from '../domain/nutrients'
 import { macroTarget } from '../domain/rules'
 import type { Proposal } from './types'
+import { smallTalk } from './persona'
 
 export interface LocalAnswer { text: string; proposals: Proposal[]; /** true: nur die allgemeine Rückfallantwort (nichts Passendes gefunden) */ fallback?: boolean }
 const has = (t: string, rx: RegExp) => rx.test(t.toLowerCase())
 const SLOT_WORDS: [RegExp, MealSlot][] = [[/frühstück|fruehstueck/, 'fruehstueck'], [/mittag/, 'mittag'], [/abend/, 'abend'], [/snack|zwischenmahlzeit/, 'snack']]
 
-export const HELP_TEXT = 'Ich bin der lokale Berater (ohne KI) und kann: Kalorien- und Makroziele erklären, Ernährungsweisen erläutern, Nährstoffbilanz zusammenfassen, Alternativen für eine Mahlzeit vorschlagen (z. B. „Tausche das Mittagessen heute“) und die Einkaufsliste zusammenfassen. Für freie Fragen, Rezeptideen und Planüberarbeitung aktiviere in den Einstellungen die KI.'
+export const HELP_TEXT = 'Ich bin dein persönlicher Ernährungsberater in James Nutrition und kann: Kalorien- und Makroziele erklären, Ernährungsweisen erläutern, Nährstoffbilanz zusammenfassen, Alternativen für eine Mahlzeit vorschlagen (z. B. „Tausche das Mittagessen heute“) und die Einkaufsliste zusammenfassen. Für freie Fragen, Rezeptideen und Planüberarbeitung aktiviere in den Einstellungen die KI.'
 
 /** Kurze, kontextbezogene Rückfallantwort (statt der langen Standarderklärung); die ausführliche Hilfe gibt es nur auf Nachfrage. */
 export function fallbackText(mode?: { kind: 'local' | 'cloud' | 'error'; reason: string }): string {
@@ -25,7 +26,8 @@ export function fallbackText(mode?: { kind: 'local' | 'cloud' | 'error'; reason:
 
 export function localAnswer(text: string, state: AppState, ctx: PlanContext, analysis: PlanAnalysis | null, target: number, today: string, mode?: { kind: 'local' | 'cloud' | 'error'; reason: string }): LocalAnswer {
   const t = text.toLowerCase()
-  if (has(t, /^\s*(hilfe|help|was kannst du|was kann ich dich fragen|befehle)\b/)) return { text: HELP_TEXT, proposals: [] }
+  const talk = smallTalk(text, state, ctx, today); if (talk) return { text: talk.text, proposals: [] }
+  if (has(t, /^\s*(hilfe|help|befehle)\b/)) return { text: HELP_TEXT, proposals: [] }
 
   // 1) Ernährungsweise erklären
   const diet = allDiets().find(d => t.includes(d.label.toLowerCase()) || t.includes(String(d.id)) || (d.id === 'lowcarb' && /low.?carb/.test(t)) || (d.id === 'highprotein' && /high.?protein/.test(t)) || (d.id === 'keto' && /keto/.test(t)))

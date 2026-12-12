@@ -107,6 +107,16 @@ export function saveToStorage(storage: KV, state: AppState): boolean {
   try { storage.setItem(STORAGE_KEY, JSON.stringify(state)); return true } catch { return false }
 }
 
+/** Speichern UND erneut auslesen: true nur, wenn Plan, Rezepte und Änderungsprotokoll im Speicher dem Zustand entsprechen (Lesen-nach-Schreiben). */
+export function saveAndVerify(storage: KV, state: AppState): boolean {
+  if (!saveToStorage(storage, state)) return false
+  try {
+    const raw = storage.getItem(STORAGE_KEY); if (!raw) return false
+    const o = JSON.parse(raw) as Partial<AppState>
+    return JSON.stringify(o.plan ?? null) === JSON.stringify(state.plan ?? null) && (o.recipes?.length ?? -1) === state.recipes.length && (o.changeLog?.length ?? -1) === state.changeLog.length
+  } catch { return false }
+}
+
 /** Entfernt ALLE von der App angelegten Schlüssel (Zustand, Backup, künftige Schlüssel mit gleichem Präfix). */
 export function clearAllStorage(storage: KV): string[] {
   const keys: string[] = []

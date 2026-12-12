@@ -24,7 +24,7 @@ const results = []; const check = (name, ok, extra = '') => { results.push([name
   await p.getByText(/Welche Alternative/).waitFor().catch(() => {}); await p.getByRole('button', { name: 'Bestätigen' }).first().waitFor()
   await p.screenshot({ path: OUT + '/ai-01-local.png' })
   await p.getByRole('button', { name: 'Bestätigen' }).first().click()
-  await p.getByText('Übernommen (nach Prüfung durch die Ernährungs-Engine)').first().waitFor()
+  await p.getByText('Übernommen und im Plan gespeichert').first().waitFor()
   const after = await dayMeal('mittag'); check('lokaler Tausch hat den Plan geändert', after.recipeId !== before.recipeId, `${before.recipeId} → ${after.recipeId}`)
   // 2b) Lokal: kurze Antwort statt Standardtext; persönliche Angabe → Profiländerung erst nach Bestätigung
   const say = async t => { await p.getByRole('textbox', { name: 'Nachricht an den Berater' }).fill(t); await p.getByRole('button', { name: 'Senden' }).click() }
@@ -35,7 +35,7 @@ const results = []; const check = (name, ok, extra = '') => { results.push([name
   const s0 = await state(); check('Profilangabe: vor Bestätigung nichts gespeichert', !s0.prefs.oils.preferred.includes('erdnussoel') && !s0.prefs.preferredFoods.includes('erdnussoel'))
   await p.screenshot({ path: OUT + '/ai-01b-profil-bestaetigung.png' })
   await p.getByRole('button', { name: 'Bestätigen' }).last().click()
-  await p.getByText('Übernommen (nach Prüfung durch die Ernährungs-Engine)').last().waitFor()
+  await p.getByText('Übernommen und im Plan gespeichert').last().waitFor()
   const s1 = await state(); check('Profilangabe: nach Bestätigung gespeichert (Präferenzen + Öle)', s1.prefs.oils.preferred.includes('erdnussoel') && s1.prefs.preferredFoods.includes('erdnussoel'), JSON.stringify(s1.prefs.oils.preferred))
   check('Profilangabe: Änderungsprotokoll-Eintrag vorhanden', s1.changeLog.some(e => /Lebensmittel-Einstellung|Präferenz|bevorzugt/i.test(JSON.stringify(e))))
   // 3) Cloud-Modus (Mock) über die Einstellungen aktivieren
@@ -60,7 +60,7 @@ const results = []; const check = (name, ok, extra = '') => { results.push([name
   check('Aktionsvorschau zeigt Engine-Berechnung (Tagessumme)', /Tagessumme: \d+ kcal → \d+ kcal/.test(cardText || ''), (cardText || '').slice(0, 90))
   check('vor Bestätigung ist der Plan unverändert', (await dayMeal('fruehstueck')).recipeId === beforeA.recipeId)
   await p.getByRole('button', { name: 'Bestätigen' }).first().click()
-  await p.getByText('Übernommen (nach Prüfung durch die Ernährungs-Engine)').first().waitFor()
+  await p.getByText('Übernommen und im Plan gespeichert').first().waitFor()
   const afterA = await dayMeal('fruehstueck'); check('nach Bestätigung ist der Plan geändert', afterA.recipeId !== beforeA.recipeId, JSON.stringify((await state()).ai.chat.flatMap(m => (m.actions || []).map(a => [a.status, a.note, a.proposal.type, a.proposal.date]))))
   // 5) Datenvorschau (Transparenz)
   await p.getByRole('textbox', { name: 'Nachricht an den Berater' }).fill('Erkläre Keto'); await p.getByRole('button', { name: 'Daten', exact: true }).click()

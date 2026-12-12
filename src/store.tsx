@@ -1,6 +1,6 @@
 import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { defaultState } from './domain/defaults'
-import { clearAllStorage, loadFromStorage, saveToStorage, type KV } from './domain/persistence'
+import { clearAllStorage, loadFromStorage, saveAndVerify, type KV } from './domain/persistence'
 import { analyzePlan, buildContext, type PlanAnalysis, type PlanContext } from './domain/planner'
 import { kcalTarget } from './domain/nutrition'
 import type { AppState } from './domain/types'
@@ -43,7 +43,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (skipPersist.current) return
     const s = storage()
     if (!s) return
-    setSaveError(!saveToStorage(s, state))
+    setSaveError(!saveAndVerify(s, state))
   }, [state])
   const ref = useRef(initial.state)
   const write = useCallback((n: AppState) => { skipPersist.current = false; ref.current = n; setState(n) }, [])
