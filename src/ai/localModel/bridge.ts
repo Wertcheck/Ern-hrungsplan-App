@@ -34,4 +34,4 @@ export const isLocalModelSupported = (): boolean => override !== null || isNativ
 
 /** Fehlercodes des Plugins (call.reject(msg, code)). */
 export const errorCode = (e: unknown): string => String((e as { code?: string })?.code ?? 'unknown')
-export const errorText = (e: unknown): string => String((e as Error)?.message ?? e).slice(0, 300)
+export const errorText = (e: unknown): string => String((e as Error)?.message ?? e).slice(0, 700)

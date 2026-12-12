@@ -15,6 +15,8 @@ data class ModelProbe(
     val minRuntime: String? = null,
     val maxContext: Int? = null,
     val probeError: String? = null,
+    /** Bezeichner der im Dateikopf (erste MB) gefundenen Modellteile, z. B. tf_lite_prefill_decode, Tokenizer, Backend-Angaben. */
+    val parts: List<String> = emptyList(),
 ) {
     fun summary(): String = if (!readable) "Metadaten nicht lesbar${probeError?.let { " ($it)" } ?: ""}"
     else listOfNotNull(
@@ -24,6 +26,7 @@ data class ModelProbe(
         npuBrand?.takeIf { it != "UNKNOWN" }?.let { "NPU $it" },
         minRuntime?.takeIf { it.isNotBlank() }?.let { "min. Runtime $it" },
         maxContext?.takeIf { it > 0 }?.let { "Kontext $it" },
+        parts.takeIf { it.isNotEmpty() }?.let { "Dateiteile " + it.joinToString(",") },
     ).joinToString(", ")
 }
 
@@ -34,6 +37,17 @@ sealed class BackendPlan {
 }
 
 object ModelDiagnosis {
+    private val PART = Regex("(?i)(tf_?lite[a-z_0-9]*|tokenizer[a-z_0-9]*|[a-z_]*metadata[a-z_]*|prefill[a-z_0-9]*|decode[a-z_0-9]*|embedder[a-z_0-9]*|[a-z_]*weights|npu|cpu|gpu|qualcomm|sm\\d{4}|[a-z_]*constraint[a-z_]*)")
+
+    /** Liest druckbare ASCII-Folgen (>= 3 Zeichen) aus dem Dateikopf und behält nur Modellteil-/Backend-Bezeichner (ohne Inhalte). */
+    fun headerParts(head: ByteArray, max: Int = 14): List<String> {
+        val out = LinkedHashSet<String>(); val sb = StringBuilder()
+        fun flush() { if (sb.length >= 3) PART.findAll(sb).forEach { m -> if (m.value.length in 3..32) out.add(m.value.lowercase()) }; sb.setLength(0) }
+        for (b in head) { val c = b.toInt() and 0xFF; if (c in 0x20..0x7E) sb.append(c.toChar()) else flush() }
+        flush()
+        return out.take(max)
+    }
+
     fun plan(p: ModelProbe, preferGpu: Boolean): BackendPlan {
         val pref = if (preferGpu) listOf("GPU", "CPU") else listOf("CPU", "GPU")
         if (!p.readable || p.backends.isEmpty()) return BackendPlan.Try(listOf(if (preferGpu) "GPU" else "CPU"))   // nichts bekannt: wie bisher ein Versuch
@@ -51,12 +65,12 @@ object ModelDiagnosis {
         val r = (raw ?: "").replace(Regex("\\s+"), " ").trim()
         val head = when {
             r.contains("NOT_FOUND", ignoreCase = true) ->
-                "Die Modelldatei passt nicht zur eingebauten Runtime (Engine konnte nicht erstellt werden: Bestandteil nicht gefunden, z. B. passender Modellteil, Tokenizer oder Metadaten für ${tried.joinToString("/")})."
+                "Modelldatei und Runtime passen nicht zusammen: Engine nicht erstellbar (${tried.joinToString("/")}), ein Modellteil fehlt."
             r.contains("out of memory", ignoreCase = true) || r.contains("OutOfMemory") -> "Nicht genug Arbeitsspeicher zum Laden des Modells."
             r.contains("INVALID_ARGUMENT", ignoreCase = true) || r.contains("DATA_LOSS", ignoreCase = true) -> "Die Modelldatei ist beschädigt oder hat ein falsches Format."
             r.contains("UNIMPLEMENTED", ignoreCase = true) || r.contains("UNSUPPORTED", ignoreCase = true) -> "Die Modelldatei nutzt Funktionen, die diese Runtime-Version nicht unterstützt."
             else -> "Laden fehlgeschlagen."
         }
-        return "$head Modell: ${p.summary()}. Die heruntergeladene Datei wurde nicht gelöscht. Detail: ${r.take(160)}"
+        return "$head Datei bleibt erhalten. Modell: ${p.summary()}. Detail: ${r.take(120)}"
     }
 }

@@ -25,14 +25,22 @@ class ModelDiagnosisTest {
     }
     @Test fun not_found_gets_german_message_without_stacktrace() {
         val m = ModelDiagnosis.friendly("LiteRtlLmJniException: Failed to create engine: NOT_FOUND\n  at a.b.c(Native Method)\n  at x", cpuGpu, listOf("CPU"))
-        assertTrue(m.startsWith("Die Modelldatei passt nicht zur eingebauten Runtime"))
-        assertTrue(m.contains("nicht gelöscht") && m.contains("Backends CPU/GPU"))
+        assertTrue(m.startsWith("Modelldatei und Runtime passen nicht zusammen"))
+        assertTrue(m.contains("Datei bleibt erhalten") && m.contains("Backends CPU/GPU"))
         assertTrue(!m.contains("\n"))
     }
     @Test fun detail_is_truncated_and_summary_lists_known_facts() {
         val m = ModelDiagnosis.friendly("x".repeat(500), npuOnly, listOf("CPU"))
         assertTrue(m.length < 600 && m.contains("SoC sm8550") && m.contains("NPU QUALCOMM"))
     }
+    @Test fun header_parts_keep_only_section_and_backend_names() {
+        val head = ("\u0000\u0001LITERTLM\u0002tf_lite_prefill_decode\u0000hello world secret\u0000backend_constraint\u0000npu\u0000sm8550\u0000tokenizer\u0000ab\u0000").toByteArray(Charsets.ISO_8859_1)
+        val p = ModelDiagnosis.headerParts(head)
+        assertTrue(p.containsAll(listOf("tf_lite_prefill_decode", "backend_constraint", "npu", "sm8550", "tokenizer")))
+        assertTrue(p.none { it.contains("secret") || it.contains("hello") })
+    }
+    @Test fun header_parts_are_bounded() { assertTrue(ModelDiagnosis.headerParts(("tf_lite_a\u0000".repeat(100)).toByteArray(), 5).size <= 5) }
+    @Test fun summary_includes_parts() { assertTrue(cpuGpu.copy(parts = listOf("tf_lite_prefill_decode")).summary().contains("Dateiteile tf_lite_prefill_decode")) }
     @Test fun oom_and_corruption_are_distinguished() {
         assertTrue(ModelDiagnosis.friendly("java.lang.OutOfMemoryError", cpuGpu, listOf("CPU")).startsWith("Nicht genug Arbeitsspeicher"))
         assertTrue(ModelDiagnosis.friendly("INVALID_ARGUMENT: bad", cpuGpu, listOf("CPU")).startsWith("Die Modelldatei ist beschädigt"))

@@ -207,6 +207,7 @@ class LocalLlmPlugin : Plugin() {
                 soc = runCatching { info.socName(m) }.getOrNull(),
                 minRuntime = runCatching { info.minRuntimeVersion() }.getOrNull(),
                 maxContext = runCatching { info.maxContextTokens() }.getOrNull(),
+                parts = runCatching { java.io.FileInputStream(f).use { ins -> val buf = ByteArray(1 shl 20); val n = ins.read(buf); ModelDiagnosis.headerParts(if (n > 0) buf.copyOf(n) else ByteArray(0)) } }.getOrDefault(emptyList()),
             )
         }
     } catch (t: Throwable) { ModelProbe(false, probeError = "${t.javaClass.simpleName}") }

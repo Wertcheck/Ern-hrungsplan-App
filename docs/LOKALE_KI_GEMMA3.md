@@ -74,3 +74,19 @@ Befunde, behoben und getestet bzw. kompiliert: „Entladen“ machte die lokale 
 - Download und Initialisierung bleiben getrennt; ein Ladefehler löscht die Datei nie, der Download-Knopf erscheint bei vorhandener Datei nicht erneut; Löschen nur über „Modell löschen“ mit Bestätigung.
 - Tests: `ModelDiagnosisTest` (8 JVM-Tests: Backend-Auswahl, NPU-only, NOT_FOUND-Text, Kürzung, OOM/Beschädigung). Auf dem Gerät **nicht** geprüft.
 - Mögliche Folge je Gerätebefund: Meldet die App „nur NPU“, ist eine CPU-fähige `.litertlm`-Datei (Download-Adresse unter „Erweitert“) nötig; ein NPU-Betrieb bräuchte die Qualcomm-Laufzeitbibliotheken im APK und ist hier nicht umgesetzt.
+
+### Gerätebefund 2 (S23 Ultra, 0.12.1-test) und Analyse (0.12.2-test)
+
+**Beleg vom Gerät (Screenshot):** Datei 658 MB vorhanden; die Runtime liest aus der Datei: Typ LLM, Backends **CPU/GPU/NPU**, SoC **SM8550**, NPU-Marke **QUALCOMM**. Der Start auf CPU und GPU scheitert trotzdem mit `NOT_FOUND`. Die zusätzliche Anzeige war durch `errorText` auf 300 Zeichen abgeschnitten („Kon“) – behoben (700).
+
+**Belegte Schlüsse (Quellcode `google-ai-edge/LiteRT-LM`, Stand 2026-12-11, und gelesene Bibliothek 0.20.1):**
+- Die Backend-Angabe in `ModelInfo` ist eine in der Datei hinterlegte Deklaration (`c/model_info.cc`), kein Nachweis, dass für jedes Backend ein Modellteil vorhanden ist.
+- `NOT_FOUND` entsteht beim Auflösen von Modellteilen (`ModelResourcesLitertLm::GetTFLiteModel`/`GetTFLiteModelSectionBuffer`: „<teil> not found in the model“), bei Tokenizer, LlmMetadata oder ExecutorMetadata. Welcher Teil fehlt, ist ohne die Datei nicht belegbar.
+- `litertlm-android` 0.20.1 ist die **neueste** veröffentlichte Version (Google Maven: 0.17.0 … 0.20.1); ein Runtime-Upgrade ist keine Option.
+- Die Datei trägt den Zusatz `_sm8550` (SoC-spezifisch, für den NPU-Pfad gebaut). Die App nutzt Backend.CPU/GPU; NPU braucht die Qualcomm-Dispatch-Bibliotheken (`Backend.NPU(nativeLibraryDir)`), die nicht im APK sind. NPU wird deshalb nicht automatisch gewählt.
+
+**Nicht belegt:** dass genau der NPU-Zusatz den CPU/GPU-Start verhindert. Dazu fehlt der Inhalt der Datei.
+
+**Umsetzung 0.12.2-test:** `ModelDiagnosis.headerParts` liest aus den ersten 1 MB des Dateikopfs nur Bezeichner von Modellteilen/Backends (z. B. `tf_lite_prefill_decode`, `tokenizer`, `backend_constraint`, `npu`, `sm8550`; keine Inhalte) und zeigt sie in der Fehlermeldung („Dateiteile …“). Meldung gekürzt und nicht mehr abgeschnitten. Tests: 23 JVM-Tests (11 Diagnose inkl. Kopfbezeichner, 11 Download, 1 Beispiel). Gerät: nicht geprüft.
+
+**Nächster Schritt mit der Meldung:** Zeigt „Dateiteile“ nur NPU-/sm8550-Teile (kein CPU/GPU-Prefill/Decode), ist die Datei NPU-only → eine CPU-fähige `.litertlm` (unter „Erweitert“ per HTTPS-Adresse) verwenden. Fehlt dagegen `tokenizer`/`metadata`, ist der Download unvollständig/falsch.
