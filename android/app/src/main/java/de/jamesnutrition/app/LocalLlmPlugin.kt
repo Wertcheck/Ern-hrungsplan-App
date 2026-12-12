@@ -165,9 +165,26 @@ class LocalLlmPlugin : Plugin() {
             val t0 = System.currentTimeMillis()
             try {
                 synchronized(lock) { if (engine != null) unloadLocked("anderes Modell") }
-                val cfg = EngineConfig(modelPath = f.absolutePath, backend = if (useGpu) Backend.GPU() else Backend.CPU(), maxNumTokens = maxTokens, cacheDir = ctx().cacheDir.absolutePath)
-                val e = Engine(cfg)
-                try { e.initialize() } catch (t: Throwable) { try { e.close() } catch (_: Throwable) {}; throw t }
+                // Metadaten aus der Modelldatei selbst lesen (Runtime-API) – Download und Initialisierung sind getrennt; bei Fehlern bleibt die Datei erhalten
+                val probe = probeModel(f)
+                val plan = ModelDiagnosis.plan(probe, useGpu)
+                if (plan is BackendPlan.Unusable) {
+                    synchronized(lock) { engine = null; loadedFile = null; state = "error"; lastError = plan.message + " (${probe.summary()})" }
+                    return@execute fail(call, plan.code, lastError ?: plan.message)
+                }
+                val order = (plan as BackendPlan.Try).order
+                var e: Engine? = null
+                var lastT: Throwable? = null
+                for (b in order) {
+                    val cfg = EngineConfig(modelPath = f.absolutePath, backend = if (b == "GPU") Backend.GPU() else Backend.CPU(), maxNumTokens = maxTokens, cacheDir = ctx().cacheDir.absolutePath)
+                    val cand = Engine(cfg)
+                    try { cand.initialize(); e = cand; break } catch (t: Throwable) { try { cand.close() } catch (_: Throwable) {}; lastT = t; if (t is OutOfMemoryError) throw t }
+                }
+                if (e == null) {
+                    val msg = ModelDiagnosis.friendly(lastT?.let { "${it.javaClass.simpleName}: ${it.message}" }, probe, order)
+                    synchronized(lock) { engine = null; loadedFile = null; state = "error"; lastError = msg }
+                    return@execute fail(call, "load_failed", msg)
+                }
                 if (destroyed) { try { e.close() } catch (_: Throwable) {}; throw IllegalStateException("App beendet") }
                 synchronized(lock) { engine = e; loadedFile = file; state = "loaded"; loadMs = System.currentTimeMillis() - t0; scheduleIdle() }
                 call.resolve(statusObj(file))
@@ -177,6 +194,22 @@ class LocalLlmPlugin : Plugin() {
             }
         }
     }
+
+    /** Liest Typ/Backends/SoC aus der Modelldatei (ModelInfo der Runtime); Fehler werden nie nach außen geworfen. */
+    private fun probeModel(f: File): ModelProbe = try {
+        com.google.ai.edge.litertlm.ModelInfo.from(f.absolutePath).use { info ->
+            val m = com.google.ai.edge.litertlm.Modality.TEXT
+            ModelProbe(
+                readable = true,
+                modelType = runCatching { info.modelType.name }.getOrNull(),
+                backends = runCatching { info.supportedBackends(m).map { it.name } }.getOrDefault(emptyList()),
+                npuBrand = runCatching { info.npuBrand(m).name }.getOrNull(),
+                soc = runCatching { info.socName(m) }.getOrNull(),
+                minRuntime = runCatching { info.minRuntimeVersion() }.getOrNull(),
+                maxContext = runCatching { info.maxContextTokens() }.getOrNull(),
+            )
+        }
+    } catch (t: Throwable) { ModelProbe(false, probeError = "${t.javaClass.simpleName}") }
 
     @PluginMethod
     fun unload(call: PluginCall) {

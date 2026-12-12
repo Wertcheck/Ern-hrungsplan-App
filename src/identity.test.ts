@@ -24,7 +24,7 @@ describe('Produktidentität James Nutrition', () => {
     const g = read('android/app/build.gradle')
     expect(g).toContain('namespace = "de.jamesnutrition.app"')
     expect(g).toContain('applicationId "de.jamesnutrition.app"')
-    expect(g).toContain('versionName "0.12.0-test"')
+    expect(g).toContain('versionName "0.12.1-test"')
     expect(read('android/app/src/main/res/values/strings.xml')).toContain('<string name="app_name">James Nutrition</string>')
     expect(read('android/app/src/main/java/de/jamesnutrition/app/MainActivity.java')).toContain('package de.jamesnutrition.app;')
     expect(read('android/app/src/main/java/de/jamesnutrition/app/SecureStorePlugin.java')).toContain('package de.jamesnutrition.app;')

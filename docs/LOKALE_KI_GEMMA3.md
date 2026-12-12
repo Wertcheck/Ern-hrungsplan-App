@@ -59,3 +59,18 @@ Befunde, behoben und getestet bzw. kompiliert: „Entladen“ machte die lokale 
 
 ## Download-Tests (JVM)
 `ModelDownloader.kt` (reines JVM, aus dem Plugin ausgelagert) wird von `ModelDownloaderTest` (11 Tests, `./gradlew :app:testDebugUnitTest`) gegen einen lokalen HTTP-Server geprüft: vollständiger Download mit SHA-256, Fortsetzung per Range, Server ohne Range, abgeschnittener Stream (Fehler, Teildatei bleibt, keine Zieldatei), falsche Prüfsumme (Datei verworfen), zu wenig Speicher, HTTP 404/403, Abbruch, unsichere Weiterleitung, Bearer-Token. **Nicht** getestet: echter Hugging-Face-Download, Engine-Laden/Inferenz (nur auf dem Gerät).
+
+## Fehler „Failed to create engine: NOT_FOUND“ (S23-Befund, 0.12.1-test)
+
+**Befund vom Gerät:** Modell (658 MB) heruntergeladen, `Engine.initialize()` scheitert mit `LiteRtlLmJniException: Failed to create engine: NOT_FOUND`.
+
+**Was belegt ist (Analyse der eingebundenen `litertlm-android` 0.20.1, nur Cloud):** Die native Bibliothek erzeugt `NOT_FOUND` u. a. mit den Meldungen „model container has no matching TFLiteWeights section“, „ExecutorMetadata not found in the model file“ und „model file not found in task bundle“. Die Runtime kann außerdem Metadaten aus der Datei lesen (`ModelInfo`: Typ, unterstützte Backends je Modalität, NPU-Marke, SoC, Mindest-Runtime, Kontextlänge). Die App lud bisher ausschließlich mit `Backend.CPU()`/`GPU()`. Die Dateiendung `_sm8550` weist auf eine für die Qualcomm-NPU (SM8550 = Snapdragon 8 Gen 2) vorbereitete Variante hin.
+
+**Was NICHT belegt ist:** Welche der Ursachen tatsächlich zutrifft (NPU-only-Artefakt ohne CPU-Teil, fehlender Bestandteil, Runtime-Version), lässt sich ohne die Datei nicht entscheiden (Hugging Face aus der Cloud gesperrt, Datei nicht vorhanden). Es wurde deshalb weder Runtime noch Modellformat geändert.
+
+**Korrektur (Diagnose + sauberes Verhalten, nicht geraten):**
+- `ModelDiagnosis.kt` (reine JVM-Logik): liest vor dem Start die Modellmetadaten (`probeModel`), wählt nur Backends, die die Datei laut Metadaten unterstützt (CPU/GPU, Reihenfolge nach Wunsch), und probiert sie nacheinander. Ist die Datei nur für NPU ausgelegt, wird das klar gemeldet (Code `model_backend`) statt nativ abzustürzen.
+- Verständliche deutsche Fehlermeldung statt abgeschnittenem Native-Stacktrace; sie nennt die gelesenen Modelleigenschaften (z. B. „Backends NPU, SoC sm8550“) und die gekürzte Rohmeldung. Diese Zeile bitte aus der App (Einstellungen → Lokale KI) zurückmelden – sie entscheidet die Ursache.
+- Download und Initialisierung bleiben getrennt; ein Ladefehler löscht die Datei nie, der Download-Knopf erscheint bei vorhandener Datei nicht erneut; Löschen nur über „Modell löschen“ mit Bestätigung.
+- Tests: `ModelDiagnosisTest` (8 JVM-Tests: Backend-Auswahl, NPU-only, NOT_FOUND-Text, Kürzung, OOM/Beschädigung). Auf dem Gerät **nicht** geprüft.
+- Mögliche Folge je Gerätebefund: Meldet die App „nur NPU“, ist eine CPU-fähige `.litertlm`-Datei (Download-Adresse unter „Erweitert“) nötig; ein NPU-Betrieb bräuchte die Qualcomm-Laufzeitbibliotheken im APK und ist hier nicht umgesetzt.
