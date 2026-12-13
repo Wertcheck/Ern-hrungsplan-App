@@ -131,8 +131,8 @@ describe('Status „Modell nicht verfügbar“ nach Laden', () => {
 describe('QA-Befunde 0.12.7', () => {
   const P = (t: string) => parseCommands(t, { state: base, today: T } as never) as { kind: string }
   it('Verneinung in späterem Satz → keine Wiederholungs-Aktion', () => {
-    expect(P('Trage zum Frühstück zwei Eier ein. Das soll nicht für jeden Tag gelten').kind).not.toBe('clarify')
-    expect(P('Trage zum Frühstück zwei Eier ein. Jeden Tag? Nein').kind).not.toBe('clarify')
+    expect((P('Trage zum Frühstück zwei Eier ein. Das soll nicht für jeden Tag gelten') as { options?: unknown[] }).options ?? []).toHaveLength(0)
+    expect((P('Trage zum Frühstück zwei Eier ein. Jeden Tag? Nein') as { options?: unknown[] }).options ?? []).toHaveLength(0)
   })
   it('Kommaform wird erkannt', () => {
     expect(P('Trage zum Frühstück zwei Eier und 200 g Hackfleisch ein, jeden Tag').kind).toBe('clarify')
@@ -140,5 +140,25 @@ describe('QA-Befunde 0.12.7', () => {
   it('Plan-Auskunft: „Was esse ich heute?“ ja, Bedingungsfrage nein', () => {
     expect(ask('Was esse ich heute?').text).toMatch(/kcal/)
     expect(ask('Was esse ich zum Frühstück, wenn ich Eier nicht mag?').text).not.toMatch(/steht auf deinem Plan/)
+  })
+})
+
+describe('Restlücken 0.12.9', () => {
+  const P = (t: string) => parseCommands(t, { state: base, today: T } as never) as { kind: string; question?: string; options?: { commands: { items?: { grams?: number; count?: number }[] }[] }[] }
+  it('Verneinung → Rückfrage statt Cloud-Hinweis', () => {
+    const r = P('Trage zum Frühstück zwei Eier ein. Das soll nicht für jeden Tag gelten')
+    expect(r.kind).toBe('clarify'); expect(r.question).toMatch(/ändere ich nichts/)
+  })
+  it('Menge nach dem Namen', () => {
+    const r = P('Trage zum Frühstück Hackfleisch 200 g und Eier 2 ein, jeden Tag')
+    expect(r.options?.[0].commands[0].items?.map(i => i.grams ?? i.count)).toEqual([200, 2])
+  })
+  it('halbe Banane', () => {
+    const r = P('Trage zum Frühstück eine halbe Banane und 200 g Quark ein, jeden Tag')
+    expect(r.kind).toBe('clarify')
+  })
+  it('„Tausche das Frühstück morgen“ nutzt morgen; Auskunft sagt „Morgen“', () => {
+    expect(ask('Tausche mein Frühstück morgen').text).toContain('2026-11-17')
+    expect(ask('Was esse ich morgen zum Frühstück?').text).toMatch(/^Morgen/)
   })
 })

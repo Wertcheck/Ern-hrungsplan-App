@@ -41,7 +41,8 @@ export function localAnswer(text: string, state: AppState, ctx: PlanContext, ana
       if (!day) return { text: `Für ${date} gibt es keinen Plan (dein Plan reicht von ${state.plan.days[0].date} bis ${state.plan.days.at(-1)!.date}).`, proposals: [] }
       const ms = day.meals.filter(m => !slotW || m.slot === slotW)
       if (!ms.length) return { text: `Für ${date} ist ${slotW ? SLOT_LABEL[slotW] : 'keine Mahlzeit'} nicht geplant.`, proposals: [] }
-      const when = date === today ? 'Heute' : `Am ${date}`
+      const tm = new Date(today + 'T00:00:00Z'); tm.setUTCDate(tm.getUTCDate() + 1)
+      const when = date === today ? 'Heute' : date === tm.toISOString().slice(0, 10) ? 'Morgen' : `Am ${date.slice(8)}.${date.slice(5, 7)}.`
       return { text: `${when} steht auf deinem Plan:\n${ms.map(m => `• ${SLOT_LABEL[m.slot]}: ${ctx.recipes.get(m.recipeId)?.name ?? '?'} (≈ ${Math.round(mealMacros(m, ctx.recipes, ctx.foods, ctx.oils).kcal)} kcal)`).join('\n')}\nÄndern geht z. B. mit „Tausche das ${slotW ? SLOT_LABEL[slotW] : 'Mittagessen'} ${date === today ? 'heute' : 'morgen'}“.`, proposals: [] }
     }
     if (/\beiweiss\b|\bprotein\b/.test(f) && /\b(diese woche|woche|insgesamt)\b/.test(f) && /\b(wie viel|wieviel|wie viele)\b/.test(f)) {
@@ -96,7 +97,8 @@ export function localAnswer(text: string, state: AppState, ctx: PlanContext, ana
   // 4) Mahlzeit austauschen
   if (has(t, /tausch|ersetz|alternativ|statt|anders/)) {
     if (!state.plan) return { text: 'Es gibt noch keinen Plan. Erstelle zuerst einen Ernährungsplan.', proposals: [] }
-    const day = state.plan.days.find(d => d.date >= today) ?? state.plan.days[0]
+    const w4 = parseWhen(nfold(text), today)
+    const day = (w4.kind === 'date' && w4.date ? state.plan.days.find(d => d.date === w4.date) : undefined) ?? state.plan.days.find(d => d.date >= today) ?? state.plan.days[0]
     const slot = SLOT_WORDS.find(([rx]) => rx.test(t))?.[1]
     const meal = (slot ? day.meals.find(m => m.slot === slot) : undefined) ?? day.meals.find(m => m.slot === 'mittag') ?? day.meals[0]
     if (!meal) return { text: 'Für diesen Tag gibt es keine Mahlzeit zum Austauschen.', proposals: [] }

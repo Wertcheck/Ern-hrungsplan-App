@@ -306,12 +306,15 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
     const blocked = /\b(nicht|kein|keine|keinen|keiner|nie|niemals|ohne)\b/.test(c) || /\?/.test(c) || /\?|^(darf|soll|kann|sollte|wie viel|wieviel|was|warum|welche)\b/.test(c1) || /\b(plane|erstelle|tausche|ersetze|setze|loesche|entferne|streiche|berechne|aendere)\b/.test(c1)
     const RECUR = /\b(jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage)\b/
     const ENTRY = /\b(trag\w*|nimm|nehme|fuge|fuege|plane)\b.*\b(ein|auf|hinzu)\s*(?:(?:,|\s)\s*(?:das soll )?(?:fur )?(?:jeden tag|taglich|immer|alle tage)(?: gelten)?)?$/.test(c1) || /\b(eintragen|aufnehmen|hinzufugen)\b/.test(c1)
+    if (sl && /\b(nicht|kein|keine|nie|niemals)\b/.test(c) && /\b(jeden tag|taglich|immer|alle tage)\b/.test(c) && /\b(trag\w*|nimm|nehme|plane|essen|haben|einplanen|eintragen)\b/.test(c1))
+      return { kind: 'clarify', question: 'Alles klar – dann ändere ich nichts. Soll es nur für einen bestimmten Tag gelten? Sag z. B. „Trage heute zum Frühstück zwei Eier ein“.', options: [], notes: [] } as NluResult
     if (sl && !blocked && (RECUR.test(c1) || (ENTRY && RECUR.test(c))) && (ENTRY || /\b(essen|haben|einplanen|zu mir nehmen)\b/.test(c1))) {
       const m = c1.match(/\b(?:jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:jeden tag|taglich|immer|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:essen|haben|einplanen|zu mir nehmen)\b/)
         ?? c1.match(/\b(?:fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:eintragen|aufnehmen|hinzufugen|ein|auf|hinzu)\s*(?:(?:,|\s)\s*(?:das soll )?(?:fur )?(?:jeden tag|taglich|immer|alle tage)(?: gelten)?)?$/)
       // „zwei hundert“ / „zweihundert“ / „zweihundertfünfzig“ → Ziffern (Zahlwörter vor den Mengen auflösen)
       const body = (m?.[1] ?? '').replace(/\bmindestens\b|\bbitte\b|\bgerne\b/g, ' ')
         .replace(/\b([a-z]+?)\s+hundert\b/g, '$1hundert')
+        .replace(/\bhalb(?:e|en|er)\b/g, '0.5')
         .replace(/\b[a-z]{4,}\b/g, w => { const v = /^(eine|einen|einem|einer|eins)$/.test(w) ? null : wordToNumber(w); return v !== null && v >= 2 ? String(v) : w })
       const items: { food_name: string; grams?: number; count?: number }[] = []
       let bad = false
@@ -319,8 +322,17 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
       const NOT_FOOD = /^(mal|male|stunden?|minuten?|tage|tagen|wochen|uhr|prozent|portionen?|scheiben?|stuecke?|stuck|essloeffel|teeloeffel|el|tl|kcal|gramm|tag|woche)$/
       for (let x = re.exec(body); x; x = re.exec(body)) {
         const n = /^\d/.test(x[1]) ? Number(x[1].replace(',', '.')) : wordToNumber(x[1]) ?? 1
+        if (/^(und|mit|zu|von|sowie|oder)$/.test(x[3])) continue
         if (NOT_FOOD.test(x[3]) || !(n > 0)) { items.length = 0; bad = true; break }
         if (x[2]) items.push({ food_name: x[3], grams: Math.round(x[2] === 'kg' ? n * 1000 : n) }); else items.push({ food_name: x[3], count: n })
+      }
+      if (!bad && !items.length) {  // „Hackfleisch 200 g“ / „Eier 2“ (Menge nach dem Namen)
+        const re2 = /([a-z]{3,})\s+(\d+(?:[.,]\d+)?)\s*(kg|g|gramm)?(?=\s+und\b|\s*,|\s*$)/g
+        for (let x = re2.exec(body); x; x = re2.exec(body)) {
+          if (NOT_FOOD.test(x[1]) || /^(und|mit|zu|von)$/.test(x[1])) continue
+          const n = Number(x[2].replace(',', '.')); if (!(n > 0)) continue
+          if (x[3]) items.push({ food_name: x[1], grams: Math.round(x[3] === 'kg' ? n * 1000 : n) }); else items.push({ food_name: x[1], count: n })
+        }
       }
       // Zutaten ohne Menge dürfen nicht stillschweigend wegfallen → Rückfrage
       if (!bad && items.length) {

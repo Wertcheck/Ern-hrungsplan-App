@@ -95,3 +95,7 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - Ursache „Modell nicht verfügbar“ trotz geladenem Modell: ein früherer Laufzeitfehler (alte NPU-Datei, NOT_FOUND) blieb gespeichert und wurde nach erfolgreichem Laden nicht gelöscht → wird jetzt beim Laden gelöscht.
 - Unabhängiger QA-Agent (0.12.7): Browser-Lauf mit dem Screenshot-Satz bestanden (Plan 7/7 Tage, Planansicht, Undo, Plan-Auskunft ohne Zustandsänderung). Befunde behoben: Verneinung/Frage im Folgesatz, Kommaform („… ein, jeden Tag“), „Was esse ich heute?“, Bedingungsfragen. Offen/niedrig: Mengenangabe nach dem Namen („Hackfleisch zwei hundert Gramm“), „halbe Banane“, Altfehler: „Tausche … morgen“ in localAnswer nutzt ersten Plantag.
 - Nachweis: tsc ohne Fehler, Vitest 652/652, E2E advisor 10, app 88, actions 15 PASS (ai.cjs unverändert seit 0.12.7: 25). S23-Abnahme offen.
+
+## 0.12.9-test – Restlücken aus QA-Runde 2 (Nachtrag)
+- Behoben: Menge nach dem Namen („Hackfleisch 200 g“), „halbe Banane“ (0,5), Verneinung → Rückfrage statt Cloud-Hinweis, „Tausche … morgen“ nutzt den genannten Tag, Plan-Auskunft sagt „Morgen“/„Am 14.12.“ statt ISO.
+- Nachweis: tsc ohne Fehler, Vitest 656/656; E2E advisor/app/actions/ai und pytest, Gradle-JVM advisor 10, app 88, actions 15, ai 25 PASS; pytest 211; JVM grün. Offen: S23-Abnahme (Gemma-Inferenz, Status „Lokales LLM aktiv“ auf dem Gerät).
