@@ -11,6 +11,7 @@ import { analyzeGaps } from '../domain/nutrients'
 import { macroTarget } from '../domain/rules'
 import type { Proposal } from './types'
 import { smallTalk } from './persona'
+import { fold as nfold, parseWhen } from './nlu'
 
 export interface LocalAnswer { text: string; proposals: Proposal[]; /** true: nur die allgemeine Rückfallantwort (nichts Passendes gefunden) */ fallback?: boolean }
 const has = (t: string, rx: RegExp) => rx.test(t.toLowerCase())
@@ -28,6 +29,39 @@ export function localAnswer(text: string, state: AppState, ctx: PlanContext, ana
   const t = text.toLowerCase()
   const talk = smallTalk(text, state, ctx, today); if (talk) return { text: talk.text, proposals: [] }
   if (has(t, /^\s*(hilfe|help|befehle)\b/)) return { text: HELP_TEXT, proposals: [] }
+
+  // 0b) Plan-Auskunft (nur lesen): „Was esse ich morgen zum Frühstück?“, „Wie viel Eiweiß diese Woche?“, „Welche Zutaten fehlen?“
+  {
+    const f = nfold(text)
+    const slotW = SLOT_WORDS.find(([rx]) => rx.test(t))?.[1]
+    if (/\b(was (esse|gibt|steht|koche|habe)|welche mahlzeit|was ist geplant|was steht)\b/.test(f) && !/\b(tausche|ersetze|aendere|setze)\b/.test(f) && (slotW || /\b(plan|essen|geplant|mahlzeit|mahlzeiten)\b/.test(f))) {
+      if (!state.plan) return { text: 'Du hast noch keinen Plan. Soll ich dir einen erstellen? Sag z. B. „Plane 7 Tage“.', proposals: [] }
+      const w = parseWhen(f, today), date = w.kind === 'date' && w.date ? w.date : today
+      const day = state.plan.days.find(d => d.date === date)
+      if (!day) return { text: `Für ${date} gibt es keinen Plan (dein Plan reicht von ${state.plan.days[0].date} bis ${state.plan.days.at(-1)!.date}).`, proposals: [] }
+      const ms = day.meals.filter(m => !slotW || m.slot === slotW)
+      if (!ms.length) return { text: `Für ${date} ist ${slotW ? SLOT_LABEL[slotW] : 'keine Mahlzeit'} nicht geplant.`, proposals: [] }
+      const when = date === today ? 'Heute' : `Am ${date}`
+      return { text: `${when} steht auf deinem Plan:\n${ms.map(m => `• ${SLOT_LABEL[m.slot]}: ${ctx.recipes.get(m.recipeId)?.name ?? '?'} (≈ ${Math.round(mealMacros(m, ctx.recipes, ctx.foods, ctx.oils).kcal)} kcal)`).join('\n')}\nÄndern geht z. B. mit „Tausche das ${slotW ? SLOT_LABEL[slotW] : 'Mittagessen'} ${date === today ? 'heute' : 'morgen'}“.`, proposals: [] }
+    }
+    if (/\beiweiss\b|\bprotein\b/.test(f) && /\b(diese woche|woche|insgesamt)\b/.test(f) && /\b(wie viel|wieviel|wie viele)\b/.test(f)) {
+      if (!state.plan) return { text: 'Du hast noch keinen Plan, daher kann ich kein Eiweiß auswerten.', proposals: [] }
+      const days = state.plan.days.filter(d => d.date >= today).slice(0, 7)
+      if (!days.length) return { text: 'Im Plan gibt es keine kommenden Tage.', proposals: [] }
+      const tot = days.reduce((a, d) => a + dayTotals(d, ctx).protein, 0)
+      return { text: `Für die nächsten ${days.length} Tage sind insgesamt ${Math.round(tot)} g Eiweiß geplant (Ø ${Math.round(tot / days.length)} g pro Tag, berechnet von der Ernährungs-Engine). Das ist die geplante Menge – ob du alles gegessen hast, wertet die App über „gegessen“-Markierungen aus.`, proposals: [] }
+    }
+    if (/\b(zutaten|lebensmittel)\b/.test(f) && /\b(fehlen|fehlt|brauche|brauchen|besorgen|kaufen)\b/.test(f)) {
+      if (!state.plan) return { text: 'Du hast noch keinen Plan – daher gibt es auch keine fehlenden Zutaten.', proposals: [] }
+      const need = new Map<string, number>()
+      for (const d of state.plan.days.filter(x => x.date >= today)) for (const m of d.meals) for (const i of ctx.recipes.get(m.recipeId)?.ingredients ?? []) {
+        const id = i.foodId === 'oil:warm' ? state.plan.oils.warm : i.foodId === 'oil:cold' ? state.plan.oils.cold : i.foodId
+        const fd = id ? ctx.foods.get(id) : undefined; if (fd && !state.pantry.includes(fd.id)) need.set(fd.name, (need.get(fd.name) ?? 0) + i.grams * m.factor * state.profile.persons)
+      }
+      const top = [...need].sort((a, b) => b[1] - a[1]).slice(0, 8)
+      return { text: top.length ? `Für deinen Plan (ab heute) fehlen dir laut Kühlschrank noch ${need.size} Zutaten. Die größten Posten: ${top.map(([n, g]) => `${n} (${Math.round(g)} g)`).join(', ')}. Mit „Setze … auf die Einkaufsliste“ übernehme ich sie.` : 'Alle Zutaten deines Plans sind laut Kühlschrank vorhanden.', proposals: [] }
+    }
+  }
 
   // 1) Ernährungsweise erklären
   const diet = allDiets().find(d => t.includes(d.label.toLowerCase()) || t.includes(String(d.id)) || (d.id === 'lowcarb' && /low.?carb/.test(t)) || (d.id === 'highprotein' && /high.?protein/.test(t)) || (d.id === 'keto' && /keto/.test(t)))

@@ -304,9 +304,15 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
   {
     const c1 = c.split(/[.!?]\s/)[0], sl = slotOf(c1)
     const blocked = /\b(nicht|kein|keine|keinen|keiner|nie|niemals|ohne)\b/.test(c1) || /\?|^(darf|soll|kann|sollte|wie viel|wieviel|was|warum|welche)\b/.test(c1) || /\b(plane|erstelle|tausche|ersetze|setze|loesche|entferne|streiche|berechne|aendere)\b/.test(c1)
-    if (sl && !blocked && /\b(jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage)\b/.test(c1) && /\b(essen|haben|einplanen|zu mir nehmen)\b/.test(c1)) {
+    const RECUR = /\b(jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage)\b/
+    const ENTRY = /\b(trag\w*|nimm|nehme|fuge|fuege|plane)\b.*\b(ein|auf|hinzu)\s*$/.test(c1) || /\b(eintragen|aufnehmen|hinzufugen)\b/.test(c1)
+    if (sl && !blocked && (RECUR.test(c1) || (ENTRY && RECUR.test(c))) && (ENTRY || /\b(essen|haben|einplanen|zu mir nehmen)\b/.test(c1))) {
       const m = c1.match(/\b(?:jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:jeden tag|taglich|immer|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:essen|haben|einplanen|zu mir nehmen)\b/)
-      const body = (m?.[1] ?? '').replace(/\bmindestens\b|\bmindestens\b|\bbitte\b|\bgerne\b/g, ' ')
+        ?? c1.match(/\b(?:fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:eintragen|aufnehmen|hinzufugen|ein|auf|hinzu)\s*$/)
+      // „zwei hundert“ / „zweihundert“ / „zweihundertfünfzig“ → Ziffern (Zahlwörter vor den Mengen auflösen)
+      const body = (m?.[1] ?? '').replace(/\bmindestens\b|\bbitte\b|\bgerne\b/g, ' ')
+        .replace(/\b([a-z]+?)\s+hundert\b/g, '$1hundert')
+        .replace(/\b[a-z]{4,}\b/g, w => { const v = /^(eine|einen|einem|einer|eins)$/.test(w) ? null : wordToNumber(w); return v !== null && v >= 2 ? String(v) : w })
       const items: { food_name: string; grams?: number; count?: number }[] = []
       let bad = false
       const re = /(\d+(?:[.,]\d+)?|ein|eine|einen|zwei|drei|vier|funf)\s*(kg|g|gramm)?\s+(?:von\s+)?([a-z]{2,})/g

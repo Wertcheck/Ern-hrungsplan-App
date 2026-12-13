@@ -94,3 +94,26 @@ describe('QA-Befunde (unabhängiger Review) – Regressionen', () => {
     expect(verifyApplied(mk('Banane'), c.state)).toMatch(/fehlt/)
   })
 })
+
+describe('S23-Screenshot-Satz und Plan-Auskunft', () => {
+  it('„trage … ein. Das soll für jeden Tag gelten“ mit „zwei hundert Gramm“', () => {
+    const r = parseCommands('Bitte trage für mein Frühstück zwei Eier und zwei hundert Gramm Rinderhackfleisch ein. Das soll für jeden Tag gelten', { state: base, today: T } as never) as { kind: string; question?: string; options?: { commands: { type: string; items?: { grams?: number; count?: number }[] }[] }[] }
+    expect(r.kind).toBe('clarify')
+    const cmd = r.options![0].commands[0]
+    expect(cmd.type).toBe('set_slot_foods')
+    expect(cmd.items!.map(i => i.count ?? i.grams)).toEqual([2, 200])
+  })
+  it('„zweihundert Gramm“ zusammengeschrieben', () => {
+    const r = parseCommands('Trage für das Mittagessen jeden Tag zweihundert Gramm Hackfleisch ein', { state: base, today: T } as never) as { kind: string; options?: { commands: { items?: { grams?: number }[] }[] }[] }
+    expect(r.options?.[0].commands[0].items?.[0].grams).toBe(200)
+  })
+  it('Was esse ich morgen zum Frühstück? – Antwort aus dem Plan, keine Änderung', () => {
+    const a = ask('Was esse ich morgen zum Frühstück?')
+    expect(a.fallback).toBeFalsy()
+    expect(a.text).toMatch(/Frühstück: .+kcal/)
+  })
+  it('Eiweiß diese Woche und fehlende Zutaten', () => {
+    expect(ask('Wie viel Eiweiß habe ich diese Woche gegessen?').text).toMatch(/g Eiweiß geplant/)
+    expect(ask('Welche Zutaten fehlen mir für meinen Plan?').fallback).toBeFalsy()
+  })
+})
