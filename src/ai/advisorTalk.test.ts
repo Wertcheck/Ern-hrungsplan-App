@@ -117,3 +117,28 @@ describe('S23-Screenshot-Satz und Plan-Auskunft', () => {
     expect(ask('Welche Zutaten fehlen mir für meinen Plan?').fallback).toBeFalsy()
   })
 })
+
+describe('Status „Modell nicht verfügbar“ nach Laden', () => {
+  it('Laufzeitfehler wird nach erfolgreichem Laden gelöscht', async () => {
+    const { noteLocalRuntimeError, clearLocalRuntimeError, localLlmState } = await import('./localModel/provider')
+    noteLocalRuntimeError(new Error('NOT_FOUND alte Datei'))
+    clearLocalRuntimeError()
+    // In Node ist das native Modell nicht unterstützt → ehrlich „Regelbasierter Fallback“, nie „nicht verfügbar“ durch Altfehler
+    expect((await localLlmState()).kind).toBe('fallback')
+  })
+})
+
+describe('QA-Befunde 0.12.7', () => {
+  const P = (t: string) => parseCommands(t, { state: base, today: T } as never) as { kind: string }
+  it('Verneinung in späterem Satz → keine Wiederholungs-Aktion', () => {
+    expect(P('Trage zum Frühstück zwei Eier ein. Das soll nicht für jeden Tag gelten').kind).not.toBe('clarify')
+    expect(P('Trage zum Frühstück zwei Eier ein. Jeden Tag? Nein').kind).not.toBe('clarify')
+  })
+  it('Kommaform wird erkannt', () => {
+    expect(P('Trage zum Frühstück zwei Eier und 200 g Hackfleisch ein, jeden Tag').kind).toBe('clarify')
+  })
+  it('Plan-Auskunft: „Was esse ich heute?“ ja, Bedingungsfrage nein', () => {
+    expect(ask('Was esse ich heute?').text).toMatch(/kcal/)
+    expect(ask('Was esse ich zum Frühstück, wenn ich Eier nicht mag?').text).not.toMatch(/steht auf deinem Plan/)
+  })
+})

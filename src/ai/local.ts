@@ -34,7 +34,7 @@ export function localAnswer(text: string, state: AppState, ctx: PlanContext, ana
   {
     const f = nfold(text)
     const slotW = SLOT_WORDS.find(([rx]) => rx.test(t))?.[1]
-    if (/\b(was (esse|gibt|steht|koche|habe)|welche mahlzeit|was ist geplant|was steht)\b/.test(f) && !/\b(tausche|ersetze|aendere|setze)\b/.test(f) && (slotW || /\b(plan|essen|geplant|mahlzeit|mahlzeiten)\b/.test(f))) {
+    if (/\b(was (esse|gibt|steht|koche|habe)|welche mahlzeit|was ist geplant|was steht)\b/.test(f) && !/\b(tausche|ersetze|aendere|setze|wenn|falls|mag|wochen|monat\w*)\b/.test(f) && (slotW || /\bwas esse ich (heute|morgen)\b/.test(f) || /\b(plan|essen|geplant|mahlzeit|mahlzeiten)\b/.test(f))) {
       if (!state.plan) return { text: 'Du hast noch keinen Plan. Soll ich dir einen erstellen? Sag z. B. „Plane 7 Tage“.', proposals: [] }
       const w = parseWhen(f, today), date = w.kind === 'date' && w.date ? w.date : today
       const day = state.plan.days.find(d => d.date === date)

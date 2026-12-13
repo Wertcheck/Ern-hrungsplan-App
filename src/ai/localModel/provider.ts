@@ -60,6 +60,7 @@ export function numbersGrounded(a: LlmAction, text: string): boolean {
 async function ensureLoaded(): Promise<void> {
   const host = getHost()
   if (host.state === 'idle' || host.state === 'disposed') await host.load(activeFile())
+  clearLocalRuntimeError()  // Modell ist geladen → alter Fehler (z. B. frühere Datei) gilt nicht mehr
 }
 
 /** Antwort → NluResult. Aktionen immer mit Bestätigung. */

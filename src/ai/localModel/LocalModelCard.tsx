@@ -3,6 +3,7 @@ import { Btn, Card, Field, InfoTip, Notice, inputCls } from '../../ui/kit'
 import { MODEL, activeFile, fileNameForUrl, loadSettings, saveSettings, type LocalModelSettings } from './config'
 import { errorCode, errorText, isLocalModelSupported, plugin, type NativeStatus } from './bridge'
 import { getHost, releaseHost } from './nativeEngine'
+import { clearLocalRuntimeError } from './provider'
 
 const mb = (b: number) => b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1).replace('.', ',')} GB` : `${Math.round(b / 1048576)} MB`
 const STATE_LABEL: Record<string, string> = { idle: 'Bereit zum Laden', downloading: 'Lädt herunter …', loading: 'Wird geladen …', loaded: 'Geladen (im Speicher)', busy: 'Rechnet …', error: 'Fehler' }
@@ -91,7 +92,7 @@ export function LocalModelCard() {
       <div className="flex flex-wrap gap-2 mt-2">
         {!present && !downloading && <Btn disabled={busy} onClick={() => void download()}>{st?.partialBytes ? 'Download fortsetzen' : 'Modell herunterladen'}</Btn>}
         {downloading && <Btn variant="ghost" onClick={() => void plugin().cancelDownload()}>Download abbrechen</Btn>}
-        {present && !st?.loaded && <Btn variant="soft" disabled={busy} onClick={() => void run(() => getHost().load(activeFile()), 'Modell geladen.')}>Jetzt laden</Btn>}
+        {present && !st?.loaded && <Btn variant="soft" disabled={busy} onClick={() => void run(async () => { await getHost().load(activeFile()); clearLocalRuntimeError() }, 'Modell geladen.')}>Jetzt laden</Btn>}
         {present && st?.loaded && <Btn variant="soft" disabled={busy} onClick={() => void run(() => releaseHost(), 'Modell entladen, Speicher freigegeben.')}>Entladen</Btn>}
         {present && <Btn variant="danger" disabled={busy || downloading} onClick={() => { if (window.confirm('Modelldatei vom Gerät löschen?')) { set({ enabled: false }); void run(() => plugin().deleteModel({ file: activeFile() }), 'Modell gelöscht.') } }}>Modell löschen</Btn>}
       </div>
