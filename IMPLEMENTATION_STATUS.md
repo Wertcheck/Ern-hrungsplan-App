@@ -156,6 +156,9 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Lokaler Berater ohne Gemma:** Fortschritt, „Was fehlt im Plan?“ und Rezepte aus dem Kühlschrank (Ausschlüsse/Allergien geprüft). Ein Test prüft alle Beispielsätze des Beraters und der Vorschlagsknöpfe.
 - **Offen:** physische S23-Abnahme (Antwortzeit, GPU, Speicherverhalten).
 
+## 0.13.12-test (automatisiert getestet, nicht auf dem S23 geprüft)
+- App-Icon und Startbildschirm an die dunkle Gestaltung angepasst (Details: `docs/DESIGNSYSTEM.md`). Keine Änderung an der App-Logik.
+
 ## 0.13.11-test (automatisiert getestet, nicht auf dem S23 geprüft)
 - **Favoriten und Wieder-Erlauben:** „Entferne Lachs aus meinen Favoriten“, „Erlaube Lachs wieder“, „Keine Eier mehr ausschließen“ wirken auf das Lebensmittel (Wieder-Erlauben mit Bestätigung); Rezepte weiter mit dem Wort „Rezept“ oder ihrem genauen Namen. Eine Begründung mit „nicht“ löst keine Rückfrage mehr aus.
 - **Gespräch ohne Modell:** Alltagssätze werden aus Bausteinen erkannt („Hallo, wie geht es dir?“, „Danke für deine Hilfe“, „Bist du eine KI?“, „Ich bin heute müde“). Enthält der Satz irgendetwas anderes, geht er wie bisher an Regeln oder Modell.

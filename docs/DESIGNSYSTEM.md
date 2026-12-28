@@ -83,3 +83,4 @@ Persönliche Angaben (z. B. bevorzugte Öle) erzeugen eine Bestätigungskarte; e
 - Makrofarben wie im Vorbild: Eiweiß Orange (#ff7a2f), Kohlenhydrate Violett (#a66bff), Fett Türkis (#19b5c4); Warnung Gelb (#ffb020), Fehler Koralle (#ff6b5e).
 - Umsetzung über Design-Tokens (`src/index.css` `@theme`) – Token-Namen (cream/paper/forest/…) blieben, nur die Werte wechselten; Komponentenlogik, Action Engine und Nutrition Engine unverändert. Eingabefelder `bg-field`. Nur Dunkelmodus (kein Hell-Modus).
 - Geprüft per Cloud-Chromium-Screenshots (412×915) und Tests; Prüfung auf dem echten S23: offen.
+- **App-Icon (0.13.12):** Blatt-Logo der App (#35e07a / #1fa355) auf dunklem Verlauf (#1d1f23 → #0b0b0c); Startbildschirm dunkel statt Creme; einfarbige Ebene für Androids Themen-Symbole. Erzeugung: `node scripts/make-icons.cjs && python3 scripts/android-assets.py`.
