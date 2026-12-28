@@ -94,10 +94,17 @@ export function parseWhen(t: string, today: string): When {
   if (/\bmorgen\b/.test(t) && !/guten morgen/.test(t)) return { kind: 'date', date: addDays(today, 1) }
   if (/\bgestern\b/.test(t)) return { kind: 'date', date: addDays(today, -1) }
   if (/\bheute\b|\bheut\b/.test(t)) return { kind: 'today' }
-  const dm = t.match(/\b(\d{1,2})\.\s?(\d{1,2})?\.?\s?(januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember)?/)
+  const dm = t.match(/\b(\d{1,2})\.\s?(\d{1,2})?\.?\s?(januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember)?(?:\s?(20[2-9]\d)\b(?!\s?(?:kcal|kalorien|g\b|gramm|ml|schritte)))?/)
   if (dm && (dm[3] || dm[2])) {
-    const y = Number(today.slice(0, 4)), mon = dm[3] ? MONTHS.indexOf(dm[3]) + 1 : Number(dm[2])
-    if (mon >= 1 && mon <= 12) return { kind: 'date', date: `${y}-${String(mon).padStart(2, '0')}-${String(Number(dm[1])).padStart(2, '0')}` }
+    const y = Number(dm[4] ?? today.slice(0, 4)), mon = dm[3] ? MONTHS.indexOf(dm[3]) + 1 : Number(dm[2])
+    if (mon >= 1 && mon <= 12) {
+      const iso = (yr: number) => `${yr}-${String(mon).padStart(2, '0')}-${String(Number(dm[1])).padStart(2, '0')}`
+      // Ohne Jahresangabe das nächstliegende Jahr: am 28.12. ist „5. Januar“ der kommende, am 2.1. ist „31.12.“ der vergangene
+      // Vergangenes („Gewichtseintrag vom 1.5.“, „am 1.5. gegessen“) meint immer das letzte solche Datum
+      if (!dm[4] && /\b(gegessen|gefruhstuckt|gewichtseintrag\w*|gewogen|wog|hatte|habe|war|gab)\b/.test(t)) return { kind: 'date', date: iso(iso(y) > today ? y - 1 : y) }
+      const off = dm[4] ? 0 : (Date.parse(iso(y)) - Date.parse(today)) / 86_400_000
+      return { kind: 'date', date: iso(off < -180 ? y + 1 : off > 330 ? y - 1 : y) }
+    }
   }
   const wd = WEEKDAYS.find(d => new RegExp(`\\b(am |nachsten |kommenden )?${d}\\b`).test(t))
   if (wd) { const cur = new Date(today + 'T00:00:00Z').getUTCDay(); let diff = (WEEKDAYS.indexOf(wd) - cur + 7) % 7; if (diff === 0) diff = 7; return { kind: 'date', date: addDays(today, diff) } }
@@ -165,7 +172,7 @@ const REFUSE_ALLERGY = 'Allergien und Unverträglichkeiten kann ich nicht änder
 const REFUSE_MEDICAL = 'Dazu kann ich keine medizinische Einschätzung geben und keine Diagnosen oder Behandlungsentscheidungen treffen. Bitte sprich das mit Ärztin/Arzt oder einer Ernährungsfachkraft ab. Ich kann dir bei Planung und Nährwerten helfen.'
 
 // ---------------------------------------------------------------- Klauseln
-const VERBS = '(?:aendere|andere|setze|erhohe|erhoehe|senke|reduziere|verringere|tausche|ersetze|wechsle|loesche|losche|halbiere|verdopple|verdoppele|entferne|streiche|fuge|fuege|erstelle|berechne|stelle|trage|hake|schliesse|bevorzuge|aktiviere|deaktiviere|mach|mache|ich (?:moechte|mochte|will|esse|wiege|bin|mag)|mein (?:zielgewicht|gewicht|kalorienziel|proteinziel|eiweissziel|fettziel))'
+const VERBS = '(?:aendere|andere|setze|erhohe|erhoehe|senke|reduziere|verringere|tausche|ersetze|wechsle|loesche|losche|halbiere|verdopple|verdoppele|entferne|streiche|fuge|fuege|erstelle|plane|berechne|stelle|trage|hake|schliesse|bevorzuge|aktiviere|deaktiviere|mach|mache|ich (?:moechte|mochte|will|esse|wiege|bin|mag)|mein (?:zielgewicht|gewicht|kalorienziel|proteinziel|eiweissziel|fettziel))'
 export function splitClauses(raw: string): string[] {
   const t = fold(raw).replace(/\s+/g, ' ')
   const parts: string[] = []
@@ -181,6 +188,16 @@ export function splitClauses(raw: string): string[] {
   return parts.map(p => p.replace(/[.!?]+$/, '').trim()).filter(Boolean)
 }
 
+const realDate = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso }
+/** Wörter, die zu einem reinen Planauftrag gehören. Alles andere kann ein Wunsch sein („Zöliakie“, „halal“, „lass Milch weg“), den ein neuer Plan übergehen würde. */
+const PLAN_WORDS = new Set('bitte danke hallo hi hey moin servus guten tag abend james mir uns mich ich du wir kannst konntest konnen wurdest wurde will mochte mochten brauche hatte gern gerne mal doch jetzt neu neue neuen neuer neues einen ein eine den die das der dem meinen mein meine unseren plan plane planen planst ernahrungsplan essensplan wochenplan speiseplan erstelle erstellen erstellst mach mache machen machst generiere berechne tage tagen woche wochen fur ab am von mit und dann los nachsten nachste kommenden kommende diese dieser heute morgen ubermorgen montag dienstag mittwoch donnerstag freitag samstag sonnabend sonntag januar februar marz april mai juni juli august september oktober november dezember ein zwei drei vier funf sechs sieben acht neun zehn vierzehn'.split(' '))
+export const hasPlanWish = (text: string): boolean => (fold(text).match(/[^\W\d_]+/g) ?? []).some(w => !PLAN_WORDS.has(w))
+export const PLAN_WISH_TEXT = 'Zusätzliche Wünsche kann ich nicht im selben Satz in einen neuen Plan übernehmen, deshalb habe ich keinen Plan erstellt. Lege Allergien, Ausschlüsse und Ernährungsweise zuerst unter „Einstellungen“ fest. Sag danach „Plane 7 Tage“, dann halte ich sie im ganzen Plan ein.'
+/** Einstellungen, die vor einem neuen Plan gelten müssen */
+const BEFORE_PLAN = new Set(['update_food_preferences', 'update_food', 'add_food', 'remove_food', 'set_diets', 'set_restriction', 'set_strict_traces', 'custom_exclusion', 'set_custom_rule', 'update_oil_preferences', 'set_calorie_mode', 'update_calorie_target', 'update_macros', 'update_nutrition_goal', 'update_activity_level', 'update_user_profile', 'update_weight', 'update_target_weight'])
+const MEAL_OPS = new Set(['set_portion', 'remove_meal', 'swap_meal', 'add_meal', 'set_eaten', 'set_slot_foods', 'ensure_food_in_slot'])
+const GREETING = /^(?:(?:hallo|hi|hey|moin|servus|guten (?:morgen|tag|abend)|danke|bitte|james|ok|okay|ja|super|gut)\s*)+$/
+
 export function parseCommands(raw: string, input: NluInput): NluResult {
   const whole = fold(raw)
   if (/(mach|mache|nimm|nehme)?.{0,25}(ruckgangig|zuruck(nehmen|setzen)|undo)|\bnimm das zuruck\b|\bzuruck\b.{0,10}\bbitte\b/.test(whole) && !/zuruck(setzen)? .*(makro|ziel)/.test(whole)) return { kind: 'undo' }
@@ -192,11 +209,24 @@ export function parseCommands(raw: string, input: NluInput): NluResult {
     if (r.kind === 'refuse') return r
     if (r.kind === 'undo') return r
     if (r.kind === 'commands') { commands.push(...r.commands); notes.push(...r.notes); confirm ||= !!r.confirm }
-    else if (r.kind === 'clarify') { clarify ??= { ...r, notes: [...r.notes] }; }
-    else unparsed.push(c)
+    else if (r.kind === 'clarify') { if (clarify) unparsed.push(c); else clarify = { ...r, notes: [...r.notes] } }
+    else if (!GREETING.test(c)) unparsed.push(c)
   }
+  // Neuer Plan: Bleibt ein Teil unverstanden („Ich bin allergisch gegen Nüsse. Erstelle einen Plan“), keinen Plan anbieten, der ihn übergeht
+  const planned = [...commands, ...(clarify as Extract<NluResult, { kind: 'clarify' }> | null)?.options.flatMap(o => o.commands) ?? []].some(x => x.type === 'create_plan')
+  if (planned && unparsed.length) return { kind: 'clarify', question: `Diesen Teil kann ich beim Planen nicht berücksichtigen: „${unparsed.join('“, „')}“. ${PLAN_WISH_TEXT}`, options: [], notes: [] }
+  if (planned && commands.some(x => MEAL_OPS.has(x.type))) return { kind: 'clarify', question: 'Ein neuer Plan ersetzt alle Mahlzeiten. Sag mir bitte zuerst nur den Plan, z. B. „Plane 7 Tage“, und danach die Änderung an der Mahlzeit.', options: [], notes: [] }
+  // Einstellungen → Plan → Werte für einzelne Tage (sonst überschreibt der neue Plan „heute 3000 kcal“)
+  const before = (x: Command) => BEFORE_PLAN.has(x.type) && !(x.type === 'update_calorie_target' && x.scope !== 'permanent')
+  const rank = (x: Command) => before(x) ? 0 : (x.type as string) === 'create_plan' ? 1 : 2
+  if (planned) commands.sort((a, b) => rank(a) - rank(b))
+  else if (commands.length && !commands.some(x => x.type === 'regenerate_plan') && /\bplane \d{1,2} tage?\b|\b(erstelle|mach|mache)\b.{0,20}plan\b/.test(whole)) notes.push('Einen neuen Plan habe ich dabei nicht erstellt. Sag dafür z. B. „Plane 7 Tage“.')
+  // „Nur vegan. Erstelle einen Plan“: erkannte Einstellungen gehören zu jeder Auswahl, sonst entstünde ein Plan ohne sie
+  const open = clarify as Extract<NluResult, { kind: 'clarify' }> | null
+  if (planned && open?.options.some(o => o.commands.some(x => x.type === 'create_plan'))) return { ...open, notes: [...notes, ...open.notes], options: open.options.map(o => ({ ...o, commands: [...commands.filter(before), ...o.commands, ...commands.filter(x => !before(x))] })) }
   // Bei einer Rückfrage werden die übrigen Teile nicht ausgeführt → sagen statt still weglassen
   if (clarify && commands.length) notes.push('Der andere Teil deines Wunsches ist noch nicht ausgeführt. Sag ihn mir danach bitte noch einmal.')
+  if (clarify && unparsed.length) notes.push(`Nicht verstanden: „${unparsed.join('“, „')}“`)
   if (clarify) return { ...clarify, notes: [...notes, ...clarify.notes], commands: commands.length ? commands : undefined }
   if (!commands.length) return { kind: 'none' }
   if (unparsed.length) notes.push(`Nicht verstanden und übersprungen: „${unparsed.join('“, „')}“`)
@@ -314,6 +344,7 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
     if (m && (m[1] || /plan\b/.test(c.replace(/^(bitte )?plane\b/, '')))) {
       const from = m[3] ? parseWhen(`ab ${m[3]}`, today) : null
       if (!from || from.kind === 'date' || from.kind === 'today') {
+        if (from?.date && !realDate(from.date)) return { kind: 'clarify', question: 'Dieses Datum gibt es nicht. Ab wann soll ich planen? Sag z. B. „Plane 7 Tage ab morgen“.', options: [], notes: [] }
         if (from?.kind === 'date' && from.date && from.date < today) return { kind: 'clarify', question: 'Dieses Startdatum liegt in der Vergangenheit. Ab wann soll ich planen? Sag z. B. „Plane 7 Tage ab morgen“.', options: [], notes: [] }
         const n = m[1] ? (/^\d/.test(m[1]) ? Number(m[1]) : wordToNumber(m[1]) ?? 1) * (/^woche/.test(m[2]) ? 7 : 1) : /wochenplan/.test(c) ? 7 : 0
         const mk = (days: number) => ({ type: 'create_plan', days, ...(from?.kind === 'date' ? { start_date: from.date } : {}) }) as unknown as Command
