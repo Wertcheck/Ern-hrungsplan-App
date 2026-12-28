@@ -32,12 +32,15 @@ export function verifyApplied(commands: unknown[], after: AppState): string | nu
         break
       }
       case 'set_slot_foods': {
-        const want = ((c.items as { food_name: string; grams?: number }[]) ?? []).map(i => findFood(after.foods, i.food_name).food?.id)
+        const want = ((c.items as { food_name: string; grams?: number; count?: number }[]) ?? []).map(i => {
+          const food = findFood(after.foods, i.food_name).food
+          return { id: food?.id, grams: i.grams ?? (i.count !== undefined && food?.unit ? Math.round(i.count * food.unit.grams) : undefined) }
+        })
         for (const dt of (c.dates as string[]) ?? []) {
           const ok = day(after, dt)?.meals.some(m => {
             if (m.slot !== c.slot) return false
             const r = after.recipes.find(x => x.id === m.recipeId)
-            return !!r && r.id.startsWith('custom-slot-') && r.ingredients.length === want.length && want.every(id => id && r.ingredients.some(i => i.foodId === id))
+            return !!r && r.id.startsWith('custom-slot-') && r.ingredients.length === want.length && want.every(x => x.id && r.ingredients.some(i => i.foodId === x.id && (x.grams === undefined || Math.abs(i.grams - x.grams) < 1)))
           })
           if (!ok) return `Am ${dt} fehlt die gewünschte Mahlzeit nach dem Speichern im Plan.`
         }

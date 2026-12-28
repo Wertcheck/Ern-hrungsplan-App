@@ -111,13 +111,21 @@ const DAY_RX = /\b(heute|morgen|ubermorgen|gestern|montag|dienstag|mittwoch|donn
  * `several`: mehrere Tage/Zeitraum/Ausnahme oder mehrere Mahlzeiten genannt – nie still auf eine Auswahl kürzen, sondern nachfragen.
  */
 export function slotIntentScope(raw: string, today: string): { negated: boolean; onlyDate?: string; several?: 'tage' | 'mahlzeiten' } {
-  const t = fold(raw).replace(/\bheute (morgen|fruh|mittag|abend)\b/g, 'heute')
+  const WD = 'montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag'
+  const t = fold(raw).replace(/\bheute (morgen|fruh)\b/g, 'heute').replace(new RegExp(`\\b(${WD}) (morgen|fruh)\\b`, 'g'), '$1')
+    .replace(new RegExp(`\\b(heute|morgen|ubermorgen|${WD}) (vormittag|nachmittag|mittag|abend)\\b(?! und| oder|,)`, 'g'), '$1').replace(/\b(vor|nach)mittags?\b/g, ' ')
+    .replace(/\b\d+[.,]\d+ ?(kg|g|gramm|kilo|l|liter|ml|eier\w*|stuck|scheiben?|portion\w*)\b/g, ' ').replace(/\b(\d+|ein|eine|zwei|drei|vier|funf) bis (\d+|zwei|drei|vier|funf|sechs)\b(?!\.)/g, ' ')
   const negated = /\b(nicht|kein|keine|keinen|keiner|nie|niemals)\b/.test(t.replace(/\bnicht (mehr|weniger) als\b/g, ' '))
   const strong = STRONG_RECUR.test(t) && !/\bnur (?:fur )?(heute|morgen|ubermorgen|am \w+tag)\b/.test(t)
   const rest = t.replace(new RegExp(STRONG_RECUR.source, 'g'), ' ')
-  const days = new Set((rest.match(DAY_RX) ?? []).map(x => x.trim()))
+  // Direkt nebeneinander stehende Bezeichnungen desselben Tages („Montag, den 23.11.“, „heute, Montag“) zählen einmal – „heute und Montag“ sind zwei Tage
+  const found = [...new Set((rest.match(DAY_RX) ?? []).map(x => x.trim()))], isWd = (x: string) => WEEKDAYS.includes(x), q = (x: string) => x.replace(/[.]/g, '\\.')
+  const wdOf = (x: string) => { const w = parseWhen(x, today), d = w.kind === 'today' ? today : w.date; return d ? new Date(d + 'T00:00:00Z').getUTCDay() : -1 }
+  const beside = (x: string, y: string) => new RegExp(`\\b${x},? (?:den |dem |der |also )?${q(y)}|${q(y)},? (?:also |ein |dem |den )?${x}\\b`).test(rest)
+  const days = new Set(found.filter(x => !isWd(x) || !found.some(y => !isWd(y) && wdOf(y) === WEEKDAYS.indexOf(x) && beside(x, y))))
   const slots = [/fruhstuck/, /mittag/, /abend/, /snack|zwischenmahlzeit/].filter(x => x.test(rest)).length
-  if (slots > 1) return { negated, several: 'mahlzeiten' }
+  const times = new Set([...fold(raw).matchAll(new RegExp(`\\b(?:heute|morgen|ubermorgen|${WD}) (mittag|abend)\\b`, 'g'))].map(m => m[1]))
+  if (slots > 1 || times.size > 1) return { negated, several: 'mahlzeiten' }
   if (days.size > 1 || (/\b(ausser|bis)\b/.test(rest) && days.size) || /\b(jeden|jede|alle|immer) (montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)|\b(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)s\b|\bwochenende/.test(t) || /\bab (?:dem |ubermorgen|morgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|\d)/.test(rest) || (!strong && /\bab heute\b/.test(rest))) return { negated, several: 'tage' }
   if (strong) return { negated }
   const w = parseWhen(rest, today)
@@ -130,7 +138,7 @@ export const SEVERAL_TEXT = {
 /** Frage/Meinungsfrage statt Auftrag? („Kannst du … eintragen?“ ist ein Auftrag, „Kannst du mir sagen, ob …“ nicht.) */
 export function isQuestion(raw: string): boolean {
   const t = fold(raw), order = /\b(trag\w*|eintragen|einplanen|anpassen|hinzufugen|aufnehmen)\b/.test(t)
-  if (/\b(ob ich|meinst du|findest du|soll(te)? ich|ich sollte|kann ich|darf ich)\b/.test(t)) return true
+  if (/\b(ob ich|meinst du|findest du|soll(te)? ich|ich sollte|kann ich|darf ich)\b/.test(t) && !/^(bitte )?trag/.test(t)) return true
   if (/^(ist|sind|ware|waere|wie|wann|wo|ob|warum|was|welche|lohnt|macht|hilft|bringt)\b/.test(t)) return true
   if (/^(kannst|konntest|wurdest) du\b/.test(t)) return !order
   return /\?\s*$/.test(t) && !order
@@ -138,7 +146,9 @@ export function isQuestion(raw: string): boolean {
 
 // ---------------------------------------------------------------- Hilfen
 const SLOT_WORDS: [RegExp, MealSlot][] = [[/fruhstuck|morgenessen/, 'fruehstueck'], [/mittag/, 'mittag'], [/abend/, 'abend'], [/snack|zwischenmahlzeit|zwischenmahlzeiten/, 'snack']]
-const slotOf = (t: string): MealSlot | undefined => SLOT_WORDS.find(([rx]) => rx.test(t))?.[1]
+const slotOf = (t: string): MealSlot | undefined => SLOT_WORDS.map(([rx, x]) => ({ at: t.search(rx), x })).filter(m => m.at >= 0).sort((a, b) => a.at - b.at)[0]?.x
+/** Nur beim Eintragen: „heute Abend als Snack …“ meint den Snack. Bei anderen Befehlen gilt die zuerst genannte Mahlzeit (Nebensätze wie „weil ich zum Abendessen eingeladen bin“). */
+const entrySlotOf = (t: string): MealSlot | undefined => slotOf(t.match(/\b(?:zum|als|beim) (fruhstuck|mittagessen|abendessen|snack|zwischenmahlzeit)/)?.[1] ?? t)
 const DIETS: [RegExp, Style][] = [[/\bvegan\w*/, 'vegan'], [/vegetari\w*/, 'vegetarisch'], [/pescetari\w*|pesco/, 'pescetarisch'], [/flexitari\w*/, 'flexitarisch'], [/carnivor\w*|fleischfresser/, 'carnivore'], [/\bketo\w*/, 'keto'], [/low ?carb\w*/, 'lowcarb'], [/high ?protein|eiweissreich\w*/, 'highprotein'], [/paleo\w*|steinzeit\w*/, 'paleo'], [/mediterran\w*/, 'mediterran'], [/basisch\w*|alkalisch\w*/, 'basisch'], [/mischkost|ausgewogen\w*/, 'mischkost']]
 const fmt = (n: number) => n.toLocaleString('de-DE')
 const near = (nums: Num[], at: number, dir: 'after' | 'any' = 'any', max = 40): Num | undefined => nums.filter(n => (dir === 'after' ? n.start >= at : true) && Math.abs(n.start - at) <= max).sort((a, b) => Math.abs(a.start - at) - Math.abs(b.start - at))[0]
@@ -334,7 +344,7 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
 
   // ---- „Jeden Tag zum Frühstück 2 Eier und 200 g Hackfleisch essen“ → wiederkehrende Mahlzeitenfestlegung (Rückfrage Zeitraum, Vorschau, Undo über die Engine)
   {
-    const cj = c.replace(/\b(fruhstuck|mittagessen|abendessen|snack)[.,]\s+(?=standardmassig|standardmaessig|taglich|jeden tag|immer)/g, '$1 ').replace(/\bstandardmaessig\b/g, 'standardmassig'), c1 = cj.split(/(?<!\d)[.!?]\s/)[0], sl = slotOf(c1)
+    const cj = c.replace(/\b(fruhstuck|mittagessen|abendessen|snack)[.,]\s+(?=standardmassig|standardmaessig|taglich|jeden tag|immer)/g, '$1 ').replace(/\bstandardmaessig\b/g, 'standardmassig'), c1 = cj.split(/(?<!\d)[.!?]\s/)[0], sl = entrySlotOf(c1)
     const scope1 = slotIntentScope(c, today), asked = isQuestion(c + (endsAsked ? '?' : ''))
     const blocked = asked || /\b(nicht|kein|keine|keinen|keiner|nie|niemals|ohne)\b/.test(c) || /\?/.test(c) || /\?|^(darf|soll|kann|sollte|wie viel|wieviel|was|warum|welche)\b/.test(c1) || /\b(plane|erstelle|tausche|ersetze|setze|loesche|entferne|streiche|berechne|aendere)\b/.test(c1)
     const RECUR = /\b(jeden tag|taglich\w*|standardmassig|immer|jeden morgen|jeden mittag|jeden abend|alle tage)\b/

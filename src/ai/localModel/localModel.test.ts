@@ -268,7 +268,7 @@ describe('Gerätebefund 0.13.6: zu langsam, zu viel Speicher', () => {
     expect(loadSettings().gpu ?? false).toBe(false)
   })
   it('abgeschnittener letzter Satz wird entfernt', async () => {
-    __setPluginForTests(mock([`${'Quark mit Beeren schmeckt gut und ist schnell gemacht. '.repeat(4)}Dazu passt noch etwas`]))
+    __setPluginForTests(mock([`${'Quark mit Beeren schmeckt gut und ist schnell gemacht. '.repeat(8)}Dazu passt noch etwas`]))
     expect(await chatLocal([{ role: 'user', content: 'Hi' }])).toMatch(/gemacht\.$/)
   })
 })

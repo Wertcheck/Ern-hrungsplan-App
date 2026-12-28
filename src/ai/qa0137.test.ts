@@ -1,0 +1,144 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CASE_TODAY as T, baseState } from './local/cases'
+import { buildContext } from '../domain/planner'
+import { planInfo } from './local'
+import { parseCommands } from './nlu'
+import { forbiddenMentions } from './persona'
+import { guardChatText, interpretLocal, isPureQuestion, trimCut } from './localModel/provider'
+import { __setPluginForTests, type LocalLlmPlugin } from './localModel/bridge'
+import { NativeLlmEngine, releaseHost, resetHostForTests } from './localModel/nativeEngine'
+import { commit } from './engine'
+import { verifyApplied } from './verify'
+import type { AppState, Preferences } from '../domain/types'
+
+const s0 = baseState(), cx = buildContext(s0.foods, s0.recipes, s0.prefs)
+const info = (t: string) => planInfo(t, s0, cx, T)
+const plus = (n: number) => { const d = new Date(T + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const de = (iso: string) => `${iso.slice(8)}.${iso.slice(5, 7)}.`
+const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], wd = (iso: string) => WD[new Date(iso + 'T00:00:00Z').getUTCDay()]
+type R = { kind: string; question?: string; options?: { commands: { dates?: string[]; slot?: string }[] }[] }
+const cmd = (t: string) => parseCommands(t, { state: s0, today: T } as never) as unknown as R
+const prefs = (p: Partial<Preferences>): AppState => ({ ...s0, prefs: { ...s0.prefs, styles: [], restrictions: [], customExclusions: [], ...p } })
+const al = (a: string) => prefs({ restrictions: [{ allergen: a as never, severity: 'intolerance' as never }] })
+
+describe('H1 Antworten werden nicht zerstört', () => {
+  const list = `Gerne! Hier sind ein paar gute Ideen.\n${['Quark mit Beeren und Nüssen', 'Haferflocken mit Banane und Zimt', 'Vollkornbrot mit Avocado und Tomate'].map(x => `* ${x}`).join('\n')}`
+  it('vollständige Listen bleiben, auch lange', () => { expect(trimCut(list)).toBe(list); const long = `${list}\n${'* Gemüsepfanne mit Tofu und Reis dazu\n'.repeat(8)}`.trim(); expect(trimCut(long)).toContain(long) })
+  it('abgebrochener Text endet am echten Satzende', () => {
+    const p = 'Quark mit Beeren schmeckt gut und ist schnell gemacht. '.repeat(8)
+    expect(trimCut(`${p}Gut geeignet sind z. B. Linsen und Kichererb`)).toBe(p.trim()); expect(trimCut(`${p}Schau dir den 20.11. genauer an und tau`)).toBe(p.trim())
+    expect(trimCut(`${'1. Reis mit Gemüse dazu\n'.repeat(17)}4.`)).not.toMatch(/\n4\.$/)
+  })
+})
+describe('H2/M5 Vorschläge des Modells', () => {
+  const mem = new Map<string, string>()
+  const use = (reply: string) => __setPluginForTests({ status: async () => ({}), load: async () => ({}), unload: async () => ({}), generate: async () => ({ text: reply, ms: 1 }), cancelGenerate: async () => undefined, addListener: async () => ({ remove: async () => undefined }) } as unknown as LocalLlmPlugin)
+  beforeEach(() => { vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v) }, removeItem: (k: string) => { mem.delete(k) } }); resetHostForTests() })
+  afterEach(() => { __setPluginForTests(null); resetHostForTests(); vi.unstubAllGlobals() })
+  const eggs = { type: 'set_slot_foods', slot: 'fruehstueck', items: [{ food_name: 'Ei', count: 2 }], scope: 'plan' }
+  it('mehrere Wünsche führen nie zu einer Serie über den ganzen Plan', async () => {
+    use(JSON.stringify({ type: 'multi', actions: [eggs, { type: 'update_shopping_list', op: 'add', name: 'Eier' }] }))
+    for (const q of ['Pack mir heute und morgen zwei Eier aufs Frühstück', 'Pack mir zwei Eier aufs Frühstück und schreib Eier auf die Liste']) expect((await interpretLocal(q, s0, T)).kind, q).toBe('clarify')
+  })
+  it('„keine Milch mehr“ sperrt den Einkaufswunsch nicht', async () => { use(JSON.stringify({ type: 'update_shopping_list', op: 'add', name: 'Milch' })); for (const [q, no] of [['Wir haben keine Milch mehr, pack die auf den Einkaufszettel', false], ['Schreib keine Milch auf die Liste', true]] as const) expect((await interpretLocal(q, s0, T)).kind === 'none', q).toBe(no) })
+  it('„nicht weglassen“ entfernt nichts', async () => { use(JSON.stringify({ type: 'remove_meal', day: 'today', slot: 'fruehstueck' })); expect((await interpretLocal('Bitte das Frühstück nicht weglassen', s0, T)).kind).toBe('none') })
+  it('Umschalten während einer Antwort wartet statt „busy“ zu melden', async () => {
+    let n = 0; __setPluginForTests({ unload: async () => { if (n++ < 2) throw Object.assign(new Error('busy'), { code: 'busy' }); return {} } } as unknown as LocalLlmPlugin)
+    await releaseHost(); expect(n).toBe(3)
+  })
+  it('Stopp beim Nachladen startet keine Erzeugung', async () => {
+    const ac = new AbortController(); let gen = 0
+    __setPluginForTests({ generate: async () => { gen++; throw Object.assign(new Error('x'), { code: 'not_loaded' }) }, load: async () => { ac.abort(); return {} }, cancelGenerate: async () => undefined } as unknown as LocalLlmPlugin)
+    await expect(new NativeLlmEngine().chat([{ role: 'user', content: 'Hi' }], { maxTokens: 5, signal: ac.signal })).rejects.toBeTruthy(); expect(gen).toBe(1)
+  })
+})
+describe('H3/M9 Allergiehinweise', () => {
+  it.each([['gluten', 'Haferflocken Sojasauce Wrap Tortilla Bier Croissant Kekse Gnocchi'], ['eier', 'Hühnerei Mayo Carbonara Rührei Eier'], ['fruktose', 'Apfel Honig'], ['fisch', 'Anchovis Pangasius'], ['schalentiere', 'Austern Krebs Garnelen'], ['nuesse', 'Pesto Studentenfutter Walnüsse'], ['laktose', 'Pudding Tzatziki Butter']])('erkannt: %s', (a, ws) => { for (const w of ws.split(' ')) expect(forbiddenMentions(`Probier doch ${w} dazu.`, al(a)), w).toContain(w) })
+  it.each([['eier', 'Feierabend feiern Schleier'], ['schalentiere', 'Krebsrisiko Brustkrebs'], ['laktose', 'Butternusskürbis Erdnusscreme Kakaobutter Pflanzenmilch'], ['gluten', 'Maisnudeln Linsennudeln']])('kein Fehlalarm: %s', (a, ws) => { for (const w of ws.split(' ')) expect(forbiddenMentions(`Das ist ${w} heute.`, al(a)), w).toEqual([]) })
+  it('Ernährungsweise', () => {
+    for (const w of ['Hühnchen', 'Ente', 'Gulasch', 'Schnitzel', 'Gelatine', 'Pute', 'Rinderhack']) expect(forbiddenMentions(`Nimm ${w} dazu`, prefs({ styles: ['vegan'] })), w).toEqual([w])
+    expect(forbiddenMentions('Computer, Rinde, gehackte Petersilie, Fruchtfleisch, Honigmelone', prefs({ styles: ['vegan'] }))).toEqual([])
+  })
+  it('eigene Ausschlüsse', () => {
+    const ex = (w: string) => prefs({ customExclusions: [w] })
+    expect(forbiddenMentions('Eier und Rührei', ex('Ei'))).toEqual(['Eier', 'Rührei']); expect(forbiddenMentions('Milchreis und Rotkohl', ex('Reis'))).toEqual(['Milchreis'])
+    expect(forbiddenMentions('Preise, Kreislauf, Reisen', ex('Reis'))).toEqual([]); expect(forbiddenMentions('Kohlenhydrate', ex('Kohl'))).toEqual([]); expect(forbiddenMentions('Rotkohl', ex('Kohl'))).toEqual(['Rotkohl']); expect(forbiddenMentions('Knoblauch', ex('Lauch'))).toEqual([]); expect(forbiddenMentions('Knoblauch', ex('Knoblauch'))).toEqual(['Knoblauch'])
+  })
+  it('Abraten ist keine Empfehlung', () => { for (const t of ['Nüsse solltest du meiden', 'Du kannst auf Nüsse verzichten', 'Das ist nussfrei']) expect(forbiddenMentions(t, al('nuesse')), t).toEqual([]) })
+})
+describe('M1/M2 Plan-Fragen', () => {
+  it('mehrere Tage werden alle beantwortet, mit der richtigen Mahlzeit', () => {
+    const a = info('Was esse ich heute und morgen')!; expect(a).toMatch(/^Heute/); expect(a).toMatch(/\nMorgen steht/)
+    const b = info('Was esse ich heute zum Frühstück und morgen zum Abendessen')!; const [h, m] = b.split('\n\n'); expect(h).toMatch(/^Heute[^]*Frühstück/); expect(h).not.toMatch(/• Abendessen/); expect(m).toMatch(/^Morgen[^]*Abendessen/); expect(m).not.toMatch(/• Frühstück/)
+    expect(info(`Was gibt es am ${wd(plus(2))} und ${wd(plus(3))}`)).toMatch(new RegExp(`Am ${de(plus(2)).replace(/\./g, '\\.')}[^]*Am ${de(plus(3)).replace(/\./g, '\\.')}`))
+  })
+  it('Tag ohne Monat, Monat ohne Tag', () => { expect(info(`Was gibt es am ${Number(plus(3).slice(8))}. zum Mittagessen`)).toMatch(new RegExp(`^Am ${plus(3).slice(8)}`)); expect(info('Wie sieht mein Plan im Dezember aus')).toMatch(/Nenne mir bitte einen Tag/) })
+  it.each(['Zeig mir meinen Plan', 'Zeig mir meinen Essensplan für heute', 'Was gibt es heute alles', 'Wie sehen meine Mahlzeiten heute aus', 'Zeig mir den Speiseplan'])('erkannt: %s', t => { expect(info(t)).toMatch(/^Heute/) })
+  it('morgen früh ist das Frühstück von morgen', () => { for (const t of ['Was gibt es morgen früh', 'Was gibt es morgen früh zum Frühstück']) { const r = info(t)!; expect(r).toMatch(/^Morgen/); expect(r).toMatch(/• Frühstück/); expect(r).not.toMatch(/• Mittag/) } })
+  it.each(['Zeig mir Gerichte für das Abendessen', 'Welche Snacks gibt es'])('Ideenwunsch: %s', t => { expect(info(t)).toBeNull() })
+})
+describe('M3 Einzeltage', () => {
+  const one = (t: string, date: string, slot = 'fruehstueck') => { const r = cmd(t); expect(r.kind, `${t}: ${r.question}`).toBe('clarify'); expect(r.options, `${t}: ${r.question}`).toHaveLength(1); expect(r.options![0].commands[0]).toMatchObject({ dates: [date], slot }) }
+  it('gleicher Tag doppelt benannt', () => {
+    one(`Trage am ${wd(plus(3))}, den ${de(plus(3))} zum Frühstück zwei Eier ein`, plus(3)); one(`Trage heute, ${wd(T)}, zum Frühstück zwei Eier ein`, T); one(`Trage morgen, also ${wd(plus(1))}, zum Frühstück zwei Eier ein`, plus(1))
+    one(`Trage ${wd(plus(3))} Morgen zum Frühstück zwei Eier ein`, plus(3))
+  })
+  it('Tageszeit neben der Mahlzeit', () => { one('Trage heute Nachmittag als Snack zwei Eier ein', T, 'snack'); one('Trage morgen Abend als Snack zwei Eier ein', plus(1), 'snack'); one('Trage heute Abend als Snack zwei Eier ein', T, 'snack'); one('Trage morgen Mittag 200 g Lachs zum Abendessen ein', plus(1), 'abend'); one('Trage heute Abend zwei Eier ein', T, 'abend') })
+  it('Mengen sind kein Datum', () => { const q = cmd('Trage heute zum Frühstück 0.5 kg Quark ein').question ?? ''; expect(q).not.toMatch(/mehrere bestimmte Tage/) })
+  it('echte Mehrfachangaben fragen weiter nach', () => { for (const t of ['Trage heute und morgen zum Frühstück zwei Eier ein', 'Trage heute bis Freitag zum Frühstück zwei Eier ein', 'Trage morgen Mittag und Abend zwei Eier ein']) expect(cmd(t).question, t).toMatch(/mehrere/) })
+})
+describe('M4/M8/N1', () => {
+  it('Aufträge gelten nicht als reine Frage', () => {
+    for (const t of ['Kann ich das Mittagessen heute verdoppeln?', 'Kann ich das Frühstück morgen weglassen?', 'Kann ich Milch auf die Einkaufsliste schreiben?', 'Was hältst du von Lachs? Schreib ihn auf die Einkaufsliste', 'Hat das Abendessen Milch? Dann nimm es raus', 'Macht mir bitte einen Plan', 'Was ich nicht mag, sind Pilze']) expect(isPureQuestion(t), t).toBe(false)
+    expect(isPureQuestion('Welche anderen Eiweißquellen gibt es?')).toBe(true)
+  })
+  it('Zahlen-Schutz: brauchbarer Teil bleibt, Warnungen nicht umgedreht', () => {
+    expect(guardChatText('Haferflocken mit Beeren sind ein super Start in den Tag. Das sind nur 300 kcal.').text).toBe('Haferflocken mit Beeren sind ein super Start in den Tag.')
+    for (const t of ['Über 100 g Leber ist schädlich. Leber ist ein sehr gutes Lebensmittel für dich.', 'Ab 50 g täglich wird Paranuss ungesund. Sie schmeckt aber wirklich sehr gut.']) expect(guardChatText(t).ok, t).toBe(false)
+  })
+  it('Nachprüfung bemerkt eine falsche Menge', () => { 
+    const c = (count: number) => [{ type: 'set_slot_foods', slot: 'fruehstueck', dates: [T], items: [{ food_name: 'Hühnerei', count }] }]
+    const r = commit(c(2) as never, s0, 'user', T); expect(r.ok).toBe(true); const after = (r as { state: AppState }).state
+    expect(verifyApplied(c(2), after)).toBeNull(); expect(verifyApplied(c(3), after)).toMatch(/fehlt/)
+  })
+})
+
+describe('Gegenprüfung 0.13.8: Rückschritte', () => {
+  const chat = (q: string): AppState => ({ ...s0, ai: { ...s0.ai, chat: [{ id: '1', role: 'user' as const, content: q, ts: '' }] } })
+  const next = (q: string, f: string) => planInfo(f, chat(q), cx, T)!
+  const meal = (d: string, slot: string) => s0.plan!.days.find(x => x.date === d)!.meals.find(m => m.slot === slot)!.id
+  it('R1 Nebensatz ändert nicht die Mahlzeit', () => {
+    const ids = (t: string) => JSON.stringify(cmd(t))
+    const a = ids('Halbiere das Mittagessen heute weil ich zum Abendessen eingeladen bin'); expect(a).toContain(meal(T, 'mittag')); expect(a).not.toContain(meal(T, 'abend'))
+    const b = ids('Lösche das Frühstück heute weil ich zum Mittagessen eingeladen bin'); expect(b).toContain(meal(T, 'fruehstueck')); expect(b).not.toContain(meal(T, 'mittag'))
+  })
+  it('R2 zwei Tage bleiben zwei Tage', () => { for (const t of [`Trage heute und ${wd(T)} zum Frühstück zwei Eier ein`, `Trage heute und nächsten ${wd(T)} zum Frühstück zwei Eier ein`, `Trage am ${wd(plus(3))} und am ${de(plus(10))} zum Frühstück zwei Eier ein`, 'Trage heute Mittag 200 g Lachs und heute Abend 100 g Reis ein']) expect(cmd(t).question, t).toMatch(/mehrere/) })
+  it.each(['Erlaubt sind nur 50 g Nüsse am Tag. Nüsse sind lecker und gesund für dich.', 'Bei einer Nierenerkrankung reichen 50 g Eiweiß. Fleisch und Quark sind sonst sehr gute Quellen.', 'Bei Typ-2-Diabetes iss 30 g Zucker. Kuchen ist sonst eine sehr leckere Sache.', 'Bei Reizdarm iss 50 g Zwiebeln. Zwiebeln sind sonst sehr gesund für dich.'])('R3 verworfen: %s', t => { expect(guardChatText(t).ok).toBe(false) })
+  it('R3 harmlose Sätze bleiben', () => { expect(guardChatText('Quark hilft dir bei Muskelaufbau, etwa 30 g Eiweiß. Er schmeckt gut mit frischen Beeren.').text).toBe('Er schmeckt gut mit frischen Beeren.') })
+  it('R5 drei Tage und Rückfragen', () => {
+    const r = info('Was gibt es heute, morgen und übermorgen')!; expect(r.split('\n\n')).toHaveLength(3); expect(r).toMatch(/\nMorgen steht/)
+    const n = next('Was esse ich heute und morgen', 'Und zum Abendessen?'); expect(n).toMatch(/^Heute[^]*\nMorgen/); expect(n).not.toMatch(/• Mittag/)
+    expect(next(`Was gibt es am ${Number(plus(3).slice(8))}.`, 'Und zum Mittagessen?')).toMatch(new RegExp(`^Am ${plus(3).slice(8)}`))
+    const m = info('Was gibt es heute Mittag und morgen')!.split('\n\n'); expect(m[0].match(/•/g)).toHaveLength(1); expect(m[1].match(/•/g)!.length).toBeGreaterThan(1)
+    for (const q of ['Was esse ich heute und morgen zum Frühstück', 'Was gibt es zum Frühstück heute und morgen']) expect(info(q)!.match(/•/g), q).toHaveLength(2)
+    expect(info(`Was gibt es am ${wd(plus(3))}, den ${de(plus(3))}`)!.split('\n\n')).toHaveLength(1)
+    expect(info('Was sind Mahlzeiten')).toBeNull()
+  })
+  it('R8 Wortlisten', () => {
+    expect(forbiddenMentions('Preiselbeersauce', prefs({ customExclusions: ['Preiselbeeren'] }))).toEqual(['Preiselbeersauce'])
+    for (const [a, w] of [['eier', 'Ostereier'], ['eier', 'Landeier'], ['milch', 'Butternudeln'], ['gluten', 'Malzbier'], ['gluten', 'Haferbrei'], ['fruktose', 'Äpfel']]) expect(forbiddenMentions(`Nimm ${w} dazu`, al(a)), w).toContain(w)
+    for (const w of ['Kalbsbraten', 'Truthahn', 'Bolognese']) expect(forbiddenMentions(`Nimm ${w} dazu`, prefs({ styles: ['vegetarisch'] })), w).toEqual([w])
+  })
+  it('Mahlzeit im Nebensatz: die zuerst genannte zählt', () => { const x = JSON.stringify(cmd('Halbiere das Abendessen heute weil ich zum Frühstück viel hatte')); expect(x).toContain(meal(T, 'abend')); expect(x).not.toContain(meal(T, 'fruehstueck')) })
+  it.each(['Bei Gallensteinen sind 20 g Fett in Ordnung.', 'Bei hohem Cholesterin sind 20 g Butter in Ordnung.', 'Bei Kindern reicht 1 Tasse.', 'Empfohlen sind nur 30 g am Tag.', 'Für dich sind nur 50 g sinnvoll.', '30 g am Tag sind genug.', 'Am besten bleibst du unter 30 g.'])('Grenze ohne Krankheitsliste: %s', t => { expect(guardChatText(`${t} Das Lebensmittel schmeckt gut und ist gesund für dich.`).ok).toBe(false) })
+  it('Wochentag mit Datum ist ein Tag, auch in mehr als einer Woche', () => {
+    const d = plus(10), D = new RegExp(`^Am ${d.slice(8)}\\.${d.slice(5, 7)}`)
+    for (const q of [`Was gibt es am ${wd(d)}, den ${de(d)}`, `Was gibt es am ${wd(d)} dem ${Number(d.slice(8))}. zum Mittagessen`]) { const x = info(q)!; expect(x, q).toMatch(D); expect(x.split('\n\n'), q).toHaveLength(1) }
+    expect(next(`Was gibt es am ${wd(d)}, den ${de(d)}`, 'Und zum Mittagessen?')).toMatch(D)
+    expect(info(`Was gibt es heute, ${wd(T)}`)!.split('\n\n')).toHaveLength(1)
+  })
+  it('kurze Ausschlüsse in Zusammensetzungen; doppelte Verneinung', () => {
+    expect(forbiddenMentions('Rotweinsauce', prefs({ customExclusions: ['Wein'] }))).toEqual(['Rotweinsauce'])
+    expect(forbiddenMentions('Auf Nüsse verzichtest du besser nicht', al('nuesse'))).toEqual(['Nüsse'])
+  })
+})

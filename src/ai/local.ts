@@ -28,29 +28,34 @@ export function fallbackText(mode?: { kind: 'local' | 'cloud' | 'error'; reason:
 const DAYW = 'heute|morgen|ubermorgen|gestern|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag'
 const SLOTW = 'fruhstuck|mittags?|mittagessen|abends?|abendessen|snacks?|zwischenmahlzeit(?:en)?'
 /** Nur Sätze, die ausschließlich aus diesen Wörtern bestehen, sind reine Plan-Fragen – jedes andere Wort (Befehl, Zusatzwunsch, Kühlschrank …) gehört Regeln oder Sprachmodell. */
-const PLAN_WORD = new RegExp(`^(?:wie|sieht|aus|zeig|zeige|mir|bitte|heutiges|meine|die|was|welche|welches|mahlzeit|mahlzeiten|gericht|gerichte|gibt|gibts|es|esse|ich|steht|stehen|koche|kommt|ist|sind|geplant|habe|denn|eigentlich|bitte|am|an|zum|zu|zur|im|in|auf|dem|den|der|das|meinem|mein|plan|essensplan|essen|und|als|beim|fur|${DAYW}|${SLOTW}|januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember|\\d{1,2}\\.(?:\\d{1,2}\\.?)?)$`)
+const PLAN_WORD = new RegExp(`^(?:wie|sieht|sehen|alles|meinen|speiseplan|nachsten|kommenden|diesen|aus|zeig|zeige|mir|bitte|heutiges|meine|die|was|welche|welches|mahlzeit|mahlzeiten|gericht|gerichte|gibt|gibts|es|esse|ich|steht|stehen|koche|kommt|ist|sind|geplant|habe|denn|eigentlich|bitte|am|an|zum|zu|zur|im|in|auf|dem|den|der|das|meinem|mein|plan|essensplan|essen|und|als|beim|fur|${DAYW}|${SLOTW}|januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember|\\d{1,2}\\.(?:\\d{1,2}\\.?)?)$`)
 /** Kurze Rückfragen im Gespräch: „Was gibt es noch?“, „Und morgen?“, „Und zum Abendessen?“ */
 const MORE_Q = /^(und )?(was (gibt es|gibts|esse ich|steht|kommt|habe ich)( (heute|morgen|da|denn|sonst))* (noch|danach|sonst|sonst noch)( (heute|morgen|zu essen|auf dem plan|im plan))*|was (noch|sonst|danach)|sonst noch( was| etwas)?)$/
 const AND_Q = new RegExp(`^und (?:was (?:gibt es |esse ich )?)?(?:(?:zum|zu|am|als|beim) )?(?:${DAYW}|${SLOTW}|\\d{1,2}\\.\\d{1,2}\\.?)(?: (?:zum |am )?(?:${DAYW}|${SLOTW}))?$`)
 const slotsIn = (f: string): MealSlot[] => ([[/fruhstuck/, 'fruehstueck'], [/mittag/, 'mittag'], [/abend/, 'abend'], [/snack|zwischenmahlzeit/, 'snack']] as [RegExp, MealSlot][]).filter(([rx]) => rx.test(f)).map(([, x]) => x)
-const isPlanQ = (f: string) => /^(was|welche|welches|wie sieht|zeige?)\b/.test(f) && f.split(' ').every(w => PLAN_WORD.test(w)) && /\b(sieht|zeige?|gibt|gibts|esse|steht|stehen|koche|kommt|ist|sind|habe)\b/.test(f)
-  && (slotsIn(f).length > 0 || new RegExp(`\\b(?:${DAYW}|plan|essensplan|essen|geplant)\\b|\\d\\.`).test(f))
+const isPlanQ = (f: string) => /^(was|welche|welches|wie sieht|wie sehen|zeige?)\b/.test(f) && f.split(' ').every(w => PLAN_WORD.test(w)) && /\b(sieht|sehen|zeige?|gibt|gibts|esse|steht|stehen|koche|kommt|ist|sind|habe)\b/.test(f)
+  && (slotsIn(f).length > 0 || new RegExp(`\\b(?:${DAYW}|plan|essensplan|speiseplan|meine mahlzeiten|essen|geplant)\\b|\\d\\.`).test(f))
+  // „Zeig mir Gerichte für das Abendessen“, „Welche Snacks gibt es“: Wunsch nach Ideen, keine Plan-Frage
+  && !(/^(zeige?|welche)\b.*\b(gerichte?|snacks?)\b/.test(f) && !new RegExp(`\\b(?:${DAYW}|mein\\w*|speiseplan|essensplan|plan|geplant|habe|esse|steht|stehen)\\b|\\d\\.`).test(f))
 /** Satzzeichen weg, Punkte in Datumsangaben („20.11.“) bleiben. */
-const plainQ = (t: string) => nfold(t).replace(/[?!,;]+/g, ' ').replace(/(?<!\d)\.+/g, ' ').replace(/\bheute (morgen|fruh)\b/g, 'heute').replace(/\s+/g, ' ').trim()
+const plainQ = (t: string, today: string) => nfold(t).replace(/[?!,;]+/g, ' ').replace(/(?<!\d)\.+/g, ' ').replace(/\bheute (morgen|fruh)\b/g, 'heute').replace(/\bmorgen fruh\b(?! zum)/g, 'morgen fruhstuck').replace(/\bmorgen fruh\b/g, 'morgen').replace(/\s+/g, ' ').trim()
+  // „Freitag, den 27.11.“ und „heute, Montag“ meinen einen Tag
+  .replace(/\b(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag) (?:de[nm] )?(?=\d{1,2}\.)/g, '')
+  .replace(/\b(heute|morgen|ubermorgen) (montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/g, (x, d: string, w: string) => { const p = parseWhen(d, today); return ['sonntag', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag'][new Date((p.date ?? today) + 'T00:00:00Z').getUTCDay()] === w ? d : x })
 
 /** Reine Plan-Auskunft inkl. Rückfragen aus dem Gesprächsverlauf (liest nur). null = keine Plan-Frage. */
 export function planInfo(text: string, state: AppState, ctx: PlanContext, today: string): string | null {
-  const f = plainQ(text), more = MORE_Q.test(f), and = AND_Q.test(f)
+  const f = plainQ(text, today), more = MORE_Q.test(f), and = AND_Q.test(f)
   if (!more && !and && !isPlanQ(f)) return null
   let slots = slotsIn(f), skip: MealSlot[] = [], whenText = f
   if (more || and) {
     // Bezug: zusammenhängende Kette eigener Plan-Fragen direkt davor
-    const mine = state.ai.chat.filter(m => m.role === 'user').map(m => plainQ(m.content))
+    const mine = state.ai.chat.filter(m => m.role === 'user').map(m => plainQ(m.content, today))
     if (mine.at(-1) === f) mine.pop()
     let i = mine.length - 1; while (i >= 0 && (MORE_Q.test(mine[i]) || AND_Q.test(mine[i]))) i--
     const root = i >= 0 && isPlanQ(mine[i])
     let refWhen = '', refSlots: MealSlot[] = []
-    if (root) for (const q of mine.slice(i)) { if (parseWhen(q, today).kind !== 'none') refWhen = q; const x = slotsIn(q); if (x.length) refSlots = x }
+    if (root) for (const q of mine.slice(i)) { if (parseWhen(q, today).kind !== 'none' || /\d\./.test(q)) refWhen = q; const x = slotsIn(q); if (x.length) refSlots = x }
     if (and && !root) return null
     if (more && !root && !/\b(heute|morgen|plan|essen)\b/.test(f)) return null
     if (parseWhen(f, today).kind === 'none') whenText = refWhen
@@ -58,9 +63,34 @@ export function planInfo(text: string, state: AppState, ctx: PlanContext, today:
   }
   if (!state.plan) return 'Du hast noch keinen Plan. Soll ich dir einen erstellen? Sag z. B. „Plane 7 Tage“.'
   const de = (d: string) => `${d.slice(8)}.${d.slice(5, 7)}.`
-  const w = parseWhen(whenText, today), date = w.kind === 'date' && w.date ? w.date : today
+  const range = `dein Plan reicht vom ${de(state.plan.days[0].date)} bis ${de(state.plan.days.at(-1)!.date)}`
+  const DAYT = new RegExp(`\\b(?:${DAYW})\\b|\\b\\d{1,2}\\.(?: ?\\d{1,2}\\b\\.?| (?:januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember))?`, 'g')
+  const word = (x: MealSlot) => ({ fruehstueck: 'fruhstuck', mittag: 'mittagessen', abend: 'abendessen', snack: 'snack' })[x]
+  const ask = (d: string, ss: MealSlot[]) => planInfo(`was gibt es ${d} ${ss.map(word).join(' ')}`, state, ctx, today)
+  if (more || and) {
+    // Rückfrage zu einer Frage mit mehreren Tagen: alle Tage behalten statt still einen zu wählen
+    const ds = whenText === f ? [] : whenText.match(DAYT) ?? []
+    if (ds.length > 1) return and ? ask(ds.join(' und '), slots) : 'Für welchen Tag meinst du das? Frag z. B. „Was gibt es morgen?“.'
+  } else {
+    // Mehrere Tage: jeden einzeln beantworten. Mahlzeiten gelten für den Teil, in dem sie stehen; vor dem ersten oder nur beim letzten Tag genannt gelten sie für alle.
+    const groups: string[] = []
+    for (const x of f.split(' und ')) { const prev = groups.at(-1); if (prev !== undefined && (!x.match(DAYT) || !prev.match(DAYT))) groups[groups.length - 1] = `${prev} und ${x}`; else groups.push(x) }
+    const all = f.match(DAYT) ?? []
+    const at = (d: string) => { const w = parseWhen(d, today); return w.kind === 'today' ? today : w.date ?? d }
+    if (new Set(all.map(at)).size > 1) {
+      const own = groups.map(slotsIn), before = slotsIn(f.slice(0, f.search(new RegExp(DAYT.source))))
+      const shared = before.length ? before : own.slice(0, -1).every(x => !x.length) ? own.at(-1)! : []
+      const parts = groups.flatMap((g, i) => (g.match(DAYT) ?? []).map(d => ask(d, own[i].length ? own[i] : shared)))
+      return parts.filter(Boolean).map(x => x!.replace(/\nÄndern geht[^\n]*$/, '')).join('\n\n')
+    }
+    if (/\b(januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember)\b/.test(f) && !/\d\./.test(f)) return `Nenne mir bitte einen Tag, ${range}.`
+  }
+  let w = parseWhen(whenText, today)
+  const only = w.kind === 'none' ? whenText.match(/\b(\d{1,2})\./) : null   // „am 20.“ ohne Monat: nächster passender Tag im Plan
+  if (only) { const d = state.plan.days.find(x => x.date >= today && Number(x.date.slice(8)) === Number(only[1])); if (!d) return `Für den ${only[1]}. gibt es keinen Plan (${range}).`; w = { kind: 'date', date: d.date } }
+  const date = w.kind === 'date' && w.date ? w.date : today
   const day = state.plan.days.find(d => d.date === date)
-  if (!day) return `Für den ${de(date)} gibt es keinen Plan (dein Plan reicht vom ${de(state.plan.days[0].date)} bis ${de(state.plan.days.at(-1)!.date)}).`
+  if (!day) return `Für den ${de(date)} gibt es keinen Plan (${range}).`
   const ms = day.meals.filter(m => (!slots.length || slots.includes(m.slot)) && !skip.includes(m.slot))
   const tm = new Date(today + 'T00:00:00Z'); tm.setUTCDate(tm.getUTCDate() + 1)
   const when = date === today ? 'Heute' : date === tm.toISOString().slice(0, 10) ? 'Morgen' : `Am ${de(date)}`

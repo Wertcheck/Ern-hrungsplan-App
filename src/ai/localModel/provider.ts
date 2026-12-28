@@ -85,9 +85,11 @@ export async function interpretLocal(text: string, state: AppState, today: strin
     const v = p.value, scope = slotIntentScope(text, today), steps = v.type === 'multi' ? v.actions : [v]
     const series = steps.some(x => SERIES.has(x.type)), t = fold(text)
     if (scope.negated && steps.some(x => NOT_WHEN_NEGATED.has(x.type))) return { kind: 'none' }
-    if (steps.some(x => x.type === 'remove_meal') && /\b(nicht|kein\w*)\b[^,.]*\b(entfern|losch|streich)/.test(t)) return { kind: 'none' }
+    if (steps.some(x => x.type === 'remove_meal') && /\bnicht\b[^,.]*\b(entfern|losch|streich|weg|raus)|\bkein\w*\b[^,.]*\b(entfern|losch|streich)/.test(t)) return { kind: 'none' }
+    if (scope.negated && !/\bkein\w* [^,.]*\bmehr\b|\bnicht mehr\b/.test(t) && steps.some(x => x.type === 'update_shopping_list' || x.type === 'set_eaten')) return { kind: 'none' }
     if (series && (isQuestion(text) || /\b(weg|weglassen|streich\w*|entfern\w*)\b/.test(t) || (scope.onlyDate && v.type !== 'set_slot_foods'))) return { kind: 'none' }
-    if (series && v.type !== 'multi' && scope.several) return { kind: 'clarify', question: SEVERAL_TEXT[scope.several], options: [], notes: [] }
+    if (series && scope.several) return { kind: 'clarify', question: SEVERAL_TEXT[scope.several], options: [], notes: [] }
+    if (series && v.type === 'multi') return { kind: 'clarify', question: 'Das sind mehrere Wünsche auf einmal. Sag mir bitte zuerst nur die Änderung am Plan und danach den Rest.', options: [], notes: [] }
     // Zeitraum einer Serie wählt immer der Nutzer, nicht das Modell
     const resolved = v.type === 'set_slot_foods' ? setSlotFoods({ ...v, scope: undefined }, state, today, scope.onlyDate) : resolveLlmAction(v, state, today)
     const o = toOutcome(resolved, state, today)
@@ -105,7 +107,7 @@ export async function interpretLocal(text: string, state: AppState, today: strin
 export function isPureQuestion(text: string): boolean {
   const t = fold(text)
   return /^(was|wie|warum|wieso|weshalb|wann|wo|woher|welche\w*|ist|sind|hat|haben|gibt es|macht|hilft|enthalt|darf ich|kann ich|soll ich|sollte ich)\b/.test(t)
-    && !/\b(trag\w*|eintragen|setz\w*|tausch\w*|ersetz\w*|loesch\w*|losch\w*|entfern\w*|streich\w*|ander\w*|plan(e|en)|erstell\w*|erhoh\w*|senk\w*|reduzier\w*|hinzu\w*|pack\w*|mach mir|gib mir)\b/.test(t)
+    && !/\b(trag\w*|eintragen|setz\w*|tausch\w*|ersetz\w*|loesch\w*|losch\w*|entfern\w*|streich\w*|andern?|andere (mein\w*|das|den|die|bitte)|plan(e|en)|erstell\w*|erhoh\w*|senk\w*|reduzier\w*|hinzu\w*|pack\w*|schreib\w*|nimm|nehm\w*|stell\w*|verdoppel\w*|halbier\w*|lass\w*|weg\w*|raus\w*|notier\w*|wechsel\w*|einkaufsliste|(nicht|kein\w*) (mag|moge)|mag (ich )?(nicht|kein\w*)|(mach|macht|gib) (mir|uns))\b/.test(t)
 }
 
 export class LocalModelIntentProvider implements IntentProvider {
@@ -127,7 +129,7 @@ Rezept- und Mahlzeitenideen: nenne nur Gerichte und Zutaten in Worten, ohne Meng
 /** Zahlen mit Nährwert-/Mengeneinheiten dürfen nicht aus dem Modell kommen. */
 const NUMERIC = /(?:bedarf|tagesziel|kalorien\w*)\D{0,30}\d{3,}|\d+(?:[.,]\d+)?\s*(?:kilojoule|tassen?)|\d+(?:[.,]\d+)?\s*(?:kcal|kilokalorien|kalorien|kj|kg|g\b|gramm|mg|µg|mcg|ml|l\b|liter|el\b|tl\b|esslöffel|teelöffel|stück|prozent|%)|(?:kcal|kalorien|brennwert|eiweiß|kohlenhydrate|fett)\W{1,12}(?:ca\.?\s*)?\d|\b(?:ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|zwanzig|dreißig|vierzig|fünfzig|hundert|zweihundert|dreihundert|vierhundert|fünfhundert|sechshundert|tausend)\w*\s+(?:kcal|kalorien|kilokalorien|gramm)/i
 /** Grenzen/Warnungen: Fiele so ein Satz weg, könnte der Rest das Gegenteil aussagen → ganze Antwort verwerfen. */
-const LIMIT = /(?<![a-zäöüß])(nicht|kein\w*|nie|niemals|maximal|max\.|höchstens|mindestens|weniger|mehr als|nur|achtung|vorsicht|warnung|wichtig|bei|begrenz\w*|beschränk\w*|vermeid\w*|zu viel)(?![a-zäöüß])/i
+const LIMIT = /(?<![a-zäöüß])(nicht|kein\w*|nie|niemals|maximal|max\.|höchstens|mindestens|weniger|mehr als|(?<!(?:sind|ist|hat|haben|enthält|enthalten)\s)nur|nur(?!\s+(?:ca\.?\s*|etwa\s*|rund\s*)?\d+\s*(?:kcal|kalorien))|achtung|vorsicht|warnung|wichtig|schädlich\w*|ungesund\w*|gefährlich\w*|giftig\w*|bei(?!\s+(?:de[mrn]\s+|dein\w*\s+)?(?:muskelaufbau|abnehm\w*|sport\w*|training\w*|frühstück\w*|mittagessen|abendessen|kochen|zubereitung|einkauf\w*|bedarf|dir|uns)(?![a-zäöüß]))|genug|unter(?=\s+\d)|erlaubt|reich(?:t|en)|genüg\w*|\w*grenz\w*|begrenz\w*|beschränk\w*|vermeid\w*|zu viel)(?![a-zäöüß])/i
 const FOLLOWS = /^(ansonsten|sonst|also|aber|dann|dadurch|damit|deshalb|daher|dies\w*|jedoch|allerdings|trotzdem)\b/i
 export function guardChatText(t: string): { ok: boolean; text: string } {
   const text = t.trim()
@@ -179,10 +181,22 @@ export async function localLlmState(): Promise<LocalLlmState> {
 export async function localModelReady(): Promise<boolean> { return new LocalModelIntentProvider().isAvailable() }
 
 /** Freies Gespräch mit dem lokalen Modell. Wirft bei Fehlern (der Aufrufer fällt auf den regelbasierten Berater zurück). */
+const MAX_CHAT_TOKENS = 150
+/** Nur eine am Token-Limit abgebrochene Antwort glätten; Listen und vollständige Antworten bleiben unangetastet. */
+export function trimCut(raw: string): string {
+  const t = raw.trim()
+  if (t.length < MAX_CHAT_TOKENS * 2 || !/\b(?:z\. ?B|d\. ?h|ca|bzw|inkl)\.$/.test(t) && /[.!?:)"“”]$/.test(t) && !/\n\s*\d+\.$/.test(t)) return t
+  const at = t.lastIndexOf('\n') + 1, head = t.slice(0, at).trimEnd(), last = t.slice(at)
+  if (/^\s*(?:[-*•]|\d+\.)\s*$/.test(last)) return head                       // leerer Listenpunkt
+  if (/^\s*(?:[-*•]|\d+\.)\s/.test(last)) return `${t} …`
+  // Satzende: Wort mit mindestens drei Buchstaben vor dem Zeichen (nicht „z. B.“, „20.11.“, „ca.“)
+  const ends = [...last.matchAll(/[a-zäöüß]{3,}[)"“]?[.!?](?=\s)/gi)], end = ends.at(-1)
+  return end ? t.slice(0, at + end.index + end[0].length) : `${t} …`
+}
 export async function chatLocal(history: { role: 'user' | 'assistant'; content: string }[], signal?: AbortSignal, facts = ''): Promise<string> {
   try { await ensureLoaded() } catch (e) { noteLocalRuntimeError(e); throw e }
   const msgs: ChatMessage[] = [{ role: 'system', content: facts ? `${CHAT_SYSTEM}\nÜber den Nutzer (nur bei Bedarf nutzen): ${facts}` : CHAT_SYSTEM }, ...history.slice(-6).map((m, i, a) => ({ role: m.role, content: m.content.slice(0, i === a.length - 1 ? 600 : 400) }))]
-  try { const r = guardChatText((await getHost().run(msgs, { maxTokens: 130, signal })).text.replace(/^(.*[.!?])(?![.!?])[^.!?]*$/s, (x, full: string) => x.length > 200 ? full : x)).text; clearLocalRuntimeError(); return r }
+  try { const r = guardChatText(trimCut((await getHost().run(msgs, { maxTokens: MAX_CHAT_TOKENS, signal })).text)).text; clearLocalRuntimeError(); return r }
   catch (e) { if (!(e instanceof HostError && e.code === 'aborted')) noteLocalRuntimeError(e); throw new Error(e instanceof HostError ? (e.causeText && !e.message.includes(e.causeText) ? `${e.message} (${e.causeText})` : e.message) : errorText(e)) }
 }
 export { errorCode }

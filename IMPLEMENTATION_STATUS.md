@@ -140,3 +140,11 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Geändert:** Wissensfragen lösen nur noch einen Modelllauf aus (vorher zusätzlich der lange Aktions-Prompt); Antworten kürzer (130 statt 220 Token); solche Plan-Fragen beantwortet die App ohne Modell; Speicherreserve 300 statt 700 MB plus Android-Warnzustand; GPU-Betrieb als Test-Schalter (Einstellungen › Lokale KI, Standard aus) mit Rückfall auf CPU nach Absturz; Antwortzeit steht unter jeder Gemma-Antwort.
 - **Nicht belegt:** tatsächlicher Tempogewinn, GPU-Betrieb und Verhalten bei knappem Speicher auf dem S23.
 - **Ausgeführt:** tsc ohne Fehler, Vitest 742/742, JVM-Tests grün, E2E app 88, actions 15, advisor 11, ai 25, APK (versionCode 33). Kein weiterer unabhängiger QA-Lauf.
+
+## 0.13.8-test – Korrekturen aus der unabhängigen Prüfung
+- **Unabhängige QA:** drei Durchgänge (0.13.7, dann zweimal der Zwischenstand von 0.13.8). Die Korrekturen nach dem dritten Durchgang sind nur durch eigene Tests geprüft (`src/ai/qa0137.test.ts`).
+- **Behoben:** gekürzte Listenantworten; Serie über den ganzen Plan bei mehreren Wünschen; fehlende Allergiehinweise (u. a. Haferflocken, Sojasauce, Hühnerei); falscher Tag bei mehreren Tagen in einer Plan-Frage; Einzeltage als „mehrere Tage“ gedeutet; Mahlzeit im Nebensatz geändert; Mengen-Grenzwerte in Modellantworten; Nachprüfung vergleicht jetzt die Menge; GPU-Schalter und Absturzschutz.
+- **Offen:** „ml“-Mengen, „1.5 Bananen“ und „heute und in 2 Tagen“ werden nicht richtig verstanden; „ohne Nüsse und Mandeln“ löst einen überflüssigen Hinweis aus; wird die App während einer GPU-Antwort beendet, gilt das als Absturz. Allergiehinweise bleiben eine Näherung.
+- **Entscheidung des Nutzers:** Lokale KI zuerst; Cloud-KI nur, wenn es lokal keinen ausreichend schnellen Weg gibt. Dann darf der Schlüssel zu Versuchszwecken in der App eingegeben werden.
+- **Nicht belegt (S23):** Antwortzeit, GPU-Betrieb, Speicherverhalten, Undo.
+- **Ausgeführt:** tsc ohne Fehler, Vitest 799/799, JVM-Tests grün, E2E app 88, actions 15, advisor 11, ai 25, APK (versionCode 34).

@@ -150,40 +150,46 @@ class LocalLlmPlugin : Plugin() {
         val maxTokens = (call.getInt("maxTokens") ?: 1024).coerceIn(256, 4096)
         idleMs = ((call.getInt("idleSeconds") ?: 300).coerceIn(30, 3600)) * 1000L
         var useGpu = call.getBoolean("gpu") ?: false
-        // Absturzschutz: Blieb der letzte GPU-Vorgang unvollendet (nativer Absturz), dieses Mal CPU verwenden und melden
-        gpuCrashed = false
-        if (useGpu && gpuPrefs().getBoolean("pending", false)) { gpuCrashed = true; useGpu = false; gpuPending(false) }
         val f = File(modelsDir(), file)
         if (!f.isFile) return fail(call, "no_model", "Das Modell ist nicht heruntergeladen.")
+        val reload: Boolean
         synchronized(lock) {
-            if (engine != null && loadedFile == file && state == "loaded") { scheduleIdle(); return call.resolve(statusObj(file)) }
+            if (engine != null && loadedFile == file && loadedGpu == useGpu && state == "loaded") { scheduleIdle(); return call.resolve(statusObj(file)) }
             if (state == "loading" || state == "busy" || state == "downloading") return fail(call, "busy", "Das Modell ist gerade beschäftigt.")
+            reload = engine != null
             state = "loading"; lastError = null                                    // atomarer Übergang (kein TOCTOU)
         }
         val mi = mem()
         val need = f.length() + 300L * 1024 * 1024                                  // Modell + kleine Reserve; Android gibt bei Bedarf weiteren Speicher aus Caches frei
-        if (mi.lowMemory || mi.availMem < need) {
+        if (!reload && (mi.lowMemory || mi.availMem < need)) {                      // beim Umschalten wird das alte Modell zuerst freigegeben
             synchronized(lock) { state = if (engine != null) "loaded" else "idle" }
             return fail(call, "no_memory", "Nicht genug freier Arbeitsspeicher (${mi.availMem / 1048576} MB frei, ca. ${need / 1048576} MB nötig). Andere Apps schließen und erneut versuchen.")
         }
+        // Absturzschutz: Blieb der letzte GPU-Vorgang unvollendet (nativer Absturz), CPU verwenden und melden. Die Marke verschwindet erst nach erfolgreichem Laden.
+        if (useGpu) { gpuCrashed = gpuPrefs().getBoolean("pending", false); if (gpuCrashed) useGpu = false }
+        val gpu = useGpu
         io.execute {
             val t0 = System.currentTimeMillis()
             try {
-                synchronized(lock) { if (engine != null) unloadLocked("anderes Modell") }
+                synchronized(lock) { if (engine != null) { unloadLocked("neu laden"); state = "loading" } }
+                if (reload) { val m2 = mem(); if (m2.lowMemory || m2.availMem < need) {
+                    synchronized(lock) { state = "idle" }
+                    return@execute fail(call, "no_memory", "Nicht genug freier Arbeitsspeicher (${m2.availMem / 1048576} MB frei, ca. ${need / 1048576} MB nötig). Andere Apps schließen und erneut versuchen.")
+                } }
                 // Metadaten aus der Modelldatei selbst lesen (Runtime-API) – Download und Initialisierung sind getrennt; bei Fehlern bleibt die Datei erhalten
                 val probe = probeModel(f)
-                val plan = ModelDiagnosis.plan(probe, useGpu)
+                val plan = ModelDiagnosis.plan(probe, gpu)
                 if (plan is BackendPlan.Unusable) {
                     synchronized(lock) { engine = null; loadedFile = null; state = "error"; lastError = plan.message + " (${probe.summary()})" }
                     return@execute fail(call, plan.code, lastError ?: plan.message)
                 }
-                val order = (plan as BackendPlan.Try).order
+                val order = (plan as BackendPlan.Try).order.let { if (it == listOf("GPU") && (!probe.readable || probe.backends.isEmpty())) listOf("GPU", "CPU") else it }   // Metadaten unlesbar: CPU als Rückfall
                 var e: Engine? = null
                 var lastT: Throwable? = null
                 for (b in order) {
                     val cfg = EngineConfig(modelPath = f.absolutePath, backend = if (b == "GPU") Backend.GPU() else Backend.CPU(), maxNumTokens = probe.maxContext?.takeIf { it > 0 }?.let { minOf(maxTokens, it) } ?: maxTokens, cacheDir = ctx().cacheDir.absolutePath)
                     val cand = Engine(cfg)
-                    try { if (b == "GPU") gpuPending(true); cand.initialize(); e = cand; backendName = b; gpuPending(false); break } catch (t: Throwable) { gpuPending(false); try { cand.close() } catch (_: Throwable) {}; lastT = t; if (t is OutOfMemoryError) throw t }
+                    try { if (b == "GPU") gpuPending(true); cand.initialize(); e = cand; backendName = b; gpuPending(false); break } catch (t: Throwable) { if (b == "GPU") gpuPending(false); try { cand.close() } catch (_: Throwable) {}; lastT = t; if (t is OutOfMemoryError) throw t }
                 }
                 if (e == null) {
                     val msg = ModelDiagnosis.friendly(lastT?.let { "${it.javaClass.simpleName}: ${it.message}" }, probe, order)
@@ -191,7 +197,7 @@ class LocalLlmPlugin : Plugin() {
                     return@execute fail(call, "load_failed", msg)
                 }
                 if (destroyed) { try { e.close() } catch (_: Throwable) {}; throw IllegalStateException("App beendet") }
-                synchronized(lock) { engine = e; loadedFile = file; state = "loaded"; loadMs = System.currentTimeMillis() - t0; scheduleIdle() }
+                synchronized(lock) { engine = e; loadedFile = file; loadedGpu = gpu; state = "loaded"; loadMs = System.currentTimeMillis() - t0; scheduleIdle() }
                 call.resolve(statusObj(file))
             } catch (t: Throwable) {                                                // inkl. OutOfMemoryError / Native-Fehler: kontrolliert abbrechen
                 synchronized(lock) { engine = null; loadedFile = null; state = "error"; lastError = "Laden fehlgeschlagen: ${t.javaClass.simpleName}: ${t.message?.take(160)}" }
@@ -202,6 +208,7 @@ class LocalLlmPlugin : Plugin() {
 
     @Volatile private var backendName: String? = null
     @Volatile private var gpuCrashed = false
+    private var loadedGpu = false                                   // gewünschtes Rechenwerk des geladenen Modells
     private fun gpuPrefs() = ctx().getSharedPreferences("local_llm", android.content.Context.MODE_PRIVATE)
     /** Synchron (commit), damit die Markierung einen nativen Absturz überlebt. */
     private fun gpuPending(v: Boolean) { if (v || gpuPrefs().getBoolean("pending", false)) gpuPrefs().edit().putBoolean("pending", v).commit() }
@@ -262,6 +269,7 @@ class LocalLlmPlugin : Plugin() {
         infer.execute {
             val t0 = System.currentTimeMillis()
             var conv: Conversation? = null
+            var gpuFailed = false
             val watchdog = Handler(Looper.getMainLooper())
             val cancelTask = Runnable { try { conv?.cancelProcess() } catch (_: Throwable) {} }
             try {
@@ -302,12 +310,14 @@ class LocalLlmPlugin : Plugin() {
                     synchronized(lock) { if (engine != null) state = "loaded"; scheduleIdle() }
                     fail(call, "cancelled", "Abgebrochen.")
                 } else {
+                    gpuFailed = backendName == "GPU" && !timedOut                       // Marke stehen lassen: nächstes Laden nutzt die CPU
+                    if (backendName == "GPU") gpuPending(gpuFailed)                      // vor der Meldung, damit ein sofortiges Laden den richtigen Stand sieht
                     // Echter Engine-Fehler/Zeitüberschreitung: Modell vorsichtshalber entladen; der nächste Aufruf lädt es frisch.
                     synchronized(lock) { lastError = "Inferenzfehler: ${t.javaClass.simpleName}: ${t.message?.take(160)}"; if (engine != null) unloadLocked("Fehler"); state = "error" }
                     fail(call, if (timedOut) "timeout" else if (t is OutOfMemoryError) "no_memory" else "inference_failed", if (timedOut) "Zeitüberschreitung bei der lokalen Erzeugung." else (lastError ?: "Inferenzfehler"))
                 }
             } finally {
-                if (backendName == "GPU") gpuPending(false)
+                if (backendName == "GPU" && !gpuFailed) gpuPending(false)
                 watchdog.removeCallbacks(cancelTask)
                 try { conv?.close() } catch (_: Throwable) {}
                 conversation = null
