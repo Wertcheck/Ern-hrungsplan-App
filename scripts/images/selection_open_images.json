@@ -1,0 +1,1514 @@
+[
+ {
+  "recipeId": "r-haferbowl",
+  "imageId": "dd0aa4a03dbf4c1d",
+  "subset": "train",
+  "title": "Oatmeal with Blueberries",
+  "author": "TheCulinaryGeek",
+  "page": "https://www.flickr.com/photos/preppybyday/5076894938",
+  "authorUrl": "https://www.flickr.com/people/preppybyday/",
+  "source": "https://c6.staticflickr.com/5/4030/5076894938_99341328d1_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Haferbrei mit Blaubeeren, Zimt und einem Stück Butter in einer weißen Schale",
+  "focus": [
+   0.5,
+   0.3
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-tofuruehrei",
+  "imageId": "8bab20917729f68c",
+  "subset": "train",
+  "title": "Scrambled Tofu",
+  "author": "F_A",
+  "page": "https://www.flickr.com/photos/seelensturm/11904413496",
+  "authorUrl": "https://www.flickr.com/people/seelensturm/",
+  "source": "https://c5.staticflickr.com/4/3704/11904413496_3efafe20ba_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Gelbes Tofu-Rührei mit Kräutern, dahinter Tomatenspalten",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-powerhafer",
+  "imageId": "a89a061aeaeb6c1b",
+  "subset": "test",
+  "title": "oatmeal with banana",
+  "author": "Chris Phan",
+  "page": "https://www.flickr.com/photos/functoruser/2276800807",
+  "authorUrl": "https://www.flickr.com/people/functoruser/",
+  "source": "https://c4.staticflickr.com/3/2335/2276800807_f87bee8d55_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Haferbrei mit Bananenscheiben in einer Schale",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-reichfruehstueck",
+  "imageId": "9e071b449abf90f3",
+  "subset": "test",
+  "title": "Avocado toast.",
+  "author": "Betsssssy",
+  "page": "https://www.flickr.com/photos/betsssssy/8736197892",
+  "authorUrl": "https://www.flickr.com/people/betsssssy/",
+  "source": "https://farm4.staticflickr.com/7288/8736197892_83bbaa6413_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Rührei neben Vollkornbrot mit zerdrückter Avocado",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-gemuesehummus",
+  "imageId": "9429bd00aa39b955",
+  "subset": "train",
+  "title": "hummus-plate",
+  "author": "Serene Vannoy",
+  "page": "https://www.flickr.com/photos/serenejournal/2051489181",
+  "authorUrl": "https://www.flickr.com/people/serenejournal/",
+  "source": "https://farm6.staticflickr.com/2063/2051489181_0a919aa344_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gemüsesticks aus Karotte, Paprika, Sellerie und Blumenkohl mit zwei Dips",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-joghurtlein",
+  "imageId": "9ebc9d946741c6d8",
+  "subset": "test",
+  "title": "yoghurt, strawberries, blueberries, granola",
+  "author": "dailyfood",
+  "page": "https://www.flickr.com/photos/dailyfood/2704159113",
+  "authorUrl": "https://www.flickr.com/people/dailyfood/",
+  "source": "https://c1.staticflickr.com/4/3217/2704159113_294641a4ca_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Nahaufnahme von Joghurt mit Erdbeeren, Blaubeeren und Müsli",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-bananenpfannkuchen",
+  "imageId": "4fbce68c86ee3511",
+  "subset": "test",
+  "title": "Easy Banana Peanut Butter Pancakes, Step 3",
+  "author": "LearningLark",
+  "page": "https://www.flickr.com/photos/44282411@N04/6819204358",
+  "authorUrl": "https://www.flickr.com/people/44282411@N04/",
+  "source": "https://farm2.staticflickr.com/7187/6819204358_2dbe61a591_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Drei Bananen-Erdnuss-Pfannkuchen mit Sirup auf einem Teller",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-erdnussshake",
+  "imageId": "79508b15462d8899",
+  "subset": "train",
+  "title": "Banana Shake",
+  "author": "John Ong",
+  "page": "https://www.flickr.com/photos/puck777/3045422529",
+  "authorUrl": "https://www.flickr.com/people/puck777/",
+  "source": "https://c2.staticflickr.com/4/3232/3045422529_88fce28d42_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Heller Bananen-Shake im Glas mit Bananenscheibe",
+  "focus": [
+   0.4,
+   0.35
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-brotnusskaese",
+  "imageId": "05700e985231e8cf",
+  "subset": "train",
+  "title": "Apple Havarti Crostini",
+  "author": "Christopher Carfi",
+  "page": "https://www.flickr.com/photos/christophercarfi/10502577083/",
+  "authorUrl": "https://www.flickr.com/people/christophercarfi/",
+  "source": "https://c8.staticflickr.com/4/3833/10502577083_cb40288f60_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Brotscheiben mit Käse und Apfelscheiben",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-joghurtdattel",
+  "imageId": "7cdd09fe8f61e528",
+  "subset": "train",
+  "title": "Yogurt with dates, orange and honey",
+  "author": "chispita_666",
+  "page": "https://www.flickr.com/photos/gusilu/5960463984",
+  "authorUrl": "https://www.flickr.com/people/gusilu/",
+  "source": "https://c1.staticflickr.com/7/6149/5960463984_20f787ab7f_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Joghurt mit Datteln, Orange und Honig",
+  "focus": [
+   0,
+   0.6
+  ],
+  "zoom": 1.5
+ },
+ {
+  "recipeId": "r-haehnchenquinoa",
+  "imageId": "0cec779bcecd79eb",
+  "subset": "train",
+  "title": "Mysterious Quinoa Salad Grilled Chicken August 15, 20112",
+  "author": "Steven Depolo",
+  "page": "https://www.flickr.com/photos/stevendepolo/6087131046",
+  "authorUrl": "https://www.flickr.com/people/stevendepolo/",
+  "source": "https://c4.staticflickr.com/7/6198/6087131046_ac06fff8ff_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gegrillte Hähnchenstücke auf Quinoa mit Gemüse",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-tofupfanne",
+  "imageId": "df108acc6ad64498",
+  "subset": "train",
+  "title": "Tofu larb, fresh herbs, toasted rice",
+  "author": "Andrea Nguyen",
+  "page": "https://www.flickr.com/photos/andrea_nguyen/5451726199",
+  "authorUrl": "https://www.flickr.com/people/andrea_nguyen/",
+  "source": "https://c1.staticflickr.com/6/5299/5451726199_ee33c1495a_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gewürzte Tofuwürfel mit Kräutern und Zwiebel auf einem Salatblatt, daneben Reis",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-nudelngemuese",
+  "imageId": "d69109674127702d",
+  "subset": "validation",
+  "title": "Tomato sauce fusilli",
+  "author": "Stefano Magliole",
+  "page": "https://www.flickr.com/photos/98828438@N03/9276644050",
+  "authorUrl": "https://www.flickr.com/people/98828438@N03/",
+  "source": "https://c6.staticflickr.com/6/5520/9276644050_0d89c0bf5b_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Fusilli mit Tomatensauce, Käse und Basilikum",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1.12
+ },
+ {
+  "recipeId": "r-suesskartoffelbowl",
+  "imageId": "a3a98d6d74757cc1",
+  "subset": "train",
+  "title": "Red-Leaf Salad with Roasted Sweet Potatoes",
+  "author": "thebittenword.com",
+  "page": "https://www.flickr.com/photos/galant/3498359018",
+  "authorUrl": "https://www.flickr.com/people/galant/",
+  "source": "https://farm2.staticflickr.com/3376/3498359018_5be830760b_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Blattsalat mit gerösteten Süßkartoffelwürfeln, grünen Bohnen und Walnüssen",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-putenhirse",
+  "imageId": "a0c48358ff9b26b3",
+  "subset": "validation",
+  "title": "chicken and peppers — aug 13",
+  "author": "Lindsey Turner",
+  "page": "https://www.flickr.com/photos/theogeo/1118249268",
+  "authorUrl": "https://www.flickr.com/people/theogeo/",
+  "source": "https://farm4.staticflickr.com/1353/1118249268_15f945218f_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Geflügelstücke mit roter und grüner Paprika aus der Pfanne",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-linsensuppe",
+  "imageId": "c6d58f405b2da366",
+  "subset": "test",
+  "title": "Chunky Lentil Soup",
+  "author": "Whitney",
+  "page": "https://www.flickr.com/photos/whitneyinchicago/5215904275",
+  "authorUrl": "https://www.flickr.com/people/whitneyinchicago/",
+  "source": "https://farm7.staticflickr.com/5283/5215904275_a282d86297_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Zwei Schalen Linsensuppe mit Karottenwürfeln",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-feldsalatei",
+  "imageId": "00bdc26ec4af314e",
+  "subset": "train",
+  "title": "Salad with egg",
+  "author": "David Pursehouse",
+  "page": "https://www.flickr.com/photos/mdid/3296870792",
+  "authorUrl": "https://www.flickr.com/people/mdid/",
+  "source": "https://c7.staticflickr.com/4/3399/3296870792_e9ed9efc7e_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gemischter Blattsalat mit Ei, Tomate und Rote-Bete-Streifen",
+  "focus": [
+   0.45,
+   0.5
+  ],
+  "zoom": 1.12
+ },
+ {
+  "recipeId": "r-haehnchencurry",
+  "imageId": "927a1b6100df5745",
+  "subset": "train",
+  "title": "Chicken curry",
+  "author": "Rool Paap",
+  "page": "https://www.flickr.com/photos/roolrool/4353893447/",
+  "authorUrl": "https://www.flickr.com/people/roolrool/",
+  "source": "https://farm6.staticflickr.com/2746/4353893447_940929179b_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Hähnchen-Gemüse-Curry mit Brokkoli, Karotten und Reis",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-buchweizensalat",
+  "imageId": "b1d46b74484da7b0",
+  "subset": "train",
+  "title": "Bulgur, Garbanzo Bean, and Cucumber Salad",
+  "author": "Rooey202",
+  "page": "https://www.flickr.com/photos/rooey/5123213312",
+  "authorUrl": "https://www.flickr.com/people/rooey/",
+  "source": "https://farm1.staticflickr.com/1261/5123213312_85650c9efe_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Getreidesalat mit Kichererbsen, Gurke und Paprika",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-rindpfanne",
+  "imageId": "644b0c7f2afbdbe6",
+  "subset": "train",
+  "title": "Eclectic? Beef and vegetable stir fry 無国籍肉野菜炒め",
+  "author": "Naotake Murayama",
+  "page": "https://www.flickr.com/photos/naotakem/10469249465",
+  "authorUrl": "https://www.flickr.com/people/naotakem/",
+  "source": "https://farm7.staticflickr.com/7414/10469249465_f0224d6dcf_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Rindfleisch mit Paprika und Brokkoli neben Reis",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-fetaofen",
+  "imageId": "c58e4727b84c4510",
+  "subset": "validation",
+  "title": "Zucchini-Feta-Gericht",
+  "author": "Maja Dumat",
+  "page": "https://www.flickr.com/photos/blumenbiene/5947668878",
+  "authorUrl": "https://www.flickr.com/people/blumenbiene/",
+  "source": "https://farm1.staticflickr.com/6013/5947668878_20ca87f6c8_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Im Ofen gebackene Zucchinihälften mit Feta",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-kabeljau",
+  "imageId": "296ea6156a79936b",
+  "subset": "train",
+  "title": "baked cod in butter and dill",
+  "author": "jeffreyw",
+  "page": "https://www.flickr.com/photos/jeffreyww/4387804393",
+  "authorUrl": "https://www.flickr.com/people/jeffreyww/",
+  "source": "https://c4.staticflickr.com/5/4003/4387804393_99fbc51118_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gebackene Kabeljaufilets mit Dill, Petersilie und Zitronenscheiben",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-haehnchenpfanne",
+  "imageId": "27fe6d3c38cfbb9d",
+  "subset": "train",
+  "title": "Pan-fried Chicken",
+  "author": "Devin Young",
+  "page": "https://www.flickr.com/photos/devinlynnx/4167208003",
+  "authorUrl": "https://www.flickr.com/people/devinlynnx/",
+  "source": "https://c6.staticflickr.com/3/2625/4167208003_01593a4b63_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gebratenes Hähnchen mit Brokkoli, Mandeln und Kartoffelpüree",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1.08
+ },
+ {
+  "recipeId": "r-linsenbolognese",
+  "imageId": "5f784ccb2fdfe75b",
+  "subset": "train",
+  "title": "#Vegan Spaghetti Bolognese",
+  "author": "Stephan Mosel",
+  "page": "https://www.flickr.com/photos/moe/8636421655",
+  "authorUrl": "https://www.flickr.com/people/moe/",
+  "source": "https://c4.staticflickr.com/9/8124/8636421655_28a9662e46_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Spaghetti mit veganer Bolognese und Petersilie",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-gefuelltepaprika",
+  "imageId": "320be4cd1cdae144",
+  "subset": "train",
+  "title": "Stuffed Bell Peppers",
+  "author": "Global Reactions",
+  "page": "https://www.flickr.com/photos/lmlienau/216493713",
+  "authorUrl": "https://www.flickr.com/people/lmlienau/",
+  "source": "https://farm5.staticflickr.com/77/216493713_c90f7f34fa_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Rote und gelbe Paprika, gefüllt mit Getreide und Gemüse",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-garnelenpfanne",
+  "imageId": "9931115aa8b30e2b",
+  "subset": "train",
+  "title": "Spicy tomato shrimp on rice and broccoli",
+  "author": "Dan Costin",
+  "page": "https://www.flickr.com/photos/dcostin/5152562510",
+  "authorUrl": "https://www.flickr.com/people/dcostin/",
+  "source": "https://c4.staticflickr.com/5/4056/5152562510_4a093cba29_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Garnelen in Tomatensauce auf Reis, daneben Brokkoli",
+  "focus": [
+   0.52,
+   0.45
+  ],
+  "zoom": 1.4
+ },
+ {
+  "recipeId": "r-frittata",
+  "imageId": "1dad771aeed1ded2",
+  "subset": "validation",
+  "title": "Frittata Squircle",
+  "author": "Lori L. Stalteri",
+  "page": "https://www.flickr.com/photos/llstalteri/7562636142",
+  "authorUrl": "https://www.flickr.com/people/llstalteri/",
+  "source": "https://farm3.staticflickr.com/8142/7562636142_63ebd9a167_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Ein Stück Gemüse-Frittata mit Spinat und Tomate",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-putenofen",
+  "imageId": "6451b2c4629b7003",
+  "subset": "train",
+  "title": "Chicken Breast",
+  "author": "Championship  Catering",
+  "page": "https://www.flickr.com/photos/championshipcatering/8166861122",
+  "authorUrl": "https://www.flickr.com/people/championshipcatering/",
+  "source": "https://farm4.staticflickr.com/7137/8166861122_4a046f3aa0_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gebratene Geflügelbrust mit Kartoffelspalten und grünen Bohnen",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-pl-puteofen",
+  "imageId": "423a41ddbbdc20d5",
+  "subset": "test",
+  "title": "Chicken with asparagus and roasted potatoes",
+  "author": "Steve Dunham",
+  "page": "https://www.flickr.com/photos/dunham/4122735078",
+  "authorUrl": "https://www.flickr.com/people/dunham/",
+  "source": "https://farm6.staticflickr.com/2691/4122735078_db5d589325_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gebratenes Geflügelteil mit grünem Spargel und Ofenkartoffeln",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-betesalat",
+  "imageId": "2179ab0d663be719",
+  "subset": "train",
+  "title": "crunchy beet salad",
+  "author": "jules",
+  "page": "https://www.flickr.com/photos/stone-soup/15268133537/",
+  "authorUrl": "https://www.flickr.com/people/stone-soup/",
+  "source": "https://c2.staticflickr.com/4/3935/15268133537_9d169f0f49_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Salat aus geraspelter Roter Bete mit Kräutern und Körnern",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-spargelei",
+  "imageId": "37d5c78a578434c6",
+  "subset": "train",
+  "title": "BBQed green asparagus with miso butter and slow poached egg",
+  "author": "Paul Keller",
+  "page": "https://www.flickr.com/photos/paulk/18545457616",
+  "authorUrl": "https://www.flickr.com/people/paulk/",
+  "source": "https://farm7.staticflickr.com/512/18545457616_1c39ca101e_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gegrillter grüner Spargel mit pochiertem Ei",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-chili",
+  "imageId": "5573d4496e16423e",
+  "subset": "train",
+  "title": "veggie chilli",
+  "author": "jules",
+  "page": "https://www.flickr.com/photos/stone-soup/5907648023",
+  "authorUrl": "https://www.flickr.com/people/stone-soup/",
+  "source": "https://c7.staticflickr.com/7/6048/5907648023_bcb0905d3f_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gemüse-Chili mit Bohnen im roten Topf",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-hummusplatte",
+  "imageId": "92ce7edefb524ad2",
+  "subset": "train",
+  "title": "#Yummy hummus with chickpeas and pita bread",
+  "author": "Walter Lim",
+  "page": "https://www.flickr.com/photos/coolinsights/15821625847",
+  "authorUrl": "https://www.flickr.com/people/coolinsights/",
+  "source": "https://farm3.staticflickr.com/8610/15821625847_5dd70087a2_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Hummus mit ganzen Kichererbsen und Olivenöl, daneben Fladenbrot",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-nudelhaehnchen",
+  "imageId": "cedef0ad5a307687",
+  "subset": "train",
+  "title": "Creamy Lemon Chicken Pasta",
+  "author": "kae71463",
+  "page": "https://www.flickr.com/photos/75231152@N00/8295928914",
+  "authorUrl": "https://www.flickr.com/people/75231152@N00/",
+  "source": "https://farm8.staticflickr.com/8360/8295928914_2476d7fa21_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Nudeln mit Hähnchen, Brokkoli und Tomate in Sahnesauce",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-lachsreisbowl",
+  "imageId": "c9bc7a75c9a02e80",
+  "subset": "train",
+  "title": "B-Dama's Salmon Teriyaki Bowl. a.k.a. The anti-sisig. :)",
+  "author": "Arnold Gatilao",
+  "page": "https://www.flickr.com/photos/arndog/14954283259",
+  "authorUrl": "https://www.flickr.com/people/arndog/",
+  "source": "https://farm1.staticflickr.com/3839/14954283259_22fb7036f1_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Glasierter Lachs mit Brokkoli und Sesam auf Reis",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-kartoffelrindpfanne",
+  "imageId": "e03a4fe5c7539483",
+  "subset": "test",
+  "title": "Corned Beef Hash, Eggs, And Potatoes @ Fado Irish Pub and Restaurant",
+  "author": "T Manning",
+  "page": "https://www.flickr.com/photos/the100barproject/8478789905",
+  "authorUrl": "https://www.flickr.com/people/the100barproject/",
+  "source": "https://farm4.staticflickr.com/8377/8478789905_94fd87a8b0_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Zwei Spiegeleier auf Kartoffel-Rindfleisch-Pfanne",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-linsenkartoffeleintopf",
+  "imageId": "415e9a99d27a8e0b",
+  "subset": "train",
+  "title": "$2 lentil stew",
+  "author": "jules",
+  "page": "https://www.flickr.com/photos/stone-soup/4814875742",
+  "authorUrl": "https://www.flickr.com/people/stone-soup/",
+  "source": "https://c4.staticflickr.com/5/4095/4814875742_264215f6e3_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Linseneintopf mit Gemüse in Schälchen",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-burritobowl",
+  "imageId": "0099c2d8335b32c6",
+  "subset": "train",
+  "title": "late-night burrito bowls",
+  "author": "Stacy Spensley",
+  "page": "https://www.flickr.com/photos/notahipster/4386813348",
+  "authorUrl": "https://www.flickr.com/people/notahipster/",
+  "source": "https://farm7.staticflickr.com/4036/4386813348_b43d30f999_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Burrito-Bowl mit Reis, schwarzen Bohnen, Tomate, Käse und Limette",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-puteerdnuss",
+  "imageId": "b9926c1bd8d3a253",
+  "subset": "test",
+  "title": "Chicken Sriracha Stir Fry",
+  "author": "kae71463",
+  "page": "https://www.flickr.com/photos/75231152@N00/5704861025",
+  "authorUrl": "https://www.flickr.com/people/75231152@N00/",
+  "source": "https://farm4.staticflickr.com/2713/5704861025_9161f1b557_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Geflügelpfanne mit Gemüse in dunkler Sauce, daneben Reis",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-thunfischpasta",
+  "imageId": "2406ac3b1a59ab07",
+  "subset": "train",
+  "title": "Pasta with tuna & vegetables",
+  "author": "Luca Nebuloni",
+  "page": "https://www.flickr.com/photos/nebulux/5746832862/",
+  "authorUrl": "https://www.flickr.com/people/nebulux/",
+  "source": "https://farm8.staticflickr.com/5064/5746832862_565ccf390d_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Nudeln mit Thunfisch und Gemüse in einem Teller",
+  "focus": [
+   0.7,
+   0.6
+  ],
+  "zoom": 1.3
+ },
+ {
+  "recipeId": "r-tofuquinoamandel",
+  "imageId": "a66bd22d0007994f",
+  "subset": "train",
+  "title": "Pineapple Cashew Quinoa Stir-Fry",
+  "author": "rusvaplauke",
+  "page": "https://www.flickr.com/photos/rusvaplauke/2452526694",
+  "authorUrl": "https://www.flickr.com/people/rusvaplauke/",
+  "source": "https://c8.staticflickr.com/4/3189/2452526694_9a11710c97_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Quinoa-Pfanne mit Gemüse, Ananas und Cashewkernen",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-forellekartoffel",
+  "imageId": "94b64b35652be68a",
+  "subset": "validation",
+  "title": "A \"simple\" lunch (well, it took about an hour) #trout #sweetpotatoes",
+  "author": "Marko Kudjerski",
+  "page": "https://www.flickr.com/photos/marko8904/15107425764",
+  "authorUrl": "https://www.flickr.com/people/marko8904/",
+  "source": "https://c3.staticflickr.com/8/7462/15107425764_604f37db79_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Ganze gebratene Forelle mit Süßkartoffeln auf gelbem Teller",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-garnelenkokosreis",
+  "imageId": "55abd2df802e4b0f",
+  "subset": "train",
+  "title": "#glutenfree #lowcal Thai Coconut Red Curry Shrimp",
+  "author": "Missy Ward",
+  "page": "https://www.flickr.com/photos/missyward/13436300633/",
+  "authorUrl": "https://www.flickr.com/people/missyward/",
+  "source": "https://c8.staticflickr.com/3/2921/13436300633_86fe86ebfe_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Garnelen in Kokos-Curry-Sauce auf Reis",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-bolognesenudeln",
+  "imageId": "f9135a9f9902de0e",
+  "subset": "test",
+  "title": "Pasta Bolognese",
+  "author": "Sharon Mollerus",
+  "page": "https://www.flickr.com/photos/clairity/833149342",
+  "authorUrl": "https://www.flickr.com/people/clairity/",
+  "source": "https://c7.staticflickr.com/2/1128/833149342_1ff4cfbf61_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Bandnudeln mit Hackfleisch-Tomatensauce und Käse",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-lachsrahmkartoffel",
+  "imageId": "60be631fae096192",
+  "subset": "train",
+  "title": "Roasted salmon w/ garlic grape tomatoes, potatoes, green beans #hellofresh",
+  "author": "William Beutler",
+  "page": "https://www.flickr.com/photos/washingtoncanard/12255073275",
+  "authorUrl": "https://www.flickr.com/people/washingtoncanard/",
+  "source": "https://farm3.staticflickr.com/7307/12255073275_61ff7a58f5_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gebratener Lachs mit Kartoffeln, grünen Bohnen und Tomaten",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-haehnchenkokoscurry",
+  "imageId": "e3ca988aa2418e3f",
+  "subset": "train",
+  "title": "Coconut Chicken Curry",
+  "author": "TheCulinaryGeek",
+  "page": "https://www.flickr.com/photos/preppybyday/4659582593",
+  "authorUrl": "https://www.flickr.com/people/preppybyday/",
+  "source": "https://c8.staticflickr.com/5/4025/4659582593_c1c4edb11f_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Hähnchen-Curry mit Paprika und Kokosraspeln in einer Schale",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-kichererbsencurry",
+  "imageId": "bbf3bd82f181d98b",
+  "subset": "train",
+  "title": "Quick Chickpea Curry-3",
+  "author": "jules",
+  "page": "https://www.flickr.com/photos/stone-soup/18212421002",
+  "authorUrl": "https://www.flickr.com/people/stone-soup/",
+  "source": "https://c4.staticflickr.com/9/8878/18212421002_79e3cab55f_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Kichererbsen-Curry mit frischem Spinat in einer Schale",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-linsenpasta",
+  "imageId": "894ebcf9b7794428",
+  "subset": "train",
+  "title": "Made dinner for Dad. Vegan Whole Wheat Pasta with Black Olives, Sun Dried Tomatoes, Baby Portabella Shrooms, Green and Yellow Bell Peppers, Artichoke Hearts, Diced Tomatoes Onions and Garlic. Italian Seasoning and Himalayan Salt. #CleanEating #VeganLife #",
+  "author": "Yvonne Esperanza",
+  "page": "https://www.flickr.com/photos/yvonsita/8073218115",
+  "authorUrl": "https://www.flickr.com/people/yvonsita/",
+  "source": "https://c1.staticflickr.com/9/8313/8073218115_f42a05fb88_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Vollkorn-Penne mit Tomaten, Oliven und Gemüse",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-putesuesskartoffel",
+  "imageId": "17faebfcc903eebd",
+  "subset": "train",
+  "title": "Chicken, Spinach, Asparagus, Sweet Potato Fries",
+  "author": "Marcus Irven",
+  "page": "https://www.flickr.com/photos/mirven/5379000994",
+  "authorUrl": "https://www.flickr.com/people/mirven/",
+  "source": "https://c6.staticflickr.com/6/5049/5379000994_d2871e5526_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gegrillte Geflügelbrust mit Spargel, Spinat und Süßkartoffelstreifen",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-pl-huhnsuess",
+  "imageId": "e9f897f609eebe90",
+  "subset": "train",
+  "title": "Grilled Chicken Steak",
+  "author": "monirquazi",
+  "page": "https://www.flickr.com/photos/monirquazi/3649822984",
+  "authorUrl": "https://www.flickr.com/people/monirquazi/",
+  "source": "https://farm1.staticflickr.com/3384/3649822984_0605a89e8e_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gebratene Hähnchenbrust mit Brokkoli, Karotten und Kartoffelspalten",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-ruehrei",
+  "imageId": "8e4f1000d8315190",
+  "subset": "train",
+  "title": "Scrambled Eggs Bacon Toast Grand Coney Breakfast December 27, 20106",
+  "author": "Steven Depolo",
+  "page": "https://www.flickr.com/photos/stevendepolo/5301583449",
+  "authorUrl": "https://www.flickr.com/people/stevendepolo/",
+  "source": "https://farm1.staticflickr.com/5204/5301583449_f63780f4d7_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Rührei mit knusprigen Speckstreifen",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-omelett",
+  "imageId": "4c84c36d624d251b",
+  "subset": "test",
+  "title": "Omelet With Cheese",
+  "author": "Kathy Maister",
+  "page": "https://www.flickr.com/photos/startcooking/2759721723",
+  "authorUrl": "https://www.flickr.com/people/startcooking/",
+  "source": "https://c4.staticflickr.com/4/3208/2759721723_07020b1827_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gefaltetes Käse-Omelett mit Himbeeren und Orangenscheiben",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-lachsei",
+  "imageId": "e6c4203221fdca70",
+  "subset": "train",
+  "title": "Scrambled eggs on toast with smoked salmon and asparagus at Ratatouille cafe in Prahran",
+  "author": "Katherine Lim",
+  "page": "https://www.flickr.com/photos/ultrakml/8372333064",
+  "authorUrl": "https://www.flickr.com/people/ultrakml/",
+  "source": "https://farm1.staticflickr.com/8183/8372333064_5ca37a9b4e_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Rührei mit Räucherlachs und Spargel auf Brot",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-steakei",
+  "imageId": "1c8836f0b71d2336",
+  "subset": "train",
+  "title": "ribeye steak and eggs",
+  "author": "Rusty Clark - On the Air M-F 8am-noon",
+  "page": "https://www.flickr.com/photos/rusty_clark/8044756747",
+  "authorUrl": "https://www.flickr.com/people/rusty_clark/",
+  "source": "https://farm7.staticflickr.com/8459/8044756747_18581c5e29_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Gebratenes Steak mit Spiegeleiern",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-schenkel",
+  "imageId": "9a07d13fac040c89",
+  "subset": "validation",
+  "title": "Roasted Chicken legs",
+  "author": "Rool Paap",
+  "page": "https://www.flickr.com/photos/roolrool/4360764888",
+  "authorUrl": "https://www.flickr.com/people/roolrool/",
+  "source": "https://c2.staticflickr.com/5/4033/4360764888_acfa072715_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Gebratene Hähnchenschenkel mit Sesam",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-burger",
+  "imageId": "f938ca61c47be869",
+  "subset": "train",
+  "title": "Salisbury (hamburger) steak meal ハンバーグ定食",
+  "author": "Naotake Murayama",
+  "page": "https://www.flickr.com/photos/naotakem/8509492250",
+  "authorUrl": "https://www.flickr.com/people/naotakem/",
+  "source": "https://c2.staticflickr.com/9/8506/8509492250_d72653557d_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Hackfleisch-Patty mit Spiegelei, dazu Kartoffeln und Tomate",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-lachsbutter",
+  "imageId": "d1b3a54704356b3e",
+  "subset": "train",
+  "title": "(Rattlesnake Club) Pan-seared Wild Nova Salmon (1)",
+  "author": "Hungry Dudes",
+  "page": "https://www.flickr.com/photos/twohungrydudes/5552938806",
+  "authorUrl": "https://www.flickr.com/people/twohungrydudes/",
+  "source": "https://c7.staticflickr.com/6/5186/5552938806_ce6242b864_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gebratenes Lachsfilet in heller Pilzsauce",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-schweinespeck",
+  "imageId": "0461735b16253d5c",
+  "subset": "train",
+  "title": "molasses and mustard pork tenderloin",
+  "author": "kae71463",
+  "page": "https://www.flickr.com/photos/75231152@N00/6838686035",
+  "authorUrl": "https://www.flickr.com/people/75231152@N00/",
+  "source": "https://c5.staticflickr.com/8/7011/6838686035_ab00752aac_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Aufgeschnittenes, gebratenes Schweinefilet",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-garnelen",
+  "imageId": "ea1853cbceed188f",
+  "subset": "train",
+  "title": "garlic shrimp",
+  "author": "Krista",
+  "page": "https://www.flickr.com/photos/scaredykat/435925079",
+  "authorUrl": "https://www.flickr.com/people/scaredykat/",
+  "source": "https://c8.staticflickr.com/1/153/435925079_f1407c216d_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Gebratene Garnelen mit Kräutern",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-forelle",
+  "imageId": "8b3874c0a9516e26",
+  "subset": "train",
+  "title": "Pan-Seared Rainbow Trout at City Hall Diner",
+  "author": "Ralph Daily",
+  "page": "https://www.flickr.com/photos/ralphandjenny/3398986283",
+  "authorUrl": "https://www.flickr.com/people/ralphandjenny/",
+  "source": "https://farm7.staticflickr.com/3637/3398986283_7c66fbbf13_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gebratenes Forellenfilet mit Mais-Tomaten-Salsa",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-putekaese",
+  "imageId": "15e477e7c4a54e7b",
+  "subset": "train",
+  "title": "Chicken Parmesan @ Molto Pazzo",
+  "author": "Lehigh Valley, PA",
+  "page": "https://www.flickr.com/photos/lehighvalleypa/8191198757",
+  "authorUrl": "https://www.flickr.com/people/lehighvalleypa/",
+  "source": "https://c4.staticflickr.com/9/8343/8191198757_c5ca869364_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Mit Käse überbackene Geflügelbrust in Tomatensauce",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-eier",
+  "imageId": "5f80ae45d75d9bd6",
+  "subset": "test",
+  "title": "Hard boiled egg.",
+  "author": "Counse",
+  "page": "https://www.flickr.com/photos/cbroders/21336473635",
+  "authorUrl": "https://www.flickr.com/people/cbroders/",
+  "source": "https://farm7.staticflickr.com/584/21336473635_5bbc4135b7_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Hartgekochtes, halbiertes Ei",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-schinken",
+  "imageId": "17fd96a972630da6",
+  "subset": "train",
+  "title": "Pickled Asparagus, Cream Cheese and Ham Rolls",
+  "author": "Foodista",
+  "page": "https://www.flickr.com/photos/foodista/9418154316",
+  "authorUrl": "https://www.flickr.com/people/foodista/",
+  "source": "https://farm7.staticflickr.com/7415/9418154316_5b12493260_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Schinkenröllchen mit Frischkäse und Spargel",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-sardinen",
+  "imageId": "b37e731c545c393c",
+  "subset": "test",
+  "title": "Sardines",
+  "author": "Andrew Malone",
+  "page": "https://www.flickr.com/photos/andrewmalone/1018239567",
+  "authorUrl": "https://www.flickr.com/people/andrewmalone/",
+  "source": "https://c5.staticflickr.com/2/1429/1018239567_685b94af66_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Geöffnete Dose Sardinen in Öl",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-speckchips",
+  "imageId": "63f6b9ea26d965c6",
+  "subset": "train",
+  "title": "IMG_0445 - Crisp Bacon",
+  "author": "A Yee",
+  "page": "https://www.flickr.com/photos/57412095@N05/14445197690",
+  "authorUrl": "https://www.flickr.com/people/57412095@N05/",
+  "source": "https://farm7.staticflickr.com/3858/14445197690_28f5648456_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Knusprige Speckstreifen auf einem Teller",
+  "focus": [
+   0.5,
+   0.45
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-cv-thunei",
+  "imageId": "174876416d130590",
+  "subset": "train",
+  "title": "Salade Niçoise",
+  "author": "Jessica Spengler",
+  "page": "https://www.flickr.com/photos/wordridden/509938515",
+  "authorUrl": "https://www.flickr.com/people/wordridden/",
+  "source": "https://farm1.staticflickr.com/223/509938515_df75b2e385_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Salat mit Thunfisch, Eivierteln, Tomate und Oliven",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-kt-avoei",
+  "imageId": "8c98b2b3bdd95dd6",
+  "subset": "train",
+  "title": "scrambled eggs with avocado, tomato, and peach salsa",
+  "author": "Pseph",
+  "page": "https://www.flickr.com/photos/gloriamunty/14668145526",
+  "authorUrl": "https://www.flickr.com/people/gloriamunty/",
+  "source": "https://farm7.staticflickr.com/2931/14668145526_a7f7b7e651_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Rührei mit Avocadowürfeln und Tomate",
+  "focus": [
+   1,
+   0.5
+  ],
+  "zoom": 1.35
+ },
+ {
+  "recipeId": "r-kt-spinatfeta",
+  "imageId": "c4695cfb85776f55",
+  "subset": "train",
+  "title": "Mmm...spinach feta frittata",
+  "author": "jeffreyw",
+  "page": "https://www.flickr.com/photos/jeffreyww/5182567699",
+  "authorUrl": "https://www.flickr.com/people/jeffreyww/",
+  "source": "https://farm6.staticflickr.com/4124/5182567699_b9e2786780_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Spinat-Feta-Frittata mit Tomate",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-kt-lachsspinat",
+  "imageId": "04fdd37d37ce2e76",
+  "subset": "train",
+  "title": "Grilled Salmon with Spinach",
+  "author": "Debbie Tingzon",
+  "page": "https://www.flickr.com/photos/ilove9and23/14554743147",
+  "authorUrl": "https://www.flickr.com/people/ilove9and23/",
+  "source": "https://farm7.staticflickr.com/3888/14554743147_a1c722fe7e_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gebratener Lachs auf Spinat",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-kt-schenkelzucchini",
+  "imageId": "3cd95d4f38c473dc",
+  "subset": "train",
+  "title": "Courgettes, lemon, garlic, onion, sage and parsley. Oh yes, and chicken.",
+  "author": "Ofer Deshe",
+  "page": "https://www.flickr.com/photos/desheboard/19810638401",
+  "authorUrl": "https://www.flickr.com/people/desheboard/",
+  "source": "https://c5.staticflickr.com/1/447/19810638401_25522bf494_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gebratenes Hähnchen mit Zucchinischeiben im Bräter",
+  "focus": [
+   0.22,
+   0.4
+  ],
+  "zoom": 1.5
+ },
+ {
+  "recipeId": "r-kt-hackzucchini",
+  "imageId": "82b1319b2366845d",
+  "subset": "train",
+  "title": "buttery zucchini & ground beef",
+  "author": "jules",
+  "page": "https://www.flickr.com/photos/stone-soup/10585645483",
+  "authorUrl": "https://www.flickr.com/people/stone-soup/",
+  "source": "https://c6.staticflickr.com/3/2818/10585645483_6115593d4f_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Rinderhack mit Zucchinischeiben in der Pfanne",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-kt-caesar",
+  "imageId": "f0df191bd558f2ed",
+  "subset": "test",
+  "title": "•Chicken Caesar Salad•",
+  "author": "Debbie Tingzon",
+  "page": "https://www.flickr.com/photos/ilove9and23/15712809688",
+  "authorUrl": "https://www.flickr.com/people/ilove9and23/",
+  "source": "https://c6.staticflickr.com/8/7548/15712809688_b2d62c6836_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Blattsalat mit Hähnchen und geriebenem Parmesan",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-kt-thunavo",
+  "imageId": "cd65e0e1eb4b420a",
+  "subset": "train",
+  "title": "Avocado and Tuna Salad",
+  "author": "The Marmot",
+  "page": "https://flickr.com/38142119@N00/19588718359",
+  "authorUrl": "https://www.flickr.com/people/themarmot/",
+  "source": "https://c3.staticflickr.com/1/381/19588718359_4ce32f431e_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Salat mit Thunfisch, Avocado und Sprossen",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-kt-garnelenzucchini",
+  "imageId": "0ef725751268bc04",
+  "subset": "train",
+  "title": "Grilled shrimp and vegetable salad",
+  "author": "Neeta Lind",
+  "page": "https://www.flickr.com/photos/neeta_lind/11348558395",
+  "authorUrl": "https://www.flickr.com/people/neeta_lind/",
+  "source": "https://farm5.staticflickr.com/3776/11348558395_18123bcc27_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gegrillte Garnelen mit Zucchini auf Salat",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-pl-garnelenpfanne",
+  "imageId": "0d5fe00bf32d76ab",
+  "subset": "test",
+  "title": "PRAWN PAELLA",
+  "author": "whologwhy",
+  "page": "https://www.flickr.com/photos/hulagway/8358919691",
+  "authorUrl": "https://www.flickr.com/people/hulagway/",
+  "source": "https://c4.staticflickr.com/9/8188/8358919691_54a5de00a3_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Garnelen mit grüner Paprika in einer Form",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-kt-gratin",
+  "imageId": "62f382d658fccab7",
+  "subset": "test",
+  "title": "Gratin de navets",
+  "author": "B. Carlson",
+  "page": "https://www.flickr.com/photos/bcinfrance/403675293",
+  "authorUrl": "https://www.flickr.com/people/bcinfrance/",
+  "source": "https://farm8.staticflickr.com/133/403675293_ed573e8a88_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Goldbraun überbackenes Gemüsegratin (hier mit Rübchen)",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-kt-steakbrokkoli",
+  "imageId": "609ffce05e332ac9",
+  "subset": "test",
+  "title": "Beef and broccoli",
+  "author": "Joy",
+  "page": "https://www.flickr.com/photos/joyosity/3157938331",
+  "authorUrl": "https://www.flickr.com/people/joyosity/",
+  "source": "https://c2.staticflickr.com/4/3078/3157938331_a43914bfc7_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Rindfleischstreifen mit Brokkoli",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-kt-kaesenuss",
+  "imageId": "8d0cd72ae902bf0d",
+  "subset": "train",
+  "title": "abshar walnuts and cheese",
+  "author": "Krista",
+  "page": "https://www.flickr.com/photos/scaredykat/11389681204",
+  "authorUrl": "https://www.flickr.com/people/scaredykat/",
+  "source": "https://c6.staticflickr.com/6/5486/11389681204_d23ccb2a43_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Teller mit Käsescheiben und Walnusskernen",
+  "focus": [
+   0.38,
+   0.66
+  ],
+  "zoom": 1.7
+ },
+ {
+  "recipeId": "r-pl-ruehreispinat",
+  "imageId": "987744ee1fddcc0f",
+  "subset": "validation",
+  "title": "Tomato and Spinach omelet.",
+  "author": "Kyle Van Horn",
+  "page": "https://www.flickr.com/photos/kvh/4850079258",
+  "authorUrl": "https://www.flickr.com/people/kvh/",
+  "source": "https://c8.staticflickr.com/5/4075/4850079258_5ba31445d4_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Omelett mit Spinat und Tomatenscheiben in der Pfanne",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-pl-suesskartoffelhash",
+  "imageId": "6b5896aaa3e9c7b9",
+  "subset": "train",
+  "title": "Sweet Potato Hash",
+  "author": "Samson Loo",
+  "page": "https://www.flickr.com/photos/sql_samson/4494865761",
+  "authorUrl": "https://www.flickr.com/people/sql_samson/",
+  "source": "https://c2.staticflickr.com/5/4046/4494865761_a9e8c8389e_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Knusprig gebratene Süßkartoffelwürfel",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-pl-omelettohne",
+  "imageId": "1e82f3fb2cf385a1",
+  "subset": "test",
+  "title": "Cheese Omelet With Vegetables @ Eggs R Us",
+  "author": "sylvar",
+  "page": "https://www.flickr.com/photos/sylvar/8198011292",
+  "authorUrl": "https://www.flickr.com/people/sylvar/",
+  "source": "https://farm2.staticflickr.com/8070/8198011292_0dd295a915_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gefaltetes Omelett mit Gemüsefüllung",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-pl-hackpfanne",
+  "imageId": "e798c970dbcc262e",
+  "subset": "train",
+  "title": "dy fried beef with bell peppers",
+  "author": "Paul Keller",
+  "page": "https://www.flickr.com/photos/paulk/7570474076",
+  "authorUrl": "https://www.flickr.com/people/paulk/",
+  "source": "https://c7.staticflickr.com/9/8010/7570474076_cf94dd6b33_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Gebratenes Rindfleisch mit roter und grüner Paprika",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-pl-lachssalat",
+  "imageId": "dd2ca2ee87f6f37c",
+  "subset": "train",
+  "title": "Salmon avocado salad",
+  "author": "Christine Rondeau",
+  "page": "https://www.flickr.com/photos/crondeau/7967727282",
+  "authorUrl": "https://www.flickr.com/people/crondeau/",
+  "source": "https://c5.staticflickr.com/9/8461/7967727282_1180e9f9dd_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "exakt",
+  "alt": "Salat mit Lachs, Avocado und Tomate",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ },
+ {
+  "recipeId": "r-skyrmuesli",
+  "imageId": "183828b73c2ff660",
+  "subset": "train",
+  "title": "Muesli plus Yoghurt",
+  "author": "Rizka Budiati Szkutnik",
+  "page": "https://www.flickr.com/photos/rizkapb/2421345327",
+  "authorUrl": "https://www.flickr.com/people/rizkapb/",
+  "source": "https://farm1.staticflickr.com/2008/2421345327_4383e7dc53_o.jpg",
+  "license": "CC BY 2.0",
+  "match": "ähnlich",
+  "alt": "Müsli mit Joghurt, Nüssen und Banane in einer Schale",
+  "focus": [
+   0.5,
+   0.5
+  ],
+  "zoom": 1
+ }
+]

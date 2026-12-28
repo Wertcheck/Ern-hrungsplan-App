@@ -1,6 +1,22 @@
-# Bildkonzept und Lizenznachweise (Rezeptfotos)
+# Bildkonzept und Lizenznachweise (Rezeptbilder)
 
-Stand: 2026-12-07 · Version 0.9.4-test. **Produktentscheidung:** James Nutrition zeigt ausschließlich Food-Fotos mit nachweisbarer kommerzieller Nutzungslizenz; keine kostenpflichtigen Bilddienste, keine erzeugten oder erfundenen Gerichtsbilder.
+Stand: 2026-12-28 · Version 0.13.13-test. **Nutzerentscheidung (ersetzt die frühere „nur Fotos“-Regel):** Jedes Rezept bekommt ein Bild; wo kein passendes, frei nutzbares Foto verfügbar ist, wird eines selbst gebaut.
+
+## Abdeckung: 115 von 115 Rezepten
+| Quelle | Anzahl | Skript | Manifest |
+|---|---|---|---|
+| Wikimedia Commons | 15 | `scripts/images/build_recipe_images.py` | `src/data/recipeImages.ts` |
+| Flickr, CC BY 2.0, über den Datensatz „Open Images“ | 84 | `scripts/images/build_open_images.py` | `src/data/recipeImagesFlickr.ts` |
+| Eigene 3D-Bilder (Blender) | 16 | `scripts/images/blender/render_recipes.py`, `scripts/images/build_own.py` | `src/data/recipeImagesOwn.ts` |
+| Pexels | 0 | `scripts/images/ingest_pexels.py` | `src/data/recipeImagesPexels.ts` |
+
+- **Auswahl Flickr:** rund 1.500 Kandidaten nach Titel gesucht, als Kontaktbögen angesehen, die Auswahl nochmals im Zuschnitt. Verworfen wurden Fotos, die der Ernährungsweise widersprechen (z. B. Speck im vegetarischen Salat, Wurst in der Gemüsenudel-Sauce). Fotos, die nicht genau das Rezept zeigen, heißen in der App „ähnliches Gericht“.
+- **Offen vor einer Veröffentlichung:** Titel, Urheber und Lizenz stammen aus Open Images (Stand 2018). Die Flickr-Seiten waren aus der Entwicklungsumgebung nicht erreichbar; jede Lizenz dort einzeln bestätigen.
+- **Eigene 3D-Bilder:** vollständig prozedural, ohne fremde Modelle, Texturen oder Fotos; in der App steht darunter „Eigenes 3D-Bild, kein Foto“. Neu rendern: `pip install bpy` (Python 3.13), `python scripts/images/blender/render_recipes.py <Ordner>`, danach `python3 scripts/images/build_own.py <Ordner>`.
+- **Pexels:** Die API lehnte den hinterlegten Schlüssel ab (HTTP 401), daher ungenutzt.
+- Tests: `src/data/recipeImages.test.ts` (jedes Rezept genau ein Bild, Nachweise vollständig, Größenbudget, Kennzeichnung).
+
+_Die folgenden Abschnitte beschreiben den Commons- und Pexels-Weg und seinen Stand vom 2026-12-07._
 
 ## Quelle und Lizenzregeln
 - **Quelle:** Wikimedia Commons (Metadaten über die öffentliche API: Lizenz, Urheber, Beschreibung, Original-URL).
@@ -16,7 +32,7 @@ Stand: 2026-12-07 · Version 0.9.4-test. **Produktentscheidung:** James Nutritio
 - Test `src/data/recipeImages.test.ts`: jede Zuordnung braucht erlaubte Lizenz, Commons-Seite, Original-URL, Urheber (bei Pflicht), Prüfsumme, Datum, Alt-Text, vorhandene Dateien in Größenbudget und Eintrag in `docs/BILDNACHWEISE.md`.
 - Service Worker: Bilder werden beim ersten Aufruf zur Laufzeit gecacht; in der APK liegen sie lokal im Paket.
 
-## Abdeckung (Stand 0.9.5-test)
+## Frühere Abdeckung (Stand 0.9.5-test)
 15 von 115 Rezepten haben ein geprüftes Foto. **Gründe für die Lücke:** (1) Wikimedia drosselt den Zugriff aus dieser Cloud-Umgebung stark (HTTP 429, etwa eine Anfrage alle 1–2 Minuten) – nur 48 von 91 Suchen liefen durch; (2) für viele Rezepte gibt es auf Commons kein Foto, das zum Gericht passt (z. B. Frittata, Tofu-Rührei, Rote-Bete-Salat): solche Rezepte bekommen kein Ersatzbild. Weitere Bilder: Suche in `scripts/images` ergänzen (Suchbegriffe je Rezept), Kandidaten visuell prüfen, Eintrag in `selection.json`, Skript ausführen, Tests laufen lassen.
 
 ## Ergebnis der unabhängigen Prüfung und offene Risiken

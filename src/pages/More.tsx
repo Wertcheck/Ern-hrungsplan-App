@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
-import { ALL_RECIPE_IMAGES as RECIPE_IMAGES } from '../data/photos'
+import { ALL_RECIPE_IMAGES as RECIPE_IMAGES, imageSource, isOwnImage } from '../data/photos'
 import { photoTitle } from '../ui/RecipePhoto'
 import { Card, MenuRow, PageTitle, fmt } from '../ui/kit'
 import { Icon, Logo } from '../ui/Icon'
@@ -48,7 +48,7 @@ export function MorePage({ go }: { go: (p: string) => void }) {
         <section>
           <Card className="!p-0 overflow-hidden">
             <button onClick={() => setCredits(o => !o)} aria-expanded={credits} aria-controls="photo-credits" className="w-full flex items-center gap-3 px-4 min-h-14 text-left active:bg-moss/50">
-              <span className="flex-1 min-w-0"><span className="block font-semibold">Bildnachweise</span><span className="block text-sm text-muted">{imgs.length} Rezeptfotos · {[...new Set(imgs.map(([, v]) => (v.license === 'Pexels License' ? 'Pexels' : 'Wikimedia Commons')))].join(' · ')}</span></span>
+              <span className="flex-1 min-w-0"><span className="block font-semibold">Bildnachweise</span><span className="block text-sm text-muted">{imgs.length} Rezeptbilder · {[...new Set(imgs.map(([, v]) => imageSource(v)))].join(' · ')}</span></span>
               <Icon name="chevronRight" size={20} className={`text-muted shrink-0 transition-transform ${credits ? 'rotate-90' : ''}`} />
             </button>
             {credits && (
@@ -56,7 +56,7 @@ export function MorePage({ go }: { go: (p: string) => void }) {
                 {imgs.map(([id, v]) => (
                   <li key={id} className="px-4 py-2.5">
                     <div className="font-medium">{state.recipes.find(r => r.id === id)?.name ?? id}{v.match === 'ähnlich' ? ' (ähnliches Gericht)' : ''}</div>
-                    <div className="text-muted">„{photoTitle(v)}“ von {v.author} · <a className="underline" href={v.licenseUrl} target="_blank" rel="noopener noreferrer">{v.license}</a> · <a className="underline" href={v.page} target="_blank" rel="noopener noreferrer">Quelle</a> · zugeschnitten und verkleinert</div>
+                    {isOwnImage(v) ? <div className="text-muted">Eigenes 3D-Bild, kein Foto</div> : <div className="text-muted">„{photoTitle(v)}“ von {v.author} · <a className="underline" href={v.licenseUrl} target="_blank" rel="noopener noreferrer">{v.license}</a> · <a className="underline" href={v.page} target="_blank" rel="noopener noreferrer">Quelle</a> · zugeschnitten und verkleinert</div>}
                   </li>
                 ))}
               </ul>
@@ -64,7 +64,7 @@ export function MorePage({ go }: { go: (p: string) => void }) {
           </Card>
         </section>
       )}
-      <p className="text-xs text-muted text-center pb-2">Version 0.13.12-test · Informations- und Planungshilfe, keine medizinische Beratung.</p>
+      <p className="text-xs text-muted text-center pb-2">Version 0.13.13-test · Informations- und Planungshilfe, keine medizinische Beratung.</p>
     </div>
   )
 }

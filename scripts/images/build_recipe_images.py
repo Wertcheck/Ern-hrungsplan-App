@@ -11,6 +11,7 @@ Keine Bilder ohne bestandene Lizenzprüfung: Einträge mit nicht erlaubter Lizen
 import hashlib, io, json, re, sys, time, urllib.parse, urllib.request, urllib.error, datetime
 from pathlib import Path
 from PIL import Image
+from common import other_ids, register
 
 ROOT = Path(__file__).resolve().parents[2]
 UA = 'RecipeImageLicenseCheck/1.0 (nutrition-app dev; license audit)'
@@ -99,6 +100,7 @@ def main():
         time.sleep(3)
     px = ROOT / 'src/data/recipeImagesPexels.ts'   # Pexels-Bilder gehören dem Intake-Skript (ingest_pexels.py) und werden hier nicht gelöscht
     pex = set(re.findall(r'^ "(r-[^"]+)": \{', px.read_text(encoding='utf-8'), re.M)) if px.exists() else set()
+    pex |= other_ids('recipeImages.ts')   # ebenso Flickr- und eigene Bilder
     for f in outdir.glob('*.webp'):
         if re.sub(r'-t$', '', f.stem) not in out and re.sub(r'-t$', '', f.stem) not in pex: f.unlink()
     ts = ['// GENERIERT von scripts/images/build_recipe_images.py – nicht von Hand ändern. Jede Zeile hat einen geprüften Lizenznachweis.',
@@ -110,6 +112,6 @@ def main():
     for rid, v in sorted(out.items()):
         md.append(f"| {rid} | {v['match']} | {v['author']} | [{v['license']}]({v['licenseUrl']}) | [{v['title'].replace('File:', '')}]({v['page']}) |")
     (ROOT / 'docs/BILDNACHWEISE.md').write_text('\n'.join(md) + '\n', encoding='utf-8')
-    print(len(out), 'Bilder gebaut')
+    register(); print(len(out), 'Bilder gebaut')
 
 if __name__ == '__main__': main()

@@ -45,7 +45,7 @@ export function RecipeDetail({ recipe, factor, onFactor }: { recipe: Recipe; fac
   const viol = ctx.rejected.get(recipe.id)
   return (
     <div className="space-y-4">
-      <div><RecipeHero r={recipe} className="h-28 rounded-3xl" /><PhotoCredit id={recipe.id} className="mt-1 px-1" /></div>
+      <div><RecipeHero r={recipe} className="h-52 rounded-3xl" /><PhotoCredit id={recipe.id} className="mt-1 px-1" /></div>
       <div className="flex flex-wrap gap-2 items-center text-sm text-muted">
         {recipe.slots.map(s => <Chip key={s}>{SLOT_LABEL[s]}</Chip>)}<span className="inline-flex items-center gap-1"><Icon name="clock" size={15} />{recipe.minutes} Min.</span>
       </div>

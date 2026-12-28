@@ -10,9 +10,10 @@ Ein Eintrag wird abgelehnt, wenn ein Nachweis fehlt. Lizenz: Pexels License (htt
 Namensnennungspflicht; nicht erlaubt sind u. a. identifizierbare Personen in heiklem Kontext, Marken-/Logo-Hervorhebung und Weiterverkauf des Bildes selbst.
 Wir nennen den Fotografen trotzdem (gute Praxis, steht auch in den Pexels-Richtlinien).
 """
-import datetime, hashlib, io, json, re, sys
+import hashlib, io, json, re, sys
 from pathlib import Path
 from PIL import Image
+from common import other_ids, register
 
 ROOT = Path(__file__).resolve().parents[2]
 ORIG = ROOT / 'scripts/images/pexels_originals'
@@ -33,7 +34,7 @@ def main():
     for e in intake:
         rid = e.get('recipeId', '?'); err = lambda m: sys.exit(f'{rid}: {m}')
         if rid not in recipes: err('Rezept-ID existiert nicht')
-        if rid in seen: err('doppelter Eintrag')
+        if rid in seen or rid in other_ids('recipeImagesPexels.ts'): err('doppelter Eintrag (auch in anderer Quelle belegt)')
         seen.add(rid)
         if not PAGE.match(e.get('photoUrl', '')): err('photoUrl muss eine Pexels-Fotoseite sein (https://www.pexels.com/photo/<name>-<id>/)')
         if not SRC.match(e.get('sourceUrl', '')): err('sourceUrl muss eine images.pexels.com-Datei sein')
@@ -58,23 +59,6 @@ def main():
           "import type { RecipeImage } from './recipeImages'",
           'export const PEXELS_IMAGES: Record<string, RecipeImage> = ' + json.dumps(out, ensure_ascii=False, indent=1) + '\n']
     (ROOT / 'src/data/recipeImagesPexels.ts').write_text('\n'.join(ts), encoding='utf-8')
-    # Gesamtregister (Commons + Pexels)
-    ct = (ROOT / 'src/data/recipeImages.ts').read_text(encoding='utf-8'); commons = json.loads(ct[ct.index('RECIPE_IMAGES: Record<string, RecipeImage> = ') + len('RECIPE_IMAGES: Record<string, RecipeImage> = '):])
-    md = ['# Asset-Lizenzen (Rezeptfotos)', '', '_Generiert von `scripts/images/ingest_pexels.py` – nicht von Hand ändern. Jeder Eintrag ist ein geprüfter Nachweis; Rezepte ohne Eintrag haben bewusst **kein** Foto (Zutaten-Symbole als Ersatz)._', '',
-          f'Stand: {datetime.date.today().isoformat()} · Fotos gesamt: {len(commons) + len(out)} (Pexels {len(out)}, Wikimedia Commons {len(commons)}) · Rezepte: {len(recipes)}', '',
-          '## Regeln', '- Nur Fotos mit nachweisbarer kommerzieller Nutzungsberechtigung: Pexels License, CC0/gemeinfrei, CC BY, CC BY-SA. Keine NC/ND-Lizenzen.',
-          '- Pexels: Fotos werden **manuell** ausgewählt und heruntergeladen (keine API, kein Schlüssel). Je Foto werden Fotoseite, Datei-URL, Fotograf, Abrufdatum und fünf Prüfpunkte erfasst (Rezeptpassung, keine identifizierbaren Personen, keine Marken/Logos, keine Fremdwerke/Schrift, Lizenzhinweis auf der Fotoseite gesehen). Fehlt einer, bleibt das Rezept ohne Foto.',
-          '- Pexels License: kommerziell frei nutzbar, keine Namensnennungspflicht; **nicht** erlaubt: Weiterverkauf/Weitergabe des Fotos unverändert als eigenes Produkt, identifizierbare Personen in heiklem Kontext, implizierte Billigung durch Marken/Personen. Fotograf wird dennoch genannt. Siehe https://www.pexels.com/license/.',
-          '- CC BY / CC BY-SA (Commons): Namensnennung mit Titel, Urheber, Lizenz, Quelle und Änderungshinweis in der App; bei CC BY-SA gilt die Lizenz für das bearbeitete Foto weiter.',
-          '- Bearbeitung: Zuschnitt und Verkleinerung (WebP, Hero 720×450, Thumbnail 192×192). Die SHA-256-Kurzsumme bezieht sich auf die Quelldatei, die zum Zeitpunkt des Abrufs verarbeitet wurde.', '',
-          '## Fotos', '', '| Rezept-ID | Quelle | Passung | Urheber | Lizenz | Foto-Seite | Datei-URL | Abruf | SHA-256 (16) |', '|---|---|---|---|---|---|---|---|---|']
-    for rid, v in sorted({**commons, **out}.items()):
-        src = 'Pexels' if rid in out else 'Wikimedia Commons'
-        who = f"[{v['author']}]({v['authorUrl']})" if v.get('authorUrl') else v['author']
-        md.append(f"| {rid} | {src} | {v['match']} | {who} | [{v['license']}]({v['licenseUrl']}) | [Seite]({v['page']}) | [Datei]({v['source']}) | {v['retrieved']} | {v['sha256']} |")
-    covered = set(commons) | set(out)
-    md += ['', f'## Rezepte ohne Foto ({len(recipes - covered)})', '', ', '.join(sorted(recipes - covered)), '']
-    (ROOT / 'docs/ASSET_LICENSES.md').write_text('\n'.join(md), encoding='utf-8')
-    print(f'{len(out)} Pexels-Fotos verarbeitet, {len(commons)} Commons, {len(recipes - covered)} Rezepte ohne Foto')
+    register(); print(f'{len(out)} Pexels-Fotos verarbeitet')
 
 if __name__ == '__main__': main()

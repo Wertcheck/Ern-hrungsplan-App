@@ -21,7 +21,7 @@ Seit 0.10.0 fünf Ziele: Übersicht · Plan · Rezepte · Einkauf · Mehr. Der *
 Alle Ziele ≥ 44 px; Beschriftung 10,5 px; Leiste deckend (`bg-paper`). Kategorie-Symbole sind Linien-Icons (`CatIcon`), keine Emojis. Erklärungen stehen hinter `InfoTip` statt als Dauertext.
 
 ## Bilder
-**Rezeptfotos (0.9.4):** ausschließlich Fotos mit nachweisbarer kommerzieller Nutzungslizenz (CC0/gemeinfrei, CC BY, CC BY-SA) von Wikimedia Commons; Stand: **15 von 115 Rezepten**. Rezepte ohne geprüftes Foto zeigen weiter Farbkachel + Zutaten-Symbole (kein erfundenes Bild). Ablauf, Quellen, Lizenzprüfung und vollständige Zuordnung: `docs/BILDKONZEPT_LIZENZEN.md`, Nachweise je Bild: `docs/BILDNACHWEISE.md` (auch in der App unter Mehr → Bildnachweise).
+**Rezeptbilder (0.13.13):** Jedes der 115 Rezepte hat ein Bild: 99 Fotos mit freier Lizenz (Wikimedia Commons, Flickr) und 16 selbst gebaute 3D-Bilder, die als „Eigenes 3D-Bild, kein Foto“ gekennzeichnet sind. Nur eigene Rezepte der Nutzer zeigen weiter das Symbol. Details: `docs/BILDKONZEPT_LIZENZEN.md`.
 
 ## Geprüfte Design-Skills (Stand 2026-12-07)
 | Skill | Gelesen | Entscheidung |
@@ -36,7 +36,7 @@ Es wurden keine Agenten, Skills, Hooks oder Commands hinzugefügt.
 - **Schnellaktionen:** kompakte Zeilenkacheln (≈ 56 px, Icon 32 px, Kurzbeschreibung).
 - **Unverträglichkeiten:** Akkordeon-Zeile mit Anzahl; Einzelwerte mit Typ (Allergie/Unverträglichkeit) nach dem Öffnen.
 - **Navigation:** Ursache der Doppelmarkierung war ein dauerhaft gefüllter Hintergrund des Berater-Tabs im Ruhezustand. Jetzt nur der aktive Bereich.
-- **Rezeptbilder:** lizenzierte Fotos, wo geprüft vorhanden (15/91, `src/data/recipeImages.ts`); sonst Fallback ohne erfundene Gerichtsbilder. `src/ui/foodVisual.ts` zeigt Symbole der **tatsächlichen mengenmäßig größten Zutaten** (bis zu 3) mit Zutatennamen als Beschriftung.
+- **Rezeptbilder:** siehe oben; Fallback (eigene Rezepte, Ladefehler) über `src/ui/foodVisual.ts` mit Symbolen der tatsächlichen Hauptzutaten.
 - **Plan:** Rezeptnamen laufen über mehrere Zeilen (kein Abschneiden), Aktionen in eigener Zeile (44 px), Portionshinweis „empfohlen 0,75–1,5×“ bei Abweichung.
 - **Berater:** Verbindungsstatus als kleiner Chip mit Statuspunkt; Details (Modus, Cloud/lokal, Ursache, Fallback) beim Antippen.
 
@@ -47,7 +47,7 @@ Kein Darstellungsfehler. Der Planer (`src/domain/planner.ts`) begrenzt Portionsf
 - **Ursache für „zu große“ Beschriftungen:** ein unlayered `button { font: inherit }` überschrieb in Tailwind v4 alle `text-*`/`font-*`-Utilities auf Buttons (Nav-Labels waren 16 px). Jetzt in `@layer base` – Utilities greifen wieder.
 - **Übersicht:** Tagesfortschritt kompakt (Ring 112 px neben den Makrobalken, Prozent per `aria-label`).
 - **Plan:** Mahlzeitenkarte kompakt – Name vollständig lesbar (Umbruch statt Abschneiden), Portionsangabe neben dem kcal-Chip, drei 44-px-Aktionen in einer Zeile.
-- **Rezepte ohne Foto:** ruhige Icon-Kachel mit Zutatennamen statt Emoji-Collage; Fotos nur mit geprüfter Lizenz.
+- **Rezepte ohne Bild (nur eigene Rezepte oder Ladefehler):** ruhige Icon-Kachel mit Zutatennamen.
 - **Einkauf:** einzeilige Eingabe (Produkt, Menge, Plus-Button), engere Listenzeilen.
 - **Berater:** kompakte Einwilligungs- und Intro-Karten, Vorschläge als Chips, einzeiliger, wachsender Eingabebereich, Mikrofon als Icon.
 - **Nicht geändert:** Action Engine, Nutrition Engine, Datenmodelle, Provider, Navigation (sechs Tabs, keine zusätzliche Leiste).
@@ -62,7 +62,7 @@ Kein Darstellungsfehler. Der Planer (`src/domain/planner.ts`) begrenzt Portionsf
 - **Prüfung:** Cloud-Chromium 412×915 (Screenshots `/tmp/screens/step4` → `r4`), kein echter S23-Test (**offen**).
 
 ## Offene Punkte und Grenzen (Stand 0.9.3-test)
-- Fotos nur für 15 von 115 Rezepten (Rest: Symbole der Hauptzutaten); gemischte Listen sind bewusst in Kauf genommen, bis weitere Fotos lizenziert geprüft sind.
+- Fotos stammen aus vielen Quellen; Licht und Stil sind daher uneinheitlich.
 - Kühlschrank: nur manuelle Erfassung; keine Kamera-/Bilderkennung.
 - Sechs statt höchstens fünf Navigationspunkte (bewusste Abweichung, Berater als eigener Tab).
 - Kühlschrank-Abgleich „Fehlendes auf die Einkaufsliste“ überspringt Zutaten, die schon auf der Liste stehen (manuell oder aus dem Plan); Mengen werden nicht verrechnet.
