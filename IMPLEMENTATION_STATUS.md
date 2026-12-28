@@ -99,3 +99,8 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 ## 0.12.9-test – Restlücken aus QA-Runde 2 (Nachtrag)
 - Behoben: Menge nach dem Namen („Hackfleisch 200 g“), „halbe Banane“ (0,5), Verneinung → Rückfrage statt Cloud-Hinweis, „Tausche … morgen“ nutzt den genannten Tag, Plan-Auskunft sagt „Morgen“/„Am 14.12.“ statt ISO.
 - Nachweis: tsc ohne Fehler, Vitest 656/656; E2E advisor/app/actions/ai und pytest, Gradle-JVM advisor 10, app 88, actions 15, ai 25 PASS; pytest 211; JVM grün. Offen: S23-Abnahme (Gemma-Inferenz, Status „Lokales LLM aktiv“ auf dem Gerät).
+
+
+## 0.13.0-test – Dark-Look nach MCI-Vorbild
+- Neues Corporate-Design (siehe `docs/DESIGNSYSTEM.md`): Dunkelmodus, Montserrat, weiße Pill-Buttons, Grün-Akzent, Makrofarben Orange/Violett/Türkis. Nur Darstellung; keine Logikänderung.
+- Nachweis: tsc, Vitest 656/656, E2E app/advisor/actions (siehe Bericht), Screenshots Übersicht/Plan/Berater/Mehr. S23-Sichtprüfung offen.

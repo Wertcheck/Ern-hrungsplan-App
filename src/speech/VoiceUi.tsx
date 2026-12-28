@@ -41,7 +41,7 @@ export function TranscriptSheet({ v }: { v: Voice }) {
     <Sheet title="Erkannter Text" onClose={() => v.setTranscript(null)}>
       <div className="space-y-3">
         <p className="text-sm text-muted">Bitte prüfen – besonders Zahlen und Einheiten (z. B. „4.000 kcal“, „nur heute“). Du kannst den Text ändern. Erst mit „Senden“ wird er wie eine getippte Nachricht verarbeitet; Änderungen am Plan brauchen danach wie immer deine Bestätigung.</p>
-        <textarea aria-label="Erkannter Text" data-testid="transcript-text" rows={4} maxLength={4000} value={text} onChange={e => v.setTranscript(e.target.value)} className="w-full rounded-2xl border border-sand bg-white px-3.5 py-2.5 focus:border-forest outline-none" />
+        <textarea aria-label="Erkannter Text" data-testid="transcript-text" rows={4} maxLength={4000} value={text} onChange={e => v.setTranscript(e.target.value)} className="w-full rounded-2xl border border-sand bg-field px-3.5 py-2.5 focus:border-forest outline-none" />
         <div className="flex gap-2"><Btn onClick={() => void send()} disabled={busy || !text.trim()}>Senden</Btn><Btn variant="ghost" onClick={() => v.setTranscript(null)}>Verwerfen</Btn></div>
       </div>
     </Sheet>

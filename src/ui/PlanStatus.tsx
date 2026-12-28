@@ -5,7 +5,7 @@ import { Btn, Sheet, cx } from './kit'
 import { Icon } from './Icon'
 import type { PlanIssue, PlanIssueCode } from '../domain/planner'
 
-const LEVEL = { error: { label: 'Wichtig', cls: 'bg-danger/10 text-danger border-danger/30' }, warn: { label: 'Achtung', cls: 'bg-[#fbeedd] text-warn border-warn/30' }, info: { label: 'Hinweis', cls: 'bg-moss/60 text-forest-dark border-olive/30' } } as const
+const LEVEL = { error: { label: 'Wichtig', cls: 'bg-danger/10 text-danger border-danger/30' }, warn: { label: 'Achtung', cls: 'bg-warn/15 text-warn border-warn/30' }, info: { label: 'Hinweis', cls: 'bg-moss/60 text-forest-dark border-olive/30' } } as const
 
 type Act = { label: string; to: string }
 const ACTIONS: Record<PlanIssueCode, Act[]> = {
@@ -30,13 +30,13 @@ export function PlanStatusButton({ go }: { go: (p: string) => void }) {
   const issues = [...(analysis?.issues ?? [])].sort((a, b) => rank(a) - rank(b))
   if (!issues.length) return null
   const top = issues[0].level
-  const tone = top === 'error' ? 'bg-danger/10 text-danger border-danger/40' : top === 'warn' ? 'bg-[#fbeedd] text-warn border-warn/40' : 'bg-moss text-forest border-olive/40'
+  const tone = top === 'error' ? 'bg-danger/10 text-danger border-danger/40' : top === 'warn' ? 'bg-warn/15 text-warn border-warn/40' : 'bg-moss text-forest border-olive/40'
   return (
     <>
       <button onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`Hinweise zum Plan: ${issues.length}, ${LEVEL[top].label}`} data-testid="plan-status"
         className={cx('relative h-11 w-11 rounded-full border grid place-items-center shrink-0', tone)}>
         <Icon name={top === 'info' ? 'info' : 'alert'} size={22} />
-        <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-forest-dark text-white text-[11px] font-semibold grid place-items-center tnum">{issues.length}</span>
+        <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-forest-dark text-black text-[11px] font-semibold grid place-items-center tnum">{issues.length}</span>
       </button>
       {top === 'error' && <span className="sr-only" role="status">Der Plan hat wichtige Hinweise ({issues.length}).</span>}
       {open && (

@@ -65,13 +65,13 @@ export default function App() {
         <div className="flex items-center gap-2.5 mb-6"><Logo size={36} /><span className="font-serif font-bold text-xl text-forest-dark leading-tight">James Nutrition</span></div>
         {NAV.map(n => (
           <button key={n.id} onClick={() => go(n.id)} aria-current={page === n.id && !ai.open ? 'page' : undefined}
-            className={cx('flex items-center gap-3 text-left rounded-2xl px-4 py-2.5 transition', page === n.id && !ai.open ? 'bg-forest text-white' : 'hover:bg-moss/60')}><Icon name={n.icon} size={20} />{n.label}</button>
+            className={cx('flex items-center gap-3 text-left rounded-2xl px-4 py-2.5 transition', page === n.id && !ai.open ? 'bg-forest text-[#04210f]' : 'hover:bg-moss/60')}><Icon name={n.icon} size={20} />{n.label}</button>
         ))}
       </aside>
       <main className="flex-1 min-w-0 overflow-x-clip px-4 sm:px-8 pt-5 pb-40 lg:pb-24 max-w-5xl mx-auto w-full">
         <OfflineBanner />
         {warnings.length > 0 && (
-          <div role="alert" className="mb-4 rounded-2xl border border-warn/40 bg-[#fbeedd] text-warn px-4 py-3 text-sm flex gap-3 justify-between">
+          <div role="alert" className="mb-4 rounded-2xl border border-warn/40 bg-warn/15 text-warn px-4 py-3 text-sm flex gap-3 justify-between">
             <div>{warnings.map(w => <p key={w}>{w}</p>)}</div>
             <button className="underline shrink-0" onClick={dismissWarnings}>OK</button>
           </div>
@@ -83,7 +83,7 @@ export default function App() {
       )}
       {!ai.open && (
         <button onClick={() => ai.setOpen(true)} aria-label="Ernährungsberater öffnen"
-          className="coach-fab grid fixed z-40 h-14 w-14 rounded-full bg-forest text-white shadow-(--shadow-lift) ring-4 ring-cream place-items-center active:scale-95 hover:bg-forest-dark left-1/2 -translate-x-1/2 bottom-[calc(4.25rem+env(safe-area-inset-bottom)+0.75rem)] lg:left-auto lg:translate-x-0 lg:right-6 lg:bottom-6 lg:ring-0"><Icon name="coach" size={28} /></button>
+          className="coach-fab grid fixed z-40 h-14 w-14 rounded-full bg-forest text-[#04210f] shadow-(--shadow-lift) ring-4 ring-cream place-items-center active:scale-95 hover:bg-forest-dark left-1/2 -translate-x-1/2 bottom-[calc(4.25rem+env(safe-area-inset-bottom)+0.75rem)] lg:left-auto lg:translate-x-0 lg:right-6 lg:bottom-6 lg:ring-0"><Icon name="coach" size={28} /></button>
       )}
       <nav aria-label="Hauptnavigation" className="bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-40 bg-paper border-t border-line safe-b pb-[env(safe-area-inset-bottom)]">
         <ul className="grid grid-cols-5">

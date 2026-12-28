@@ -72,7 +72,7 @@ export function FridgePage() {
           ? <EmptyState icon="fridge" title="Noch nichts erfasst" text="Tippe oben ein Lebensmittel ein – oder sag es dem Coach: „Ich habe Skyr im Kühlschrank.“" />
           : <ul className="flex flex-wrap gap-2">{pantry.map(id => { const f = byId.get(id); return f ? (
               <li key={id}><span className="inline-flex items-center gap-1.5 rounded-full bg-moss text-forest-dark pl-3.5 pr-1.5 min-h-10 text-sm font-medium"><CatIcon category={f.category} size={16} /> {f.name}
-                <button aria-label={`${f.name} entfernen`} onClick={() => remove(f.name)} className="h-8 w-8 grid place-items-center rounded-full hover:bg-white/60"><Icon name="close" size={16} /></button></span></li>
+                <button aria-label={`${f.name} entfernen`} onClick={() => remove(f.name)} className="h-8 w-8 grid place-items-center rounded-full hover:bg-white/[.06]"><Icon name="close" size={16} /></button></span></li>
             ) : null })}</ul>}
       </section>
 

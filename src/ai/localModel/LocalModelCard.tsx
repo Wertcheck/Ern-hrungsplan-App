@@ -84,7 +84,7 @@ export function LocalModelCard() {
       {msg && <div className="mb-3"><Notice level={msg.level}>{msg.text}</Notice></div>}
 
       <label className="flex items-center gap-2 min-h-11 font-medium">
-        <input type="checkbox" className="h-5 w-5 accent-[#2f5d2a]" checked={s.enabled && present} disabled={!present} onChange={e => set({ enabled: e.target.checked })} />
+        <input type="checkbox" className="h-5 w-5 accent-[#35e07a]" checked={s.enabled && present} disabled={!present} onChange={e => set({ enabled: e.target.checked })} />
         Lokale KI im Berater verwenden
       </label>
       {!present && <p className="text-xs text-muted mb-2">Erst nach dem Download aktivierbar.</p>}

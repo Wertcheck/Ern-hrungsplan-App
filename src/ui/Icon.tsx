@@ -62,8 +62,8 @@ export function Icon({ name, size = 22, className, ...rest }: { name: IconName; 
 export function Logo({ size = 40 }: { size?: number }) {
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
-      <path d="M31 54C21 49 13 38 12 20c11 2 18 9 19 22z" fill="#2f5d2a" />
-      <path d="M33 54c1-20 9-34 22-40-1 20-9 33-22 40z" fill="#3f7a34" />
+      <path d="M31 54C21 49 13 38 12 20c11 2 18 9 19 22z" fill="#35e07a" />
+      <path d="M33 54c1-20 9-34 22-40-1 20-9 33-22 40z" fill="#1fa355" />
     </svg>
   )
 }

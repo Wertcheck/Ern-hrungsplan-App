@@ -26,7 +26,7 @@ export function ActionPreviewSheet({ title, commands, onClose, onApplied }: { ti
     <Sheet title={title} onClose={onClose}>
       <div className="space-y-3">
         {ok.map((e, i) => (
-          <div key={i} className="rounded-2xl border border-sand bg-white/80 p-3 text-sm">
+          <div key={i} className="rounded-2xl border border-sand bg-white/[.06] p-3 text-sm">
             <div className="font-semibold mb-1">{e.preview.title}</div>
             <ul className="space-y-0.5 text-[13px]">{e.preview.lines.map((l, j) => <li key={j}>{l}</li>)}</ul>
             {e.preview.warnings.map((w, k) => <div key={`${k}-${w}`} className="text-warn text-xs mt-1">⚠ {w}</div>)}

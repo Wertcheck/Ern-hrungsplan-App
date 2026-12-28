@@ -9,8 +9,8 @@ import { ALLERGEN_LABEL, SLOT_LABEL, type Recipe } from '../domain/types'
 
 /** Farbwelt je Hauptzutat für den Fallback (Zutaten-Symbole), wenn zu einem Rezept kein lizenziertes Foto vorliegt. */
 const TINT: Record<string, string> = {
-  gemuese: 'from-[#dcebc3] to-[#b9d68f]', obst: 'from-[#fbe3c9] to-[#f2b98a]', fleisch: 'from-[#f6dcc8] to-[#e6b48f]', fisch: 'from-[#d9ebf0] to-[#a9d0dc]',
-  milch: 'from-[#f6f1de] to-[#e6dcb4]', getreide: 'from-[#f1e6c5] to-[#dcc88f]', nuesse: 'from-[#ecdcc3] to-[#cfb088]', sonstige: 'from-moss to-sand', oele: 'from-moss to-sand', gewuerze: 'from-moss to-sand', getraenke: 'from-[#dcebf0] to-[#bcd6df]',
+  gemuese: 'from-[#343d2f] to-[#2d3924]', obst: 'from-[#3a3b30] to-[#383223]', fleisch: 'from-[#393a30] to-[#363124]', fisch: 'from-[#333d38] to-[#293734]',
+  milch: 'from-[#393f34] to-[#363a2c]', getreide: 'from-[#383c2f] to-[#343624]', nuesse: 'from-[#373a2f] to-[#313023]', sonstige: 'from-moss to-sand', oele: 'from-moss to-sand', gewuerze: 'from-moss to-sand', getraenke: 'from-[#343d38] to-[#2d3934]',
 }
 export function RecipeThumb({ r, size = 56 }: { r: Recipe; size?: number }) {
   const { ctx } = useStore()
@@ -60,7 +60,7 @@ export function RecipeDetail({ recipe, factor, onFactor }: { recipe: Recipe; fac
       )}
       <div className="grid grid-cols-4 gap-2 text-center">
         {[['kcal', m.kcal, ''], ['Eiweiß', m.protein, 'g'], ['Kohlenh.', m.carbs, 'g'], ['Fett', m.fat, 'g']].map(([l, v, u]) => (
-          <div key={l as string} className="rounded-2xl bg-white/80 border border-sand/70 py-2">
+          <div key={l as string} className="rounded-2xl bg-white/[.06] border border-sand/70 py-2">
             <div className="font-serif text-xl text-forest-dark">{fmt(v as number)}<span className="text-xs">{u as string}</span></div><div className="text-xs text-muted">{l as string}</div>
           </div>
         ))}
@@ -68,7 +68,7 @@ export function RecipeDetail({ recipe, factor, onFactor }: { recipe: Recipe; fac
       <p className="text-xs text-muted">Pro Person · Eiweiß {fmt(sh.protein)} % · Kohlenhydrate {fmt(sh.carbs)} % · Fett {fmt(sh.fat)} % · Ballaststoffe {fmt(m.fiber, 1)} g</p>
       <div>
         <h3 className="font-semibold mb-1">Zutaten {persons > 1 ? `(für ${persons} Personen)` : '(pro Person)'}</h3>
-        <ul className="divide-y divide-sand/60 rounded-2xl bg-white/80 border border-sand/70">
+        <ul className="divide-y divide-sand/60 rounded-2xl bg-white/[.06] border border-sand/70">
           {ings.map((i, k) => {
             const f = ctx.foods.get(i.foodId)
             const g = i.grams * factor * persons

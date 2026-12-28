@@ -34,7 +34,7 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
       <h1 className="text-[1.75rem] leading-tight">{greet}!</h1>
       {!plan && (
         <Card className="bg-gradient-to-br from-moss/70 to-paper text-center py-8">
-          <span className="mx-auto h-14 w-14 rounded-full bg-forest text-white grid place-items-center mb-3"><Icon name="calendar" size={28} /></span>
+          <span className="mx-auto h-14 w-14 rounded-full bg-forest text-[#04210f] grid place-items-center mb-3"><Icon name="calendar" size={28} /></span>
           <h2 className="text-2xl mb-1">Bereit für deinen Plan?</h2>
           <p className="text-muted mb-4">Ziel: {fmt(target)} kcal pro Tag · {state.profile.mealCount} Mahlzeiten</p>
           <Btn onClick={() => go('plan')}>Plan erstellen</Btn>
@@ -47,7 +47,7 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
           <div className="flex gap-4 items-center">
             <div className="flex flex-col items-center gap-1 shrink-0"><Ring value={eaten.k} max={target} label={fmt(eaten.k)} sub={`von ${fmt(target)} kcal`} className="w-28 h-28" /><span className="rounded-full bg-moss px-2.5 py-0.5 text-xs font-semibold text-forest-dark tnum">{pct(eaten.k, target)} %</span></div>
             <ul className="flex-1 min-w-0 space-y-2.5">
-              {([['Eiweiß', eaten.p, pT, '#2f5d2a', 'leaf'], ['Kohlenhydrate', eaten.c, cT, '#d18a1c', 'food'], ['Fett', eaten.f, fT, '#7d52b8', 'flame']] as const).map(([l, v, t, col, ic]) => (
+              {([['Eiweiß', eaten.p, pT, '#ff7a2f', 'leaf'], ['Kohlenhydrate', eaten.c, cT, '#a66bff', 'food'], ['Fett', eaten.f, fT, '#19b5c4', 'flame']] as const).map(([l, v, t, col, ic]) => (
                 <li key={l}>
                   <div className="flex justify-between gap-2 text-sm"><span className="font-semibold inline-flex items-center gap-1.5"><span style={{ color: col }}><Icon name={ic} size={16} /></span>{l}</span><span className="tnum text-muted whitespace-nowrap">{fmt(v)} / {fmt(t)} g</span></div>
                   <div className="h-2 rounded-full bg-sand/60 mt-1 overflow-hidden" role="img" aria-label={`${l} ${pct(v, t)} Prozent`}><div className="h-full rounded-full" style={{ width: `${Math.min(100, pct(v, t))}%`, background: col, transition: 'width .5s' }} /></div>
@@ -76,7 +76,7 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
                 <div className="flex-1 min-w-0"><div className="text-xs font-semibold text-forest">{SLOT_LABEL[m.slot]}</div><div className="font-semibold leading-snug line-clamp-2">{r.name}</div>
                   <div className="text-xs text-muted tnum">{fmt(mm.kcal)} kcal · {fmt(mm.protein)} g Eiweiß</div></div>
                 <button aria-pressed={!!state.eaten[m.id]} aria-label={`${r.name} als gegessen markieren`} onClick={() => { const r = act([{ type: 'set_eaten', meal_id: m.id, eaten: !state.eaten[m.id] }]); setErr(r.ok ? null : r.reason) }}
-                  className={`h-11 w-11 rounded-full border grid place-items-center shrink-0 transition ${state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'bg-paper border-sand text-forest'}`}><Icon name="check" size={20} /></button>
+                  className={`h-11 w-11 rounded-full border grid place-items-center shrink-0 transition ${state.eaten[m.id] ? 'bg-forest text-[#04210f] border-forest' : 'bg-paper border-sand text-forest'}`}><Icon name="check" size={20} /></button>
               </div>
             ) })}
           </Card>

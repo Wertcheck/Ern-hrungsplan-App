@@ -69,11 +69,11 @@ export function FoodsPage() {
                   <div className="text-xs text-muted">{fmt(f.kcal)} kcal · E {fmt(f.protein, 1)} · KH {fmt(f.carbs, 1)} · F {fmt(f.fat, 1)} · Bst {fmt(f.fiber, 1)}</div>
                   <div className="flex flex-wrap gap-1 mt-1 text-[11px]">
                     {f.allergens.map(a => <span key={a} className="rounded-full bg-sand/60 px-2 py-0.5">{ALLERGEN_LABEL[a]}</span>)}
-                    {!f.allergenInfoKnown && <span className="rounded-full bg-[#fbeedd] text-warn px-2 py-0.5">Allergene unbekannt</span>}
+                    {!f.allergenInfoKnown && <span className="rounded-full bg-warn/15 text-warn px-2 py-0.5">Allergene unbekannt</span>}
                     {(f.traces ?? []).filter(a => !f.allergens.includes(a)).map(a => <span key={'t' + a} className="rounded-full bg-sand/40 px-2 py-0.5" title="Mögliche Spuren (Näherung)">Spuren: {ALLERGEN_LABEL[a]}</span>)}
                     <span className="rounded-full bg-sand/40 text-sandtext px-2 py-0.5" title={f.sourceRef?.name ?? f.source}>{QUALITY_LABEL[f.dataQuality]} · {PREP_LABEL[f.prep]}</span>
                     {f.micros && Object.keys(f.micros).length > 0 && <span className="rounded-full bg-moss px-2 py-0.5">Mikronährstoffe</span>}
-                    {(f.missingFields ?? []).length > 0 && <span className="rounded-full bg-[#fbeedd] text-warn px-2 py-0.5" title="Für diese Werte liefert die Quelle keine Daten">keine Daten: {(f.missingFields ?? []).map(k => ({ kcal: 'Energie', protein: 'Eiweiß', fat: 'Fett', carbs: 'Kohlenhydrate', fiber: 'Ballaststoffe' } as Record<string, string>)[k] ?? k).join(', ')}</span>}
+                    {(f.missingFields ?? []).length > 0 && <span className="rounded-full bg-warn/15 text-warn px-2 py-0.5" title="Für diese Werte liefert die Quelle keine Daten">keine Daten: {(f.missingFields ?? []).map(k => ({ kcal: 'Energie', protein: 'Eiweiß', fat: 'Fett', carbs: 'Kohlenhydrate', fiber: 'Ballaststoffe' } as Record<string, string>)[k] ?? k).join(', ')}</span>}
                     {viol && <span className="rounded-full bg-danger/10 text-danger px-2 py-0.5">wird wegen Einstellungen nicht verwendet</span>}
                   </div>
                 </div>
@@ -139,7 +139,7 @@ function FoodEditor({ food, onClose, onSave }: { food: Food; onClose: () => void
           <div className="flex flex-wrap gap-2">{ALLERGENS.map(a => <Chip key={a} active={(f.traces ?? []).includes(a)} onClick={() => toggleT(a)}>{ALLERGEN_LABEL[a]}</Chip>)}</div>
           <p className="text-xs text-muted mt-1">Bei Allergien werden Spuren standardmäßig ebenfalls ausgeschlossen (einstellbar).</p>
         </div>
-        <details className="rounded-2xl border border-sand/70 bg-white/60 px-3 py-2">
+        <details className="rounded-2xl border border-sand/70 bg-white/[.06] px-3 py-2">
           <summary className="cursor-pointer text-sm font-medium">Mikronährstoffe pro 100 g (optional)</summary>
           <p className="text-xs text-muted my-2">Leer = „keine Daten“, nie als 0 gerechnet.</p>
           <div className="grid grid-cols-2 gap-2">

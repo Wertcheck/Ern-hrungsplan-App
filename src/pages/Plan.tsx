@@ -45,7 +45,7 @@ export function PlanPage() {
         <PageTitle title="Ernährungsplan" />
         <Card className="max-w-xl space-y-4">
           <div><p className="font-medium mb-2">Planzeitraum</p><div className="flex flex-wrap gap-2">{PERIODS.map(p => <Chip key={p.days} active={days === p.days} onClick={() => setDays(p.days)}>{p.label}</Chip>)}</div></div>
-          <label className="block"><span className="text-sm font-medium">Startdatum</span><input type="date" value={start} onChange={e => e.target.value && setStart(e.target.value)} className="block mt-1 rounded-2xl border border-sand bg-white px-3.5 py-2.5 min-h-11" /></label>
+          <label className="block"><span className="text-sm font-medium">Startdatum</span><input type="date" value={start} onChange={e => e.target.value && setStart(e.target.value)} className="block mt-1 rounded-2xl border border-sand bg-field px-3.5 py-2.5 min-h-11" /></label>
           <p className="text-sm text-muted">Kalorienziel: <b>{fmt(target)} kcal</b> · {state.profile.mealCount} Mahlzeiten · {state.profile.persons} Person(en) · {ctx.eligible.length} passende Rezepte</p>
           {conflicts.map(c => <Notice key={c} level="error">Widerspruch in den Ernährungsweisen: {c}</Notice>)}
           {ctx.eligible.length === 0 && <Notice level="error">Mit deinen Einstellungen bleibt kein Rezept übrig. Lockere Ausschlüsse oder lege eigene Rezepte an.</Notice>}
@@ -84,7 +84,7 @@ export function PlanPage() {
               const dt = parseISO(d.date), active = d.date === day.date
               return (
                 <button key={d.date} role="tab" aria-selected={active} onClick={() => setSel(d.date)}
-                  className={cx('shrink-0 w-16 rounded-2xl border py-2 text-center transition', active ? 'bg-forest text-white border-forest' : 'bg-paper border-sand', d.date === todayISO() && !active && 'border-forest')}>
+                  className={cx('shrink-0 w-16 rounded-2xl border py-2 text-center transition', active ? 'bg-forest text-[#04210f] border-forest' : 'bg-paper border-sand', d.date === todayISO() && !active && 'border-forest')}>
                   <div className="text-sm font-semibold">{WEEKDAYS[dt.getDay()]}</div><div className="text-xs opacity-80">{dateLabel(d.date)}</div>
                 </button>
               )
@@ -117,13 +117,13 @@ export function PlanPage() {
                     <div className="flex gap-2 mt-1.5 items-center justify-between">
                       <span className="text-xs text-muted whitespace-nowrap tnum">{fmt(m.factor, 2)}× Portion</span>
                       <div className="flex gap-1.5 shrink-0">
-                      <button title="Gegessen" aria-label="Als gegessen markieren" aria-pressed={!!state.eaten[m.id]} onClick={() => run({ type: 'set_eaten', meal_id: m.id, eaten: !state.eaten[m.id] })} className={cx('h-11 w-11 rounded-full border grid place-items-center', state.eaten[m.id] ? 'bg-forest text-white border-forest' : 'border-sand bg-paper text-forest')}><Icon name="check" size={18} /></button>
+                      <button title="Gegessen" aria-label="Als gegessen markieren" aria-pressed={!!state.eaten[m.id]} onClick={() => run({ type: 'set_eaten', meal_id: m.id, eaten: !state.eaten[m.id] })} className={cx('h-11 w-11 rounded-full border grid place-items-center', state.eaten[m.id] ? 'bg-forest text-[#04210f] border-forest' : 'border-sand bg-paper text-forest')}><Icon name="check" size={18} /></button>
                       <button title="Austauschen" aria-label="Mahlzeit austauschen" onClick={() => setSwap({ date: day.date, id: m.id })} className="h-11 w-11 rounded-full border border-sand bg-paper text-forest grid place-items-center"><Icon name="refresh" size={18} /></button>
                       <button title="Löschen" aria-label="Mahlzeit löschen" onClick={() => run({ type: 'remove_meal', date: day.date, meal_id: m.id })} className="h-11 w-11 rounded-full border border-sand bg-paper text-muted grid place-items-center"><Icon name="trash" size={18} /></button>
                     </div>
                     </div>
                     {(m.factor > PREF_MAX + 1e-9 || m.factor < PREF_MIN - 1e-9 || bad) && <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {m.factor > PREF_MAX + 1e-9 && <span className={cx('rounded-full px-2 py-0.5 text-[11px] leading-snug', m.factor > FACTOR_MAX + 1e-9 ? 'bg-danger/10 text-danger' : 'bg-[#fbeedd] text-warn')}>{m.factor > FACTOR_MAX + 1e-9 ? 'Manuell über Planergrenze 1,7×' : 'Ausnahme über 1,5×'} · empfohlen {fmt(PREF_MIN, 2)}–{fmt(PREF_MAX, 1)}×</span>}
+                      {m.factor > PREF_MAX + 1e-9 && <span className={cx('rounded-full px-2 py-0.5 text-[11px] leading-snug', m.factor > FACTOR_MAX + 1e-9 ? 'bg-danger/10 text-danger' : 'bg-warn/15 text-warn')}>{m.factor > FACTOR_MAX + 1e-9 ? 'Manuell über Planergrenze 1,7×' : 'Ausnahme über 1,5×'} · empfohlen {fmt(PREF_MIN, 2)}–{fmt(PREF_MAX, 1)}×</span>}
                       {m.factor < PREF_MIN - 1e-9 && <span className="rounded-full bg-moss px-2 py-0.5 text-[11px] leading-snug text-forest-dark">Kleine Portion · empfohlen {fmt(PREF_MIN, 2)}–{fmt(PREF_MAX, 1)}×</span>}
                       {bad && <span className="rounded-full bg-danger/10 px-2 py-0.5 text-[11px] leading-snug text-danger">⚠ verletzt Einstellungen</span>}
                     </div>}
@@ -183,7 +183,7 @@ export function PlanPage() {
         <Sheet title="Plan neu generieren" onClose={() => setConfirmNew(false)}>
           <p className="text-sm mb-3">Der aktuelle Plan inklusive manueller Änderungen wird ersetzt.</p>
           <div className="flex flex-wrap gap-2 mb-3">{PERIODS.map(p => <Chip key={p.days} active={days === p.days} onClick={() => setDays(p.days)}>{p.label}</Chip>)}</div>
-          <input type="date" aria-label="Startdatum" value={start} onChange={e => e.target.value && setStart(e.target.value)} className="rounded-2xl border border-sand bg-white px-3.5 py-2.5 min-h-11 mb-4" />
+          <input type="date" aria-label="Startdatum" value={start} onChange={e => e.target.value && setStart(e.target.value)} className="rounded-2xl border border-sand bg-field px-3.5 py-2.5 min-h-11 mb-4" />
           <div className="flex gap-2"><Btn onClick={generate}>Neu generieren</Btn><Btn variant="ghost" onClick={() => setConfirmNew(false)}>Abbrechen</Btn></div>
         </Sheet>
       )}
@@ -265,7 +265,7 @@ function MonthView({ days, target, onPick }: { days: PlanDay[]; target: (date: s
           const t = dayTotals(d, ctx), dev = Math.abs(((t.kcal - target(d.date)) / target(d.date)) * 100)
           return (
             <button key={d.date} onClick={() => onPick(d.date)} aria-label={`${dateLabel(d.date)}, ${fmt(t.kcal)} kcal`}
-              className={cx('rounded-xl border p-1.5 text-left min-h-16 hover:border-forest', dev > 10 ? 'bg-danger/10 border-danger/40' : dev > 5 ? 'bg-[#fbeedd] border-warn/40' : 'bg-paper border-sand')}>
+              className={cx('rounded-xl border p-1.5 text-left min-h-16 hover:border-forest', dev > 10 ? 'bg-danger/10 border-danger/40' : dev > 5 ? 'bg-warn/15 border-warn/40' : 'bg-paper border-sand')}>
               <div className="text-sm font-semibold">{parseISO(d.date).getDate()}</div>
               <div className="text-[11px] text-muted">{fmt(t.kcal)}</div>
               <div className="text-[10px] text-muted hidden sm:block">{d.meals.length} Mahlz.</div>
@@ -278,7 +278,7 @@ function MonthView({ days, target, onPick }: { days: PlanDay[]; target: (date: s
 }
 
 const GAP_LABEL: Record<GapStatus, string> = { ok: 'erreicht', borderline: 'knapp', low: 'niedrig', unknown: 'Datenlage unzureichend' }
-const GAP_COLOR: Record<GapStatus, string> = { ok: '#2f5d2a', borderline: '#d18a1c', low: '#a13a2e', unknown: '#9a9a8a' }
+const GAP_COLOR: Record<GapStatus, string> = { ok: '#35e07a', borderline: '#ffb020', low: '#ff6b5e', unknown: '#8a8f94' }
 
 /** Nährstoffbilanz des gesamten Plans (Ø pro Person und Tag): Zufuhr aus den Rezepten vs. Orientierungswert. */
 function GapCard() {

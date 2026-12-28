@@ -51,7 +51,7 @@ export function ShoppingPage() {
       <div className="flex gap-2 mb-4 items-center">
         <input className={cx(inputNoW, 'flex-1 min-w-0')} placeholder="Eigenes Produkt…" value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addManual()} aria-label="Produkt" />
         <input className={cx(inputNoW, 'w-24 shrink-0')} placeholder="Menge" value={amount} onChange={e => setAmount(e.target.value)} onKeyDown={e => e.key === 'Enter' && addManual()} aria-label="Menge" />
-        <button onClick={addManual} aria-label="Produkt hinzufügen" className="h-11 w-11 shrink-0 rounded-full bg-forest text-white grid place-items-center shadow-(--shadow-card) active:bg-forest-dark"><Icon name="plus" size={22} /></button>
+        <button onClick={addManual} aria-label="Produkt hinzufügen" className="h-11 w-11 shrink-0 rounded-full bg-forest text-[#04210f] grid place-items-center shadow-(--shadow-card) active:bg-forest-dark"><Icon name="plus" size={22} /></button>
       </div>
       {list.groups.map(g => (
         <section key={g.category} className="mb-4 rise">
@@ -60,7 +60,7 @@ export function ShoppingPage() {
             {g.items.map(i => (
               <li key={i.key} className="flex items-center pl-4 pr-1">
                 <label className="flex flex-1 min-w-0 items-center gap-3 min-h-12 cursor-pointer">
-                <input type="checkbox" className="h-6 w-6 shrink-0 accent-[#2f5d2a]" checked={i.checked} onChange={() => toggle(i.key, i.manual)} aria-label={`${i.name} erledigt`} />
+                <input type="checkbox" className="h-6 w-6 shrink-0 accent-[#35e07a]" checked={i.checked} onChange={() => toggle(i.key, i.manual)} aria-label={`${i.name} erledigt`} />
                 <span className={cx('flex-1', i.checked && 'line-through text-muted')}>{i.name}{i.manual && <span className="text-xs text-muted"> (manuell)</span>}</span>
                 <span className="text-sm text-muted">{i.manual ? i.amount : <>{fmt(i.grams)} g{i.hint ? ` (${i.hint})` : ''}</>}</span>
                 </label>

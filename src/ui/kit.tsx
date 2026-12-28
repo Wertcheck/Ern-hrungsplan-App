@@ -18,8 +18,8 @@ export function Card({ children, className, onClick }: { children: ReactNode; cl
 
 export function Btn({ variant = 'primary', className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'soft' | 'danger' }) {
   const v = {
-    primary: 'bg-forest text-white hover:bg-forest-dark shadow-[0_6px_14px_-6px_rgba(31,63,28,.6)] active:translate-y-px',
-    soft: 'bg-moss text-forest-dark hover:bg-[#d6e0bd]',
+    primary: 'bg-white text-black hover:bg-white/85 active:translate-y-px',
+    soft: 'bg-moss text-forest-dark hover:bg-sand',
     ghost: 'bg-paper text-forest hover:bg-moss/60 border border-sand',
     danger: 'bg-danger text-white hover:opacity-90',
   }[variant]
@@ -45,7 +45,7 @@ export function Field({ label, hint, children, error }: { label: string; hint?: 
     </label>
   )
 }
-export const inputCls = 'w-full rounded-2xl border border-sand bg-white px-3.5 py-2.5 min-h-11 focus:border-forest outline-none'
+export const inputCls = 'w-full rounded-2xl border border-sand bg-field px-3.5 py-2.5 min-h-11 focus:border-forest outline-none'
 
 export function NumInput({ value, onChange, min, max, step = 1, ...rest }: { value: number | undefined; onChange: (n: number | undefined) => void; min?: number; max?: number; step?: number } & Record<string, unknown>) {
   return <input {...rest} type="number" inputMode="decimal" className={inputCls} value={value ?? ''} min={min} max={max} step={step}
@@ -88,10 +88,10 @@ export function Ring({ value, max, label, sub, className = 'w-40 h-40' }: { valu
   const r = 52, c = 2 * Math.PI * r, p = Math.min(1, max ? value / max : 0)
   return (
     <svg viewBox="0 0 130 130" className={`${className} shrink-0`} role="img" aria-label={`${label} ${sub}`}>
-      <circle cx="65" cy="65" r={r} fill="none" stroke="#e3ead2" strokeWidth="11" />
-      <circle cx="65" cy="65" r={r} fill="none" stroke="#2f5d2a" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 65 65)" style={{ transition: 'stroke-dasharray .6s ease' }} />
-      <text x="65" y="63" textAnchor="middle" fontSize="22" fontWeight="700" fill="#1d2b1a" fontFamily="Georgia, serif">{label}</text>
-      <text x="65" y="82" textAnchor="middle" fontSize="10" fill="#6b705f">{sub}</text>
+      <circle cx="65" cy="65" r={r} fill="none" stroke="#2a2d31" strokeWidth="11" />
+      <circle cx="65" cy="65" r={r} fill="none" stroke="#35e07a" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 65 65)" style={{ transition: 'stroke-dasharray .6s ease' }} />
+      <text x="65" y="63" textAnchor="middle" fontSize="22" fontWeight="700" fill="#f4f4f1">{label}</text>
+      <text x="65" y="82" textAnchor="middle" fontSize="10" fill="#a1a6ab">{sub}</text>
     </svg>
   )
 }
@@ -116,7 +116,7 @@ export function PageTitle({ title, sub, right }: { title: string; sub?: string; 
 }
 
 export function Notice({ level, children }: { level: 'error' | 'warn' | 'info'; children: ReactNode }) {
-  const t = { error: 'bg-danger/10 border-danger/40 text-danger', warn: 'bg-[#fbeedd] border-warn/40 text-warn', info: 'bg-moss/60 border-olive/40 text-forest-dark' }[level]
+  const t = { error: 'bg-danger/10 border-danger/40 text-danger', warn: 'bg-warn/15 border-warn/40 text-warn', info: 'bg-moss/60 border-olive/40 text-forest-dark' }[level]
   return <div role={level === 'error' ? 'alert' : undefined} className={cx('rounded-2xl border px-4 py-3 text-sm break-words', t)}>{children}</div>
 }
 
@@ -134,7 +134,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
     <div role="group" aria-label={label} className="inline-flex rounded-full bg-moss/70 p-1 gap-1">
       {options.map(o => (
         <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
-          className={cx('rounded-full px-3.5 min-h-11 text-sm font-semibold whitespace-nowrap transition', value === o.id ? 'bg-forest text-white shadow-sm' : 'text-forest-dark')}>{o.label}</button>
+          className={cx('rounded-full px-3.5 min-h-11 text-sm font-semibold whitespace-nowrap transition', value === o.id ? 'bg-forest text-[#04210f] shadow-sm' : 'text-forest-dark')}>{o.label}</button>
       ))}
     </div>
   )
@@ -143,8 +143,8 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
 /** Kachel mit Symbol (Schnellaktionen, Menüeinträge). */
 export function Tile({ icon, label, sub, onClick, tone = 'default' }: { icon: IconName; label: string; sub?: string; onClick: () => void; tone?: 'default' | 'accent' }) {
   return (
-    <button onClick={onClick} className={cx('flex items-center gap-2.5 rounded-2xl border px-3 py-1.5 text-left min-h-12 min-w-0 transition active:scale-[.98]', tone === 'accent' ? 'bg-forest text-white border-forest shadow-(--shadow-lift)' : 'bg-paper border-line shadow-(--shadow-card)')}>
-      <span className={cx('h-8 w-8 shrink-0 rounded-xl grid place-items-center', tone === 'accent' ? 'bg-white/15' : 'bg-moss text-forest')}><Icon name={icon} size={18} /></span>
+    <button onClick={onClick} className={cx('flex items-center gap-2.5 rounded-2xl border px-3 py-1.5 text-left min-h-12 min-w-0 transition active:scale-[.98]', tone === 'accent' ? 'bg-forest text-[#04210f] border-forest shadow-(--shadow-lift)' : 'bg-paper border-line shadow-(--shadow-card)')}>
+      <span className={cx('h-8 w-8 shrink-0 rounded-xl grid place-items-center', tone === 'accent' ? 'bg-white/[.06]' : 'bg-moss text-forest')}><Icon name={icon} size={18} /></span>
       <span className="min-w-0"><span className="block font-semibold text-[0.95rem] leading-tight truncate">{label}</span>
         {sub && <span className={cx('block text-[11.5px] leading-tight truncate', tone === 'accent' ? 'text-white/80' : 'text-muted')}>{sub}</span>}</span>
     </button>

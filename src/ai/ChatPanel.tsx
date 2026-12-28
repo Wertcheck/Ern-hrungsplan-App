@@ -31,7 +31,7 @@ function ActionCard({ msg, a }: { msg: ChatMessage; a: ChatAction }) {
   const ai = useAi()
   const batch = a.proposal.type === 'batch'
   const v = useMemo(() => (a.status === 'pending' && !batch ? validateProposal(a.proposal, state, ctx) : null), [a, state, ctx, batch])
-  const tone = a.status === 'applied' ? 'border-forest bg-moss/60' : a.status === 'rejected' ? 'border-danger/40 bg-danger/5' : 'border-sand bg-white/80'
+  const tone = a.status === 'applied' ? 'border-forest bg-moss/60' : a.status === 'rejected' ? 'border-danger/40 bg-danger/5' : 'border-sand bg-white/[.06]'
   return (
     <div className={cx('rounded-2xl border p-3 mt-2 text-sm', tone)}>
       <div className="font-semibold mb-1">{v?.ok ? v.preview.title : a.summary?.title ?? TYPE_LABEL[String(a.proposal.type)] ?? 'Vorschlag'}</div>
@@ -57,7 +57,7 @@ function Bubble({ m }: { m: ChatMessage }) {
   const mine = m.role === 'user'
   return (
     <div className={cx('flex', mine ? 'justify-end' : 'justify-start')}>
-      <div className={cx('max-w-[92%] rounded-3xl px-4 py-3 shadow-(--shadow-card)', mine ? 'bg-forest text-white rounded-br-lg' : 'bg-paper border border-line rounded-bl-lg')}>
+      <div className={cx('max-w-[92%] rounded-3xl px-4 py-3 shadow-(--shadow-card)', mine ? 'bg-forest text-[#04210f] rounded-br-lg' : 'bg-paper border border-line rounded-bl-lg')}>
         {mine ? <p className="whitespace-pre-wrap text-[15px]">{m.content}</p> : m.content ? <Rich text={m.content} /> : null}
         {m.error && <div role="alert" className="mt-2 text-xs rounded-xl bg-danger/10 text-danger px-2.5 py-1.5">{m.error}</div>}
         {m.actions?.map(a => <ActionCard key={a.id} msg={m} a={a} />)}
@@ -102,7 +102,7 @@ export function ChatPanel() {
     <section aria-label="Ernährungsberater" className="flex flex-col h-full bg-cream">
       <header className="flex items-center gap-2 px-3 py-2.5 border-b border-line bg-paper/90">
         <button className="lg:hidden h-10 w-10 rounded-full bg-moss text-forest-dark grid place-items-center" aria-label="Zurück zur App" onClick={() => ai.setOpen(false)}><Icon name="chevronLeft" size={22} /></button>
-        <span className="hidden min-[440px]:grid h-10 w-10 rounded-2xl bg-forest text-white place-items-center shrink-0" aria-hidden><Icon name="coach" size={22} /></span>
+        <span className="hidden min-[440px]:grid h-10 w-10 rounded-2xl bg-forest text-[#04210f] place-items-center shrink-0" aria-hidden><Icon name="coach" size={22} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[1.05rem] leading-tight truncate">Ernährungsberater</h2>
           <button onClick={() => setShowStatus(v => !v)} aria-expanded={showStatus} aria-controls="ai-status" data-testid="ai-mode"
@@ -144,7 +144,7 @@ export function ChatPanel() {
               <h3 className="text-base mb-0.5">Wobei kann ich helfen?</h3>
               <p className="text-[13px] text-muted leading-snug">Frag zu Plan, Nährwerten, Rezepten – Änderungen erst nach deiner Bestätigung, jederzeit rückgängig.</p>
             </div>
-            <ul className="flex flex-wrap gap-2">{SUGGESTIONS.map(s => <li key={s.text}><button onClick={() => void ai.send(s.text)} className="flex items-center gap-1.5 rounded-full bg-white border border-line pl-2.5 pr-3.5 min-h-9 text-left text-[13px] leading-tight hover:border-forest active:bg-moss/50"><span className="text-forest shrink-0"><Icon name={s.icon} size={16} /></span>{s.text}</button></li>)}</ul>
+            <ul className="flex flex-wrap gap-2">{SUGGESTIONS.map(s => <li key={s.text}><button onClick={() => void ai.send(s.text)} className="flex items-center gap-1.5 rounded-full bg-field border border-line pl-2.5 pr-3.5 min-h-9 text-left text-[13px] leading-tight hover:border-forest active:bg-moss/50"><span className="text-forest shrink-0"><Icon name={s.icon} size={16} /></span>{s.text}</button></li>)}</ul>
           </div>
         )}
         {state.ai.chat.map(m => <Bubble key={m.id} m={m} />)}
@@ -164,7 +164,7 @@ export function ChatPanel() {
           <textarea aria-label="Nachricht an den Berater" rows={1} maxLength={4000} value={input} onChange={e => setInput(e.target.value)} placeholder="Nachricht an den Berater …"
             onFocus={() => { document.body.dataset.typing = '1' }} onBlur={() => { delete document.body.dataset.typing }}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit() } }}
-            className="flex-1 resize-none rounded-3xl border border-sand bg-white px-4 py-2.5 min-h-11 max-h-32 [field-sizing:content] focus:border-forest outline-none" />
+            className="flex-1 resize-none rounded-3xl border border-sand bg-field px-4 py-2.5 min-h-11 max-h-32 [field-sizing:content] focus:border-forest outline-none" />
           {ai.busy ? <Btn variant="danger" className="!px-0 w-12 !min-h-12 shrink-0" onClick={ai.stop} aria-label="Antwort abbrechen"><Icon name="close" size={20} /></Btn> : <Btn onClick={submit} disabled={!input.trim()} className="!px-0 w-12 !min-h-12 shrink-0" aria-label="Senden"><Icon name="send" size={20} /></Btn>}
         </div>
         <p className="text-[11px] text-muted mt-1.5">Informations- und Planungshilfe – kein Arzt, keine Diagnosen. Bei gesundheitlichen Fragen fachliche Beratung einholen.</p>
@@ -175,7 +175,7 @@ export function ChatPanel() {
         <Sheet title="Gesendete Daten" onClose={() => setShowData(false)} wide>
           <Notice level="info">{cloud ? `Bei der nächsten Anfrage gehen diese Angaben über dein lokales Backend an ${PROVIDER_LABEL[provider ?? ''] ?? provider}.` : 'Im lokalen Modus wird nichts übertragen. So würde der Kontext bei aktivierter KI aussehen.'} Je nach Frage wird weniger gesendet; Vorschau für den aktuellen Text im Eingabefeld.</Notice>
           <p className="text-sm mt-3"><b>Enthaltene Bereiche:</b> {preview.included.join(', ')}</p>
-          <pre className="mt-2 text-xs bg-white/80 border border-sand rounded-2xl p-3 overflow-auto max-h-[50vh]">{preview.json}</pre>
+          <pre className="mt-2 text-xs bg-white/[.06] border border-sand rounded-2xl p-3 overflow-auto max-h-[50vh]">{preview.json}</pre>
           <p className="text-xs text-muted mt-2">{preview.chars.toLocaleString('de-DE')} Zeichen. API-Schlüssel werden nie übertragen. Die Vorschau zeigt den Ernährungskontext; der Chatverlauf (bis 12 Nachrichten) kommt zusätzlich dazu. Freitext wird nicht gefiltert.</p>
         </Sheet>
       )}

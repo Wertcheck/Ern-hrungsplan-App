@@ -76,3 +76,10 @@ Drei getrennte, nie vermischte Zustände (Quelle: `deriveAiMode` in `src/ai/mode
 - **Cloud** (Punkt grün, „Cloud · Anbieter“): Einwilligung, Backend erreichbar, Schlüssel + Modell vorhanden, Limit nicht erreicht.
 - **Fehler** (Punkt/Text rot, „Cloud-KI nicht verfügbar · Grund“, Banner mit „Prüfen“): Einwilligung vorhanden, aber Backend/Anbieter nicht nutzbar. Der lokale Berater antwortet als Ersatz und sagt das in der Antwort.
 Persönliche Angaben (z. B. bevorzugte Öle) erzeugen eine Bestätigungskarte; erst „Bestätigen“ speichert (mit Änderungsprotokoll und Rückgängig).
+
+
+## Dark-Look 0.13.0 (Vorbild: MCI-Screenshots des Auftraggebers)
+- Richtung: nahezu schwarzer Hintergrund (#0b0b0c), dunkle Karten (#161719, Radius 1,5 rem), weißer Text, kräftige geometrische Sans-Serif (**Montserrat Variable**, npm `@fontsource-variable/montserrat`, offline gebündelt; ersetzt Source Serif 4), Primärbutton als weiße Pille mit schwarzem Text, Akzent leuchtendes Grün (#35e07a) für Fortschritt, Navigation und Auswahl.
+- Makrofarben wie im Vorbild: Eiweiß Orange (#ff7a2f), Kohlenhydrate Violett (#a66bff), Fett Türkis (#19b5c4); Warnung Gelb (#ffb020), Fehler Koralle (#ff6b5e).
+- Umsetzung über Design-Tokens (`src/index.css` `@theme`) – Token-Namen (cream/paper/forest/…) blieben, nur die Werte wechselten; Komponentenlogik, Action Engine und Nutrition Engine unverändert. Eingabefelder `bg-field`. Nur Dunkelmodus (kein Hell-Modus).
+- Geprüft per Cloud-Chromium-Screenshots (412×915) und Tests; Prüfung auf dem echten S23: offen.

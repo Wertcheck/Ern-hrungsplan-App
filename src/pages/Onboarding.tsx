@@ -22,7 +22,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       <ol className="flex items-center justify-center gap-3 mb-6 text-sm" aria-label="Fortschritt">
         {steps.map((s, i) => (
           <li key={s} className="flex items-center gap-2">
-            <span className={`h-7 w-7 rounded-full grid place-items-center text-xs font-semibold ${i <= step ? 'bg-forest text-white' : 'border border-sand text-muted'}`}>{i + 1}</span>
+            <span className={`h-7 w-7 rounded-full grid place-items-center text-xs font-semibold ${i <= step ? 'bg-forest text-[#04210f]' : 'border border-sand text-muted'}`}>{i + 1}</span>
             <span className={i === step ? 'font-medium' : 'text-muted'}>{s}</span>{i < steps.length - 1 && <span className="w-6 h-px bg-sand" />}
           </li>
         ))}

@@ -42,7 +42,7 @@ export function ProgressPage() {
   const sum = eatenMeals.reduce((a, m) => ({ p: a.p + m.protein, c: a.c + m.carbs, f: a.f + m.fat }), { p: 0, c: 0, f: 0 })
   const nDays = Math.max(1, daysWithEaten.length)
   const mt = macroTarget(state.prefs.styles)
-  const macroRows = [['Eiweiß', sum.p / nDays, (target * mt.protein) / 100 / 4, '#2f5d2a'], ['Kohlenhydrate', sum.c / nDays, (target * mt.carbs) / 100 / 4, '#d18a1c'], ['Fett', sum.f / nDays, (target * mt.fat) / 100 / 9, '#7d52b8']] as const
+  const macroRows = [['Eiweiß', sum.p / nDays, (target * mt.protein) / 100 / 4, '#ff7a2f'], ['Kohlenhydrate', sum.c / nDays, (target * mt.carbs) / 100 / 4, '#a66bff'], ['Fett', sum.f / nDays, (target * mt.fat) / 100 / 9, '#19b5c4']] as const
   const maxK = Math.max(1, ...eatenKcal.map(e => Math.max(e.kcal, e.planned)))
   return (
     <div>
@@ -66,9 +66,9 @@ export function ProgressPage() {
           {err && <p role="alert" className="text-sm text-danger mb-2">{err}</p>}
           {ws.length === 0 ? <p className="text-sm text-muted">Noch keine Einträge.</p> : (
             <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Gewichtsverlauf">
-              {state.profile.targetWeightKg && <g><line x1={pad} x2={W - pad} y1={y(state.profile.targetWeightKg)} y2={y(state.profile.targetWeightKg)} stroke="#b3641c" strokeDasharray="4 4" /><text x={W - pad} y={y(state.profile.targetWeightKg) - 4} textAnchor="end" fontSize="10" fill="#b3641c">Ziel {fmt(state.profile.targetWeightKg, 1)} kg</text></g>}
-              <polyline fill="none" stroke="#2f5d2a" strokeWidth="2.5" points={ws.map((w, i) => `${x(i)},${y(w.kg)}`).join(' ')} />
-              {ws.map((w, i) => <g key={w.date}><circle cx={x(i)} cy={y(w.kg)} r="4" fill="#2f5d2a" /><text x={x(i)} y={y(w.kg) - 8} textAnchor="middle" fontSize="10" fill="#1d2b1a">{fmt(w.kg, 1)}</text>{(ws.length < 8 || i % Math.ceil(ws.length / 6) === 0) && <text x={x(i)} y={H - 8} textAnchor="middle" fontSize="10" fill="#6b705f">{dateLabel(w.date)}</text>}</g>)}
+              {state.profile.targetWeightKg && <g><line x1={pad} x2={W - pad} y1={y(state.profile.targetWeightKg)} y2={y(state.profile.targetWeightKg)} stroke="#ffb020" strokeDasharray="4 4" /><text x={W - pad} y={y(state.profile.targetWeightKg) - 4} textAnchor="end" fontSize="10" fill="#b3641c">Ziel {fmt(state.profile.targetWeightKg, 1)} kg</text></g>}
+              <polyline fill="none" stroke="#35e07a" strokeWidth="2.5" points={ws.map((w, i) => `${x(i)},${y(w.kg)}`).join(' ')} />
+              {ws.map((w, i) => <g key={w.date}><circle cx={x(i)} cy={y(w.kg)} r="4" fill="#35e07a" /><text x={x(i)} y={y(w.kg) - 8} textAnchor="middle" fontSize="10" fill="#1d2b1a">{fmt(w.kg, 1)}</text>{(ws.length < 8 || i % Math.ceil(ws.length / 6) === 0) && <text x={x(i)} y={H - 8} textAnchor="middle" fontSize="10" fill="#6b705f">{dateLabel(w.date)}</text>}</g>)}
             </svg>
           )}
           {ws.length > 1 && <p className="text-sm text-muted mt-2">Veränderung: {fmt(ws.at(-1)!.kg - ws[0].kg, 1)} kg seit {dateLabel(ws[0].date)}</p>}
