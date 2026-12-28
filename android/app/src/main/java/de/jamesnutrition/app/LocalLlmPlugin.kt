@@ -176,7 +176,7 @@ class LocalLlmPlugin : Plugin() {
                 var e: Engine? = null
                 var lastT: Throwable? = null
                 for (b in order) {
-                    val cfg = EngineConfig(modelPath = f.absolutePath, backend = if (b == "GPU") Backend.GPU() else Backend.CPU(), maxNumTokens = maxTokens, cacheDir = ctx().cacheDir.absolutePath)
+                    val cfg = EngineConfig(modelPath = f.absolutePath, backend = if (b == "GPU") Backend.GPU() else Backend.CPU(), maxNumTokens = probe.maxContext?.takeIf { it > 0 }?.let { minOf(maxTokens, it) } ?: maxTokens, cacheDir = ctx().cacheDir.absolutePath)
                     val cand = Engine(cfg)
                     try { cand.initialize(); e = cand; break } catch (t: Throwable) { try { cand.close() } catch (_: Throwable) {}; lastT = t; if (t is OutOfMemoryError) throw t }
                 }

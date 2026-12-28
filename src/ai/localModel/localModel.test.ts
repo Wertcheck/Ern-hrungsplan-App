@@ -212,3 +212,41 @@ describe('Konfiguration', () => {
     localStorage.setItem('james-local-model', 'kaputt'); expect(loadSettings().enabled).toBe(false)
   })
 })
+
+describe('Gerätebefund 0.13.1: Kontext zu klein, danach Dauersperre', () => {
+  const eng = (m: string) => Object.assign(new Error(m), { code: 'inference_failed' })
+  /** Wie die native Runtime: Prompt + Antwort müssen in den beim Laden gewählten Kontext passen (vorsichtig 2,5 Zeichen je Token). */
+  const limited = (replies: string[]) => {
+    const m = mock(replies); let ctx = 1024; const load = m.load, gen = m.generate
+    m.load = async o => { ctx = o.maxTokens ?? 1024; return load(o) }
+    m.generate = async o => { if (o.messages.reduce((n, x) => n + x.content.length, 0) / 2.5 + (o.maxTokens ?? 200) > ctx) throw eng('Input token ids are too long'); return gen(o) }
+    return m
+  }
+  it('Aktions-Prompt und Gespräch passen in den geladenen Kontext', async () => {
+    const m = limited(['{"type":"none"}', 'Quark mit Beeren und Haferflocken passt gut.']); __setPluginForTests(m)
+    expect(await new LocalModelIntentProvider().interpret(req('Was ist ein gutes Frühstück nach dem Sport'))).toEqual({ kind: 'none' })
+    expect(await chatLocal([{ role: 'user', content: 'Was ist ein gutes Frühstück nach dem Sport' }])).toMatch(/Quark/)
+  })
+  it('auch mit vollem Verlauf (6 lange Nachrichten)', async () => {
+    const m = limited(['Gern.']); __setPluginForTests(m)
+    const h = Array.from({ length: 7 }, (_, i) => ({ role: (i % 2 ? 'assistant' : 'user') as 'user' | 'assistant', content: 'x'.repeat(900) }))
+    expect(await chatLocal(h)).toBe('Gern.')
+  })
+  it('nach vielen Fehlern keine Dauersperre: die nächste Anfrage lädt frisch und antwortet', async () => {
+    const m = mock([]); __setPluginForTests(m)
+    for (let i = 0; i < 5; i++) { m.replies.push(eng('kaputt')); await expect(chatLocal([{ role: 'user', content: 'Hi' }])).rejects.toThrow(/kaputt/) }
+    m.replies.push('Wieder da.')
+    expect(await chatLocal([{ role: 'user', content: 'Hi' }])).toBe('Wieder da.')
+  })
+})
+
+describe('QA 0.13.4: Gemma-Vorschlag reicht nie weiter als der Satz', () => {
+  const J = '{"type":"set_slot_foods","slot":"fruehstueck","items":[{"food_name":"Ei","count":2}],"scope":"plan"}'
+  const run = async (t: string) => { __setPluginForTests(mock([J])); return await new LocalModelIntentProvider().interpret(req(t)) as unknown as { kind: string; options?: { commands: { dates: string[] }[] }[] } }
+  it('einzelner Tag → nur dieser Tag', async () => { const r = await run('Pack mir heute zwei Eier aufs Frühstück'); expect(r.options).toHaveLength(1); expect(r.options![0].commands[0].dates).toEqual([CASE_TODAY]) })
+  it('Verneinung → keine Aktion', async () => { expect((await run('Pack mir täglich bloß nicht zwei Eier aufs Frühstück')).kind).toBe('none') })
+  it('nach Stopp: „busy“ wird abgewartet, kein Modellfehler', async () => {
+    const m = mock([Object.assign(new Error('beschäftigt'), { code: 'busy' }), 'Gern.']); __setPluginForTests(m)
+    expect(await chatLocal([{ role: 'user', content: 'Hi' }])).toBe('Gern.'); expect(m.calls.load).toBe(1)
+  })
+})

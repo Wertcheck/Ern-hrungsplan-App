@@ -171,9 +171,9 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
       return true
     } catch (e) {
       if (ctl.signal.aborted) return true
-      // Ehrlich und konkret: warum das Modell nicht geantwortet hat (der regelbasierte Berater antwortet danach weiter)
-      commit({ id: uid(), role: 'assistant', content: `Das lokale Modell (Gemma) konnte gerade nicht antworten: ${errorText(e).slice(0, 280)}\nIch antworte mit dem regelbasierten Berater weiter.`, ts: new Date().toISOString(), provider: 'local', model: 'Gemma 3 1B (Fehler)' })
-      return false
+      // Ehrlich und konkret: warum das Modell nicht geantwortet hat. `error` hält die Meldung aus dem Modellverlauf heraus.
+      commit({ id: uid(), role: 'assistant', content: 'Diese Frage konnte mein lokales Sprachmodell gerade nicht beantworten. Deinen Plan anzeigen und ändern kann ich weiterhin – oder stell die Frage einfach noch einmal.', error: `Gemma: ${errorText(e).slice(0, 400)}`, ts: new Date().toISOString(), provider: 'local', model: 'Gemma 3 1B (Fehler)' })
+      return true
     } finally { setBusy(false); setDraft(null); abort.current = null }
   }, [analysis, target, commit])
 

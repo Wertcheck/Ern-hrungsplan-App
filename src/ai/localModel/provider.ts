@@ -11,8 +11,8 @@
 import type { AppState } from '../../domain/types'
 import type { IntentProvider, IntentRequest, IntentResult } from '../providers'
 import { HostError, type ChatMessage } from '../local/host'
-import { buildSystemPrompt, parseModelOutput, resolveLlmAction, type LlmAction } from '../local/llmAction'
-import { findNumbers, fold } from '../nlu'
+import { buildSystemPrompt, parseModelOutput, resolveLlmAction, setSlotFoods, type LlmAction } from '../local/llmAction'
+import { findNumbers, fold, slotIntentScope } from '../nlu'
 import { toOutcome } from '../local/runner'
 import { activeFile, loadSettings, modelHealth } from './config'
 import { errorCode, errorText, isLocalModelSupported, plugin } from './bridge'
@@ -59,24 +59,32 @@ export function numbersGrounded(a: LlmAction, text: string): boolean {
 
 async function ensureLoaded(): Promise<void> {
   const host = getHost()
-  if (host.state === 'idle' || host.state === 'disposed') await host.load(activeFile())
+  // „error“: frisch laden statt host.recover() – dessen Zähler sperrt nach zwei Fehlversuchen dauerhaft bis zum App-Neustart
+  if (host.state === 'idle' || host.state === 'disposed' || host.state === 'error') await host.load(activeFile())
   clearLocalRuntimeError()  // Modell ist geladen → alter Fehler (z. B. frühere Datei) gilt nicht mehr
 }
 
+const MAX_INTENT_CHARS = 500
+const SERIES = new Set(['set_slot_foods', 'ensure_food_in_slot'])
 /** Antwort → NluResult. Aktionen immer mit Bestätigung. */
 export async function interpretLocal(text: string, state: AppState, today: string, signal?: AbortSignal): Promise<IntentResult> {
+  if (text.length > MAX_INTENT_CHARS) return { kind: 'none' }   // lange Texte sprengen den Kontext des 1B-Modells
   try { await ensureLoaded() } catch (e) { noteLocalRuntimeError(e); throw e }
   const host = getHost()
   const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt() }, { role: 'user', content: text }]
   for (let attempt = 0; attempt < 2; attempt++) {
     let out: { text: string }
     try { out = await host.run(messages, { maxTokens: 220, signal }) }
-    catch (e) { if (e instanceof HostError && e.code === 'aborted') return { kind: 'none' }; throw e }
+    catch (e) { if (e instanceof HostError && e.code === 'aborted') return { kind: 'none' }; noteLocalRuntimeError(e); throw e }
     const p = parseWithAmount(out.text)
     if (!p.ok && p.refused) return { kind: 'refuse', text: `${p.refused}\nEs wurde nichts geändert.` }
     if (!p.ok) { messages.push({ role: 'assistant', content: out.text.slice(0, 300) }, { role: 'user', content: `Ungültig: ${p.error} Antworte NUR mit einem JSON-Objekt für den Satz: ${text}` }); continue }
     if (!numbersGrounded(p.value, text)) { messages.push({ role: 'assistant', content: out.text.slice(0, 300) }, { role: 'user', content: `Ungültig: Zahlen müssen aus dem Satz stammen. Antworte NUR mit JSON für: ${text}` }); continue }
-    const resolved = resolveLlmAction(p.value, state, today)
+    // Serien-Aktionen dürfen nie weiter reichen als der Satz: Verneinung → nichts, einzelner Tag → nur dieser Tag
+    const v = p.value, scope = slotIntentScope(text, today)
+    const series = v.type === 'multi' ? v.actions.some(x => SERIES.has(x.type)) : SERIES.has(v.type)
+    if (series && (scope.negated || (scope.onlyDate && v.type !== 'set_slot_foods'))) return { kind: 'none' }
+    const resolved = v.type === 'set_slot_foods' && scope.onlyDate ? setSlotFoods(v, state, today, scope.onlyDate) : resolveLlmAction(v, state, today)
     const o = toOutcome(resolved, state, today)
     switch (o.kind) {
       case 'commands': return { kind: 'commands', commands: o.commands as Cmds, notes: [...o.notes, 'Vom lokalen Modell erkannt (Gemma 3 1B, auf dem Gerät).'], confirm: true }
@@ -127,7 +135,7 @@ export async function localModelUnavailableReason(): Promise<string | null> {
 }
 /** Letzter Laufzeitfehler des lokalen Modells (Start/Inferenz) – macht „Modell nicht verfügbar“ ehrlich sichtbar. */
 let lastRuntimeError: string | null = null
-export const noteLocalRuntimeError = (e: unknown): void => { lastRuntimeError = errorText(e).slice(0, 300) }
+export const noteLocalRuntimeError = (e: unknown): void => { const cause = e instanceof HostError ? e.causeText : undefined, m = errorText(e); lastRuntimeError = (cause && !m.includes(cause) ? `${m} (${cause})` : m).slice(0, 300) }
 export const clearLocalRuntimeError = (): void => { lastRuntimeError = null }
 
 export type LocalLlmKind = 'active' | 'fallback' | 'unavailable'
@@ -137,7 +145,7 @@ export async function localLlmState(): Promise<LocalLlmState> {
   if (!isLocalModelSupported()) return { kind: 'fallback', label: 'Regelbasierter Fallback', reason: 'Das lokale Sprachmodell läuft nur in der Android-App; hier antwortet die regelbasierte Erkennung (kein LLM).' }
   const why = await localModelUnavailableReason()
   if (why) return { kind: 'unavailable', label: 'Modell nicht verfügbar', reason: why }
-  if (lastRuntimeError) return { kind: 'unavailable', label: 'Modell nicht verfügbar', reason: `Das Modell konnte nicht gestartet werden: ${lastRuntimeError}` }
+  if (lastRuntimeError) return { kind: 'unavailable', label: 'Modell nicht verfügbar', reason: `Letzter Fehler des lokalen Modells: ${lastRuntimeError}` }
   return { kind: 'active', label: 'Lokales LLM aktiv', reason: 'Gemma 3 1B läuft auf dem Gerät (Start bei der ersten Anfrage); einfache Befehle erkennt zuerst die Regel-Erkennung.' }
 }
 export async function localModelReady(): Promise<boolean> { return new LocalModelIntentProvider().isAvailable() }
@@ -147,6 +155,6 @@ export async function chatLocal(history: { role: 'user' | 'assistant'; content: 
   try { await ensureLoaded() } catch (e) { noteLocalRuntimeError(e); throw e }
   const msgs: ChatMessage[] = [{ role: 'system', content: CHAT_SYSTEM }, ...history.slice(-6).map(m => ({ role: m.role, content: m.content.slice(0, 600) }))]
   try { const r = guardChatText((await getHost().run(msgs, { maxTokens: 220, signal })).text).text; clearLocalRuntimeError(); return r }
-  catch (e) { noteLocalRuntimeError(e); throw new Error(e instanceof HostError ? e.message : errorText(e)) }
+  catch (e) { if (!(e instanceof HostError && e.code === 'aborted')) noteLocalRuntimeError(e); throw new Error(e instanceof HostError ? (e.causeText && !e.message.includes(e.causeText) ? `${e.message} (${e.causeText})` : e.message) : errorText(e)) }
 }
 export { errorCode }

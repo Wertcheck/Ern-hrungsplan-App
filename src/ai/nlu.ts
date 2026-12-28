@@ -104,6 +104,15 @@ export function parseWhen(t: string, today: string): When {
   return { kind: 'none' }
 }
 
+const STRONG_RECUR = /\b(jeden tag|taglich|taeglich|standardmassig|standardmaessig|immer|dauerhaft|jeden morgen|jeden mittag|jeden abend|alle tage)\b/
+/** Reichweite eines Satzes „… Lebensmittel zum Slot“: verneint? ausdrücklich nur ein Tag? Gilt für Regeln UND lokales Modell (dessen Vorschlag darf nicht weiter reichen als der Satz). */
+export function slotIntentScope(raw: string, today: string): { negated: boolean; onlyDate?: string } {
+  const t = fold(raw), negated = /\b(nicht|kein|keine|keinen|keiner|nie|niemals)\b/.test(t)
+  if (STRONG_RECUR.test(t) && !/\bnur (?:fur )?(heute|morgen|ubermorgen|am \w+tag)\b/.test(t)) return { negated }
+  const w = parseWhen(t.replace(new RegExp(STRONG_RECUR.source, 'g'), ' '), today)
+  return w.kind === 'today' ? { negated, onlyDate: today } : w.kind === 'date' && w.date ? { negated, onlyDate: w.date } : { negated }
+}
+
 // ---------------------------------------------------------------- Hilfen
 const SLOT_WORDS: [RegExp, MealSlot][] = [[/fruhstuck|morgenessen/, 'fruehstueck'], [/mittag/, 'mittag'], [/abend/, 'abend'], [/snack|zwischenmahlzeit|zwischenmahlzeiten/, 'snack']]
 const slotOf = (t: string): MealSlot | undefined => SLOT_WORDS.find(([rx]) => rx.test(t))?.[1]
@@ -111,7 +120,7 @@ const DIETS: [RegExp, Style][] = [[/\bvegan\w*/, 'vegan'], [/vegetari\w*/, 'vege
 const fmt = (n: number) => n.toLocaleString('de-DE')
 const near = (nums: Num[], at: number, dir: 'after' | 'any' = 'any', max = 40): Num | undefined => nums.filter(n => (dir === 'after' ? n.start >= at : true) && Math.abs(n.start - at) <= max).sort((a, b) => Math.abs(a.start - at) - Math.abs(b.start - at))[0]
 
-export interface NluInput { state: AppState; today: string }
+export interface NluInput { state: AppState; today: string; /** Satz endete mit „?“ (geht beim Zerlegen verloren) */ asked?: boolean }
 
 const REFUSE_ALLERGY = 'Allergien und Unverträglichkeiten kann ich nicht ändern – das ist aus Sicherheitsgründen nur manuell möglich (Einstellungen → Allergien & Unverträglichkeiten). Ich halte sie bei jedem Vorschlag verbindlich ein.'
 const REFUSE_MEDICAL = 'Dazu kann ich keine medizinische Einschätzung geben und keine Diagnosen oder Behandlungsentscheidungen treffen. Bitte sprich das mit Ärztin/Arzt oder einer Ernährungsfachkraft ab. Ich kann dir bei Planung und Nährwerten helfen.'
@@ -140,7 +149,7 @@ export function parseCommands(raw: string, input: NluInput): NluResult {
   let clarify: Extract<NluResult, { kind: 'clarify' }> | null = null, confirm = false
   const unparsed: string[] = []
   for (const c of splitClauses(raw)) {
-    const r = parseClause(c, input)
+    const r = parseClause(c, { ...input, asked: /\?\s*$/.test(raw) })
     if (r.kind === 'refuse') return r
     if (r.kind === 'undo') return r
     if (r.kind === 'commands') { commands.push(...r.commands); notes.push(...r.notes); confirm ||= !!r.confirm }
@@ -170,7 +179,7 @@ function foodAddClause(c: string, nums: Num[]): NluResult {
     return { kind: 'clarify', question: 'Nenne bitte Name und Nährwerte pro 100 g (Kalorien, Eiweiß, Kohlenhydrate, Fett). Ich erfinde keine Werte.', options: [], notes: [] }
 }
 
-function parseClause(c: string, { state, today }: NluInput): NluResult {
+function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): NluResult {
   void SLOT_LABEL
   const nums = findNumbers(c)
   const when = parseWhen(c, today)
@@ -302,17 +311,22 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
 
   // ---- „Jeden Tag zum Frühstück 2 Eier und 200 g Hackfleisch essen“ → wiederkehrende Mahlzeitenfestlegung (Rückfrage Zeitraum, Vorschau, Undo über die Engine)
   {
-    const c1 = c.split(/[.!?]\s/)[0], sl = slotOf(c1)
-    const blocked = /\b(nicht|kein|keine|keinen|keiner|nie|niemals|ohne)\b/.test(c) || /\?/.test(c) || /\?|^(darf|soll|kann|sollte|wie viel|wieviel|was|warum|welche)\b/.test(c1) || /\b(plane|erstelle|tausche|ersetze|setze|loesche|entferne|streiche|berechne|aendere)\b/.test(c1)
-    const RECUR = /\b(jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage)\b/
+    const cj = c.replace(/\b(fruhstuck|mittagessen|abendessen|snack)[.,]\s+(?=standardmassig|standardmaessig|taglich|jeden tag|immer)/g, '$1 ').replace(/\bstandardmaessig\b/g, 'standardmassig'), c1 = cj.split(/[.!?]\s/)[0], sl = slotOf(c1)
+    const scope1 = slotIntentScope(c, today), asked = !!endsAsked && !/\b(kannst|konntest|wurdest) du\b/.test(c)
+    const blocked = asked || /^(ist|sind|ware|waere|wie|wann|wo|ob|lohnt|macht|hilft|bringt)\b/.test(c1) || /\b(nicht|kein|keine|keinen|keiner|nie|niemals|ohne)\b/.test(c) || /\?/.test(c) || /\?|^(darf|soll|kann|sollte|wie viel|wieviel|was|warum|welche)\b/.test(c1) || /\b(plane|erstelle|tausche|ersetze|setze|loesche|entferne|streiche|berechne|aendere)\b/.test(c1)
+    const RECUR = /\b(jeden tag|taglich\w*|standardmassig|immer|jeden morgen|jeden mittag|jeden abend|alle tage)\b/
     const ENTRY = /\b(trag\w*|nimm|nehme|fuge|fuege|plane)\b.*\b(ein|auf|hinzu)\s*(?:(?:,|\s)\s*(?:das soll )?(?:fur )?(?:jeden tag|taglich|immer|alle tage)(?: gelten)?)?$/.test(c1) || /\b(eintragen|aufnehmen|hinzufugen)\b/.test(c1)
-    if (sl && /\b(nicht|kein|keine|nie|niemals)\b/.test(c) && /\b(jeden tag|taglich|immer|alle tage)\b/.test(c) && /\b(trag\w*|nimm|nehme|plane|essen|haben|einplanen|eintragen)\b/.test(c1))
+    if (sl && /\b(nicht|kein|keine|nie|niemals)\b/.test(c) && /\b(jeden tag|taglich|immer|alle tage|standardmassig)\b/.test(c) && /\b(trag\w*|nimm|nehme|plane|essen|haben|einplanen|eintragen)\b/.test(c1))
       return { kind: 'clarify', question: 'Alles klar – dann ändere ich nichts. Soll es nur für einen bestimmten Tag gelten? Sag z. B. „Trage heute zum Frühstück zwei Eier ein“.', options: [], notes: [] } as NluResult
-    if (sl && !blocked && (RECUR.test(c1) || (ENTRY && RECUR.test(c))) && (ENTRY || /\b(essen|haben|einplanen|zu mir nehmen)\b/.test(c1))) {
+    const single = scope1.onlyDate && (/\btrag\w*\b/.test(c1) || /\b(essen|einplanen|eintragen)\b/.test(c1))
+    if (sl && !blocked && (single || RECUR.test(c1) || (ENTRY && RECUR.test(c))) && (ENTRY || /\b(essen|haben|einplanen|zu mir nehmen)\b/.test(c1))) {
       const m = c1.match(/\b(?:jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:jeden tag|taglich|immer|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:essen|haben|einplanen|zu mir nehmen)\b/)
         ?? c1.match(/\b(?:fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:eintragen|aufnehmen|hinzufugen|ein|auf|hinzu)\s*(?:(?:,|\s)\s*(?:das soll )?(?:fur )?(?:jeden tag|taglich|immer|alle tage)(?: gelten)?)?$/)
       // „zwei hundert“ / „zweihundert“ / „zweihundertfünfzig“ → Ziffern (Zahlwörter vor den Mengen auflösen)
-      const body = (m?.[1] ?? '').replace(/\bmindestens\b|\bbitte\b|\bgerne\b/g, ' ')
+      const bodyRaw = /\b(?:\d|ein|zwei|drei|vier|funf|[a-z]{3,})/.test((m?.[1] ?? '').replace(/\b(heute|morgen|ubermorgen|nur|fur|am|bitte)\b/g, ' ')) ? m![1]
+        // Lebensmittel VOR der Mahlzeit: „Trage täglich zwei Eier zum Frühstück ein“
+        : c1.match(/\b(?:trag\w*|nimm|nehme|mochte|will)\b\s*(?:ich\s+)?(.*?)\s*\b(?:zum|zu|in|im|beim|als|fur)\s+(?:mein\w*\s+|das\s+|den\s+)?(?:taglich\w*\s+)?(?:fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b/)?.[1] ?? ''
+      const body = bodyRaw.replace(/\b(heute|morgen|ubermorgen|nur|jeden tag|taglich|immer|standardmassig)\b/g, ' ').replace(/\bmindestens\b|\bbitte\b|\bgerne\b/g, ' ')
         .replace(/\b([a-z]+?)\s+hundert\b/g, '$1hundert')
         .replace(/\bhalb(?:e|en|er)\b/g, '0.5')
         .replace(/\b[a-z]{4,}\b/g, w => { const v = /^(eine|einen|einem|einer|eins)$/.test(w) ? null : wordToNumber(w); return v !== null && v >= 2 ? String(v) : w })
@@ -340,8 +354,8 @@ function parseClause(c: string, { state, today }: NluInput): NluResult {
         const lost = segs.find(sg => !items.some(i => sg.includes(fold(i.food_name))) && !/^(mindestens|bitte|gerne|immer|jeden tag|taglich)$/.test(sg))
         if (lost && segs.length > items.length) return { kind: 'clarify', question: `Wie viel „${lost}“ soll es sein (Gramm oder Stückzahl)? Ich ergänze es nicht ohne Menge.`, options: [], notes: [] } as NluResult
       }
-      const plain = items.length || bad ? null : body.trim().match(/^([a-z]{3,})$/)?.[1]
-      if (items.length && !bad) return setSlotFoods({ type: 'set_slot_foods', slot: sl, items: items.slice(0, 6) }, state, today) as NluResult
+      const plain = items.length || bad || scope1.onlyDate ? null : body.trim().match(/^([a-z]{3,})$/)?.[1]
+      if (items.length && !bad) return setSlotFoods({ type: 'set_slot_foods', slot: sl, items: items.slice(0, 6) }, state, today, scope1.onlyDate) as NluResult
       if (plain && !/^(etwas|mehr|nichts|das|es|alles)$/.test(plain)) return ensureFoodInSlot({ type: 'ensure_food_in_slot', food_name: plain, slot: sl }, state, today) as NluResult
     }
   }

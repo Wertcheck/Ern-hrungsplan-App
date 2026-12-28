@@ -167,7 +167,6 @@ export function ChatPanel() {
             className="flex-1 resize-none rounded-3xl border border-sand bg-field px-4 py-2.5 min-h-11 max-h-32 [field-sizing:content] focus:border-forest outline-none" />
           {ai.busy ? <Btn variant="danger" className="!px-0 w-12 !min-h-12 shrink-0" onClick={ai.stop} aria-label="Antwort abbrechen"><Icon name="close" size={20} /></Btn> : <Btn onClick={submit} disabled={!input.trim()} className="!px-0 w-12 !min-h-12 shrink-0" aria-label="Senden"><Icon name="send" size={20} /></Btn>}
         </div>
-        <p className="text-[11px] text-muted mt-1.5">Informations- und Planungshilfe – kein Arzt, keine Diagnosen. Bei gesundheitlichen Fragen fachliche Beratung einholen.</p>
       </div>
       <TranscriptSheet v={voice} />
       <VoiceConsentSheet v={voice} />

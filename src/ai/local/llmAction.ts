@@ -236,7 +236,7 @@ const none = ask
 
 /** „Jeden Tag mindestens <Lebensmittel> zum <Slot>“: Plan-Tage ohne passendes Rezept bekommen ein vorhandenes Rezept mit dem Lebensmittel (add_meal je Tag → Vorschau/Bestätigung/Undo über die Engine). Keine Mengen/Nährwerte vom Modell. */
 /** „Jeden Tag zum Frühstück 2 Eier und 200 g Hackfleisch“: die Engine legt ein Rezept mit genau diesen Mengen an und setzt es in die Plan-Tage (Vorschau, Bestätigung, Undo). */
-export function setSlotFoods(a: Extract<LlmSingle, { type: 'set_slot_foods' }>, state: AppState, today: string): Resolved {
+export function setSlotFoods(a: Extract<LlmSingle, { type: 'set_slot_foods' }>, state: AppState, today: string, onlyDate?: string): Resolved {
   const plan = state.plan
   if (!plan) return ask('Es gibt noch keinen Plan. Soll ich zuerst einen Plan erstellen?')
   const items = a.items.map(i => { const f = findFood(state.foods, i.food_name).food ?? alias(state, i.food_name); return { ...i, food_name: f?.name ?? i.food_name, found: !!f } })
@@ -245,6 +245,12 @@ export function setSlotFoods(a: Extract<LlmSingle, { type: 'set_slot_foods' }>, 
   const cmd = (scope: 'week' | 'plan'): Cmd => {
     const last = scope === 'week' ? addDays(today, 6) : '9999-12-31'
     return { type: 'set_slot_foods', slot: a.slot, items: items.map(i => ({ food_name: i.food_name, ...(i.grams !== undefined ? { grams: i.grams } : {}), ...(i.count !== undefined ? { count: i.count } : {}) })), dates: plan.days.filter(d => d.date >= today && d.date <= last).map(d => d.date) }
+  }
+  if (onlyDate) {   // ausdrücklich genannter Tag: nur dieser Tag, nie eine Serie
+    const de = onlyDate.split('-').reverse().join('.')
+    if (onlyDate < today) return ask(`Der ${de} liegt in der Vergangenheit – das ändere ich nicht. Für welchen kommenden Tag soll es gelten?`)
+    if (!plan.days.some(d => d.date === onlyDate)) return ask(`Für den ${de} gibt es noch keinen Plan. Soll ich den Plan verlängern?`)
+    return { kind: 'clarify', question: `Soll ich das ${SLOT_LABEL[a.slot]} nur für diesen Tag so eintragen?`, options: [{ label: `Nur ${onlyDate === today ? 'heute' : de}`, commands: [{ ...cmd('plan'), dates: [onlyDate] } as Cmd] }], notes: [] }
   }
   if (a.scope) { const c = cmd(a.scope); return (c.dates as string[]).length ? cmds([c]) : ask('Im Plan gibt es keine kommenden Tage in diesem Zeitraum. Soll ich den Plan verlängern?') }
   const w = cmd('week'), p = cmd('plan')

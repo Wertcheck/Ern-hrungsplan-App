@@ -13,7 +13,7 @@ const results = []; const check = (n, ok, x = '') => { results.push(!!ok); conso
   await p.getByRole('button', { name: /Plan erstellen/ }).click(); await p.waitForSelector('[data-testid=day-kcal]')
   await p.getByRole('button', { name: 'Ernährungsberater öffnen' }).click(); await p.getByRole('heading', { name: 'Ernährungsberater' }).waitFor()
   const say = async t => { await p.getByRole('textbox', { name: 'Nachricht an den Berater' }).fill(t); await p.getByRole('button', { name: 'Senden' }).click() }
-  await say('Hallo'); await p.getByText(/persönlicher Ernährungsberater/).first().waitFor()
+  await say('Hallo'); await p.getByText(/persönlicher digitaler Ernährungsberater/).first().waitFor()
   check('Begrüßung offline, natürlich, ohne Cloud-Hinweis', !(await p.getByText(/Cloud-KI/).filter({ hasText: /brauchen/ }).count()))
   await say('Danke'); await p.getByText(/Sehr gern/).waitFor(); check('Dank beantwortet', true)
   await say('Was kannst du für mich planen?'); await p.getByText(/Plan für 1–31 Tage/).waitFor(); check('„Was kannst du planen?“ beantwortet', true)

@@ -21,7 +21,7 @@ export const HELP_TEXT = 'Ich bin dein persönlicher Ernährungsberater in James
 
 /** Kurze, kontextbezogene Rückfallantwort (statt der langen Standarderklärung); die ausführliche Hilfe gibt es nur auf Nachfrage. */
 export function fallbackText(mode?: { kind: 'local' | 'cloud' | 'error'; reason: string }): string {
-  const why = mode?.kind === 'error' ? `Die Cloud-KI ist gerade nicht verfügbar (${mode.reason}).` : 'Freie Fragen und Rezeptideen brauchen die Cloud-KI (aktivierbar unter „KI & Server“).'
+  const why = mode?.kind === 'error' ? `Die Cloud-KI ist gerade nicht verfügbar (${mode.reason}).` : 'Freie Fragen beantwortet das lokale Sprachmodell (Einstellungen › Lokale KI), wenn es geladen ist.'
   return `Das kann ich lokal nicht beantworten. ${why} Lokal geht z. B.: „Tausche das Mittagessen“, „Was fehlt im Plan?“ oder „Wie läuft mein Fortschritt?“. Mit „Hilfe“ liste ich alles auf.`
 }
 

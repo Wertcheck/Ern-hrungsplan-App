@@ -171,3 +171,26 @@ describe('Begrüßung: Mahlzeitenzahl passt zur Aufzählung', () => {
     expect(t).toMatch(/\d+× Snack/); expect(t).toMatch(/digitaler Ernährungsberater von James Nutrition/)
   })
 })
+
+describe('Gerätesatz „täglichen Frühstück. Standardmässig zwei Eier ein“', () => {
+  it('wird als wiederkehrende Frühstücksänderung erkannt', () => {
+    const r = parseCommands('Bitte trage in meinem täglichen Frühstück. Standardmässig zwei Eier ein', { state: base, today: T } as never) as { kind: string; options?: { commands: { items?: { count?: number }[] }[] }[] }
+    expect(r.kind).toBe('clarify'); expect(r.options?.[0].commands[0].items?.[0].count).toBe(2)
+  })
+})
+
+describe('QA 0.13.4: einmalig bleibt einmalig, Fragen ändern nichts', () => {
+  type R = { kind: string; options?: { commands: { type: string; dates: string[]; items: { count?: number }[] }[] }[] }
+  const p = (t: string) => parseCommands(t, { state: base, today: T } as never) as unknown as R
+  it.each(['Trage heute in mein tägliches Frühstück zwei Eier ein', 'Trage nur heute in meinem täglichen Frühstück zwei Eier ein', 'Trage heute zum Frühstück zwei Eier ein', 'Trage heute zwei Eier zum Frühstück ein', 'Ich möchte heute zum Frühstück zwei Eier essen'])('nur heute: %s', t => {
+    const r = p(t); expect(r.options).toHaveLength(1); expect(r.options![0].commands[0]).toMatchObject({ type: 'set_slot_foods', dates: [T], items: [{ count: 2 }] })
+  })
+  it('morgen: genau ein Tag, nicht heute', () => { const d = p('Trage morgen zum Frühstück zwei Eier ein').options![0].commands[0].dates; expect(d).toHaveLength(1); expect(d[0] > T).toBe(true) })
+  it('gestern: keine Änderung', () => { expect(p('Trage gestern in mein tägliches Frühstück zwei Eier ein').options ?? []).toHaveLength(0) })
+  it.each(['Trage täglich zwei Eier zum Frühstück ein', 'Ich möchte jeden Morgen zum Frühstück zwei Eier essen', 'Kannst du jeden Tag zum Frühstück zwei Eier eintragen?'])('Serie bleibt Serie: %s', t => {
+    const r = p(t); expect(r.options).toHaveLength(2); expect(r.options![1].commands[0].dates.length).toBeGreaterThan(1)
+  })
+  it.each(['Ist es gesund, täglich zum Frühstück 2 Eier zu essen?', 'Ist es gesund standardmäßig zum Frühstück zwei Eier zu essen', 'Wäre es gut täglich zum Frühstück zwei Eier zu essen', 'Trage in meinem täglichen Frühstück nicht zwei Eier ein', 'Trage zum Frühstück zwei Eier ein, aber nicht standardmäßig'])('keine Änderung: %s', t => {
+    const r = p(t); expect(r.kind).not.toBe('commands'); expect(r.options ?? []).toHaveLength(0)
+  })
+})

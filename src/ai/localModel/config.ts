@@ -16,6 +16,8 @@ export const MODEL = {
 } as const
 
 /** Plausibilitätsgrenze: kleinere Dateien sind sicher abgeschnitten/beschädigt (das 4-Bit-Modell hat mehrere hundert MB). */
+/** Gesamtkontext (Prompt + Antwort) beim Laden. Der Aktions-Prompt allein braucht grob 1000–1300 Token; mit dem Plugin-Standard 1024 lief jede Anfrage über. Das Plugin begrenzt auf den Kontext der Modelldatei. */
+export const CONTEXT_TOKENS = 2048
 export const MIN_MODEL_BYTES = 200 * 1024 * 1024
 export type ModelHealth = 'missing' | 'incomplete' | 'suspect' | 'ok'
 /** Zustand der lokalen Modelldatei aus dem nativen Status: fehlt / Teildatei vorhanden / verdächtig klein / ok. */

@@ -114,3 +114,11 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 
 ## 0.13.3-test – Gemma-Fehlertext sichtbar
 - Gerätebefund (Nutzer-Screenshot 13:13): freie Frage → Gemma wurde versucht, schlug fehl, Status fiel auf „Modell nicht verfügbar“; der Fehlertext ging verloren (catch ohne Meldung). Jetzt zeigt der Berater im Chat die konkrete Fehlermeldung des Modells und antwortet danach regelbasiert weiter. Ursache des Gemma-Fehlers auf dem S23: noch unbekannt – Fehlertext vom Gerät nötig.
+
+## 0.13.4-test – Gemma-Kontext, Dauersperre, einmalig/dauerhaft
+- **Gerätebefund (S23, 13:13–13:15):** freie Frage → „Die lokale KI lässt sich nicht wiederherstellen“. Wahrscheinliche Ursache (Code + Längenschätzung, auf dem Gerät noch nicht bestätigt): Modell wurde mit 1024 Token Gesamtkontext geladen, der Aktions-Prompt braucht grob 1000–1300 plus Antwort. Danach sperrte der Wiederherstellungszähler bis zum App-Neustart.
+- **Korrekturen:** Laden mit 2048 Token (vom Plugin auf den Kontext der Datei begrenzt); nach Fehler frisches Laden; „busy“ nach Stopp wird abgewartet; Abbruch gilt nicht als Modellfehler; konkreter Fehlertext im Chat; kein Cloud-Verweis im Fallback-Text.
+- **Unabhängige QA (Agent) auf Zwischenstand:** Befund „heute … ein“ bot 7/14 Tage an → behoben (nur der genannte Tag), gleicher Schutz für Gemma-Vorschläge (Einzeltag, Verneinung); Fragen lösen keine Änderung aus. Die Korrekturen selbst sind durch Tests, nicht durch einen zweiten QA-Lauf geprüft.
+- **UI:** Hinweis unter der Chat-Eingabe auf Nutzerwunsch entfernt (Hinweis unter „Mehr“ bleibt).
+- **Ausgeführt:** tsc ohne Fehler, Vitest 679/679, pytest 211/211, JVM-Tests grün, E2E app 88, actions 15, advisor 10, ai 25, APK 0.13.4-test (versionCode 30).
+- **Offen:** Gemma-Antwort sowie Bestätigen/Undo auf dem S23.

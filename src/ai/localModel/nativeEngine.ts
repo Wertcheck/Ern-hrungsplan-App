@@ -3,7 +3,7 @@
  * Der Host sorgt für „nie zwei Läufe gleichzeitig“, Zeitlimit, Abbruch und kontrollierte Wiederherstellung nach Fehlern.
  */
 import { LlmEngineHost, type ChatMessage, type ChatOptions, type ChatStats, type LlmEngine } from '../local/host'
-import { activeFile, loadSettings } from './config'
+import { CONTEXT_TOKENS, activeFile, loadSettings } from './config'
 import { errorCode, plugin } from './bridge'
 
 export class NativeLlmEngine implements LlmEngine {
@@ -14,11 +14,15 @@ export class NativeLlmEngine implements LlmEngine {
     try {
       const gen = () => plugin().generate({ messages, maxTokens: opts.maxTokens, temperature: 0.1 })
       let r: { text: string; ms: number }
-      try { r = await gen() }
-      catch (e) {
+      try {
+        // Nach „Stopp“ rechnet das Plugin noch kurz weiter („busy“) → kurz warten statt als Modellfehler melden
+        for (let i = 0; ; i++) {
+          try { r = await gen(); break } catch (e) { if (errorCode(e) !== 'busy' || i >= 40 || opts.signal?.aborted) throw e; await new Promise(res => setTimeout(res, 250)) }
+        }
+      } catch (e) {
         // Das Plugin gibt das Modell nach Inaktivität selbst frei → bei „not_loaded“ einmal nachladen und wiederholen
         if (errorCode(e) !== 'not_loaded') throw e
-        await plugin().load({ file: activeFile(), idleSeconds: loadSettings().idleSeconds })
+        await plugin().load({ file: activeFile(), maxTokens: CONTEXT_TOKENS, idleSeconds: loadSettings().idleSeconds })
         r = await gen()
       }
       return { text: r.text, stats: { ttftMs: null, totalMs: r.ms ?? Date.now() - t0, prefillTps: null, decodeTps: null, completionTokens: null } }
@@ -34,7 +38,7 @@ let host: LlmEngineHost | null = null
 export function getHost(): LlmEngineHost {
   host ??= new LlmEngineHost(async () => {
     const s = loadSettings()
-    await plugin().load({ file: activeFile(), idleSeconds: s.idleSeconds })
+    await plugin().load({ file: activeFile(), maxTokens: CONTEXT_TOKENS, idleSeconds: s.idleSeconds })
     return new NativeLlmEngine()
   }, { timeoutMs: 100_000 })
   return host
