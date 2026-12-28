@@ -4,7 +4,7 @@ import { AiClient, AiError } from './client'
 import { buildAiContext, type BuiltContext } from './context'
 import { confirmProposal } from './actions'
 import { isCloudAllowed } from './cloudPolicy'
-import { localAnswer } from './local'
+import { localAnswer, planInfo } from './local'
 import { deriveAiMode, type AiMode } from './mode'
 import type { AiStatus, ProposalLike } from './types'
 import type { ChatAction, ChatMessage } from '../domain/types'
@@ -14,7 +14,7 @@ import type { NluResult, Pending } from './nlu'
 import { IntentRouter, RulesIntentProvider } from './providers'
 import { aiAllowed } from './engineExt'
 import { verifyApplied } from './verify'
-import { talkKind } from './persona'
+import { forbiddenMentions, modelFacts, talkKind } from './persona'
 import { errorText } from './localModel/bridge'
 import { LOCAL_PROVIDER_ID, LocalModelIntentProvider, chatLocal, localModelReady, localModelUnavailableReason } from './localModel/provider'
 import { lastUndoable } from '../domain/changelog'
@@ -165,9 +165,10 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
       if (prior.length && prior[prior.length - 1].role === 'user' && prior[prior.length - 1].content === text) prior.pop()
       const alt: { role: 'user' | 'assistant'; content: string }[] = []
       for (const m of [...prior.slice(-6), { role: 'user' as const, content: text }]) { if (alt.length && alt[alt.length - 1].role === m.role) alt[alt.length - 1] = { role: m.role, content: m.content }; else alt.push({ role: m.role, content: m.content }) }
-      const reply = await chatLocal(alt[0]?.role === 'assistant' ? alt.slice(1) : alt, ctl.signal)
+      const reply = await chatLocal(alt[0]?.role === 'assistant' ? alt.slice(1) : alt, ctl.signal, modelFacts(st, c, todayISO()))
       if (!reply.trim() || ctl.signal.aborted) return ctl.signal.aborted
-      commit({ id: uid(), role: 'assistant', content: reply, ts: new Date().toISOString(), provider: 'local', model: 'Gemma 3 1B (lokal auf dem Gerät)' })
+      const bad = forbiddenMentions(reply, st)
+      commit({ id: uid(), role: 'assistant', content: reply + (bad.length ? `\n\nAchtung: „${bad.join('“, „')}“ passt nicht zu deinen Angaben im Profil – bitte weglassen oder ersetzen.` : ''), ts: new Date().toISOString(), provider: 'local', model: 'Gemma 3 1B (lokal auf dem Gerät)' })
       return true
     } catch (e) {
       if (ctl.signal.aborted) return true
@@ -183,6 +184,8 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     sendLock.current = true
     try {
     commit({ id: uid(), role: 'user', content: text, ts: new Date().toISOString() })
+    // Reine Plan-Fragen: sofort aus dem gespeicherten Plan, ohne Umweg über das Sprachmodell
+    if (mode === 'local') { const st = stateRef.current; if (planInfo(text, st, buildContext(st.foods, st.recipes, st.prefs), todayISO())) { answerLocally(text); return } }
     // Absichtserkennung (Regeln, dann lokales Modell) – abbrechbar, mit Ladeanzeige, weil das lokale Modell einige Sekunden brauchen kann
     const rctl = new AbortController(); abort.current = rctl; setBusy(true)
     let handled = false

@@ -16,6 +16,7 @@ const results = []; const check = (n, ok, x = '') => { results.push(!!ok); conso
   await say('Hallo'); await p.getByText(/persönlicher digitaler Ernährungsberater/).first().waitFor()
   check('Begrüßung offline, natürlich, ohne Cloud-Hinweis', !(await p.getByText(/Cloud-KI/).filter({ hasText: /brauchen/ }).count()))
   await say('Danke'); await p.getByText(/Sehr gern/).waitFor(); check('Dank beantwortet', true)
+  await say('Was gibt es zum Frühstück'); await p.getByText(/Heute steht auf deinem Plan/).waitFor(); await say('Was gibt es noch'); await p.getByText(/Heute steht außerdem auf deinem Plan/).waitFor(); check('Rückfrage „Was gibt es noch“ nennt die übrigen Mahlzeiten', true)
   await say('Was kannst du für mich planen?'); await p.getByText(/Plan für 1–31 Tage/).waitFor(); check('„Was kannst du planen?“ beantwortet', true)
   const s0 = await state(); const before = JSON.stringify(s0.plan)
   await say('Ich möchte In meinem Plan zum Frühstück immer 2 Eier und 200 G Hackfleisch essen. Bitte anpassen für jeden Tag')

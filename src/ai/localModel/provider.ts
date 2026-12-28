@@ -117,6 +117,13 @@ const NUMERIC = /\d+(?:[.,]\d+)?\s*(?:kcal|kilokalorien|kalorien|kj|kg|g\b|gramm
 export function guardChatText(t: string): { ok: boolean; text: string } {
   const text = t.trim()
   if (!text) return { ok: false, text: '' }
+  if (NUMERIC.test(text)) {
+    // Nur die Angaben entfernen, nicht die ganze Antwort: Klammern mit Mengen, Mengen am Anfang von Listenpunkten, danach Sätze mit Zahlen
+    const slim = text.replace(/\s*\([^()]*\)/g, x => NUMERIC.test(x) ? '' : x).replace(/^(\s*(?:[-*•]|\d+\.)\s*)(?:ca\.?\s*)?\d+(?:[.,]\d+)?\s*(?:g|gramm|ml|el|tl)\s+(?=[A-ZÄÖÜ])/gim, '$1')
+    const parts = slim.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ„*•-])|\n+/), keep = parts.filter((x, i) => x.trim() && !NUMERIC.test(x) && !(/:\s*$/.test(x) && (i + 1 >= parts.length || NUMERIC.test(parts[i + 1]))))
+    const rest = keep.reduce((a, x) => a + (a ? (/^\s*(?:[-*•]|\d+\.)\s/.test(x) ? '\n' : ' ') : '') + x.trim(), '')
+    if ((rest.match(/[a-zäöüß]{3,}/gi) ?? []).length >= 4) return { ok: true, text: rest }
+  }
   if (NUMERIC.test(text)) return { ok: false, text: 'Konkrete Kalorien-, Nährwert- und Mengenangaben berechnet die Ernährungs-Engine der App, nicht das Sprachmodell. Frage z. B. „Wie viele Kalorien habe ich als Tagesziel?“ oder „Was fehlt im Plan?“.' }
   return { ok: true, text }
 }
@@ -151,9 +158,9 @@ export async function localLlmState(): Promise<LocalLlmState> {
 export async function localModelReady(): Promise<boolean> { return new LocalModelIntentProvider().isAvailable() }
 
 /** Freies Gespräch mit dem lokalen Modell. Wirft bei Fehlern (der Aufrufer fällt auf den regelbasierten Berater zurück). */
-export async function chatLocal(history: { role: 'user' | 'assistant'; content: string }[], signal?: AbortSignal): Promise<string> {
+export async function chatLocal(history: { role: 'user' | 'assistant'; content: string }[], signal?: AbortSignal, facts = ''): Promise<string> {
   try { await ensureLoaded() } catch (e) { noteLocalRuntimeError(e); throw e }
-  const msgs: ChatMessage[] = [{ role: 'system', content: CHAT_SYSTEM }, ...history.slice(-6).map(m => ({ role: m.role, content: m.content.slice(0, 600) }))]
+  const msgs: ChatMessage[] = [{ role: 'system', content: facts ? `${CHAT_SYSTEM}\nÜber den Nutzer (nur bei Bedarf nutzen): ${facts}` : CHAT_SYSTEM }, ...history.slice(-6).map((m, i, a) => ({ role: m.role, content: m.content.slice(0, i === a.length - 1 ? 600 : 400) }))]
   try { const r = guardChatText((await getHost().run(msgs, { maxTokens: 220, signal })).text).text; clearLocalRuntimeError(); return r }
   catch (e) { if (!(e instanceof HostError && e.code === 'aborted')) noteLocalRuntimeError(e); throw new Error(e instanceof HostError ? (e.causeText && !e.message.includes(e.causeText) ? `${e.message} (${e.causeText})` : e.message) : errorText(e)) }
 }

@@ -122,3 +122,9 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **UI:** Hinweis unter der Chat-Eingabe auf Nutzerwunsch entfernt (Hinweis unter „Mehr“ bleibt).
 - **Ausgeführt:** tsc ohne Fehler, Vitest 679/679, pytest 211/211, JVM-Tests grün, E2E app 88, actions 15, advisor 10, ai 25, APK 0.13.4-test (versionCode 30).
 - **Offen:** Gemma-Antwort sowie Bestätigen/Undo auf dem S23.
+
+## 0.13.5-test – Gemma läuft auf dem S23; Rückfragen und Antwortqualität
+- **Gerätebeleg (S23, Nutzer-Screenshot 15:15):** Status „Lokales LLM aktiv“, Antwort mit Kennzeichnung „Gemma 3 1B (lokal auf dem Gerät)“ (Inferenz läuft); Frühstück im gespeicherten Plan ist „2× Hühnerei 110 g“ (bestätigte Planänderung angekommen). Nicht belegt: Undo auf dem Gerät, inhaltlich gute freie Gemma-Antwort.
+- **Befunde behoben:** Zahlen-Schutz ersetzte die ganze Gemma-Antwort durch einen Standardtext → entfernt jetzt nur Mengen bzw. Sätze mit Zahlen; „Was gibt es noch“/„Und morgen?“ werden aus dem Verlauf aufgelöst (`planInfo`); reine Plan-Fragen ohne Umweg über Gemma; doppeltes „Frühstück: Frühstück:“.
+- **Neu:** Gemma kennt heutige Mahlzeiten, Ernährungsweise, Ziel, Vorlieben und Ausschlüsse (nur auf dem Gerät, ohne Zahlen); Warnhinweis, wenn eine Antwort laut Profil Ausgeschlossenes nennt (Näherung, keine Garantie).
+- **Ausgeführt:** tsc ohne Fehler, Vitest 687/687, E2E app 88, actions 15, advisor 11, ai 25, APK (versionCode 31). pytest/JVM nicht wiederholt (dort keine Änderung). Kein erneuter unabhängiger QA-Lauf.

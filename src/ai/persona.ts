@@ -2,8 +2,9 @@
  * Zentrale Persona des Beraters – gilt für den regelbasierten Fallback UND für Gemma (Chat-Systemprompt).
  * Nur Sprache/Verhalten; fachliche Zahlen kommen ausschließlich aus der Ernährungs-Engine.
  */
-import type { AppState } from '../domain/types'
-import { SLOT_LABEL } from '../domain/types'
+import type { Allergen, AppState } from '../domain/types'
+import { ALLERGEN_LABEL, SLOT_LABEL, STYLE_LABEL } from '../domain/types'
+import { foodViolation } from '../domain/rules'
 import { dayTotals, type PlanContext } from '../domain/planner'
 
 /** „Frühstück, 2× Snack, Mittagessen“ – mehrfach vorkommende Arten mit Anzahl, damit Zahl und Aufzählung zusammenpassen. */
@@ -12,6 +13,37 @@ export const PERSONA_NAME = 'dein persönlicher digitaler Ernährungsberater von
 
 /** Verhaltensregeln für Sprachmodelle (kurz halten: kleiner Kontext). */
 export const PERSONA_PROMPT = `Du bist der persönliche digitale Ernährungsberater in der App James Nutrition: freundlich, natürlich, motivierend und kompetent. Sprich Deutsch, duze den Nutzer, antworte kurz (höchstens 4 Sätze) und konkret, stelle bei Unklarheit eine Rückfrage. Keine Diagnosen, keine Therapie, keine Gesundheitsversprechen; bei Beschwerden verweise auf Ärztin/Arzt.`
+
+/** Fakten für das lokale Modell (bleiben auf dem Gerät, ohne Zahlen): heutige Mahlzeiten, Ernährungsweise, Vorlieben, Ausschlüsse. */
+export function modelFacts(state: AppState, ctx: PlanContext, today: string): string {
+  const clean = (n: string) => n.replace(/^[^:]{3,14}: /, '').replace(/\d+(?:[.,]\d+)?\s*(?:×|x|g|ml)(?![a-zäöü])/gi, '').replace(/\s+/g, ' ').trim()
+  const foods = (ids: string[], n: number) => ids.map(i => ctx.foods.get(i)?.name).filter(Boolean).slice(0, n).join(', ')
+  const day = state.plan?.days.find(d => d.date === today), p = state.prefs, out: string[] = []
+  if (day) out.push(`Heute im Plan: ${day.meals.map(m => `${SLOT_LABEL[m.slot]} ${clean(ctx.recipes.get(m.recipeId)?.name ?? '?')}`).join('; ')}.`)
+  if (p.styles.length) out.push(`Ernährungsweise: ${p.styles.map(x => STYLE_LABEL[x]).join(', ')}.`)
+  const goal = { reduzieren: 'abnehmen', halten: 'Gewicht halten', aufbauen: 'Muskeln aufbauen', ausgewogen: 'ausgewogen essen' }[state.profile.goal]; if (goal) out.push(`Ziel: ${goal}.`)
+  const fav = foods([...p.favoriteFoods, ...p.preferredFoods], 5); if (fav) out.push(`Mag: ${fav}.`)
+  const no = [...p.restrictions.map(r => ALLERGEN_LABEL[r.allergen]), ...p.customExclusions.slice(0, 5), foods(p.excludedFoods, 5)].filter(Boolean).join(', '); if (no) out.push(`NIE vorschlagen: ${no}.`)
+  return out.join(' ').slice(0, 600)
+}
+const DAIRY = /(milch|joghurt|quark|käse|sahne|skyr|kefir|mozzarella|feta|parmesan)$/
+/** Alltagswörter je Allergen (Näherung, keine vollständige Liste). */
+const COMMON: Partial<Record<Allergen, RegExp>> = {
+  laktose: DAIRY, milch: DAIRY, gluten: /^(weizen|dinkel|roggen|gerste|couscous|bulgur|seitan)|(brot|brötchen|toast|nudeln|pasta|mehl)$/,
+  nuesse: /(?<!erd|kokos|muskat)(nuss|nüsse|nüssen)$|^(mandeln?|cashews?|pistazien?)$/, erdnuesse: /^erdn(uss|üss)/, soja: /^(soja|tofu|tempeh|edamame)/,
+  eier: /^(ei|eier|eiern)$|^(rührei|spiegelei|omelett)|(rührei|spiegelei|omelett)$/, fisch: /(fisch|lachs|thunfisch|forelle|kabeljau|hering|makrele)$/, schalentiere: /^(garnelen?|shrimps?|krabben?|hummer|muscheln?|scampi)$/,
+}
+/** Näherungsprüfung einer freien Modellantwort: genannte Lebensmittel, die laut Profil ausgeschlossen sind. */
+export function forbiddenMentions(reply: string, state: AppState): string[] {
+  const words = new Set(reply.toLowerCase().replace(/\b(ohne|keine?n?|statt|meide|vermeide)\s+[a-zäöüß]+/g, ' ').split(/[^a-zäöüß]+/)), hit = new Set<string>()
+  for (const f of state.foods) {
+    const w = f.name.split(/[\s,(/]+/)[0]; if (w.length < 4 || !words.has(w.toLowerCase())) continue
+    const v = foodViolation(f, state.prefs); if (v && !/unbekannt/.test(v)) hit.add(w)
+  }
+  // Endung zählt mit („Kuhmilch“, „Haselnüsse“); pflanzliche Alternativen („Hafermilch“) sind ausgenommen
+  for (const r of state.prefs.restrictions) for (const w of words) if (w !== '' && COMMON[r.allergen]?.test(w) && !(/^(laktose|milch)$/.test(r.allergen) && /^(hafer|mandel|soja|reis|kokos|erbsen)|laktosefrei/.test(w))) hit.add(w[0].toUpperCase() + w.slice(1))
+  return [...hit].slice(0, 4)
+}
 
 const fold = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
 
