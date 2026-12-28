@@ -114,7 +114,7 @@ export function ProgressPage() {
               ))}
             </div>
           )}
-          <p className="text-xs text-muted mt-2">Beige: geplant · Grün: als gegessen markiert. Es werden nur Mahlzeiten aus dem Plan gezählt.</p>
+          <p className="text-xs text-muted mt-2">Grau: geplant · Grün: als gegessen markiert. Es werden nur Mahlzeiten aus dem Plan gezählt.</p>
         </Card>
         )}
       </div>

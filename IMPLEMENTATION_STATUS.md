@@ -104,3 +104,6 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 ## 0.13.0-test – Dark-Look nach MCI-Vorbild
 - Neues Corporate-Design (siehe `docs/DESIGNSYSTEM.md`): Dunkelmodus, Montserrat, weiße Pill-Buttons, Grün-Akzent, Makrofarben Orange/Violett/Türkis. Nur Darstellung; keine Logikänderung.
 - Nachweis: tsc, Vitest 656/656, E2E app/advisor/actions (siehe Bericht), Screenshots Übersicht/Plan/Berater/Mehr. S23-Sichtprüfung offen.
+
+## 0.13.1-test – QA-Befunde Dark-Look
+- Unabhängige Browser-QA (412/360 px, Kontrastskript, alle Seiten): kein horizontales Scrollen, keine Seitenfehler, Berater-Regression bestanden (7/7 Plan-Tage, Undo). Befunde behoben: Kontrast „Alle Daten löschen“ (2,79:1 → dunkler Text), Legende Fortschritt („Grau“ statt „Beige“). Offen/niedrig: Kontrast deaktivierter Buttons (WCAG-Ausnahme), Hover/Focus nicht geprüft. S23-Sichtprüfung offen.

@@ -21,7 +21,7 @@ export function Btn({ variant = 'primary', className, ...p }: ButtonHTMLAttribut
     primary: 'bg-white text-black hover:bg-white/85 active:translate-y-px',
     soft: 'bg-moss text-forest-dark hover:bg-sand',
     ghost: 'bg-paper text-forest hover:bg-moss/60 border border-sand',
-    danger: 'bg-danger text-white hover:opacity-90',
+    danger: 'bg-danger text-[#1a0805] hover:opacity-90',
   }[variant]
   return <button {...p} className={cx('inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed min-h-11', v, className)} />
 }
