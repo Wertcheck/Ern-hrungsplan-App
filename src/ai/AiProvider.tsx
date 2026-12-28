@@ -131,7 +131,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     }
     switch (r.kind) {
       case 'none': return false
-      case 'undo': { const l = lastUndoable(st); if (!l) { say('Es gibt nichts rückgängig zu machen.'); return true } const u = engineUndo(st); if (u) update(() => u.state); say(`Rückgängig gemacht: ${l.label}`); return true }
+      case 'undo': { const l = lastUndoable(st); if (!l) { say('Es gibt nichts rückgängig zu machen.'); return true } const saved = update(s => engineUndo(s)?.state ?? s); say(`${saved ? 'Rückgängig gemacht' : '⚠ Rückgängig gemacht, aber nicht dauerhaft gespeichert (Speicher voll oder blockiert)'}: ${l.label}`); return true }
       case 'refuse': say(r.text); return true
       case 'clarify': {
         if (r.pending) pendingNlu.current = r.pending
@@ -142,11 +142,13 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
         const b = evaluateBatch(r.commands, st, today)
         if (!b.ok) { const bad = b.items.filter(i => !i.ev.ok).map(i => (i.ev as { reason: string }).reason); say(`Das kann ich so nicht umsetzen: ${bad.join(' ')}\nNichts wurde geändert.`); return true }
         if (b.cls === 'A' && !r.confirm) {
-          const c = engineCommit(r.commands, st, 'user', today)
+          // Auf dem aktuellen Zustand ausführen (nicht auf `st`), sonst ginge die eben geschriebene Nachricht verloren
+          const box: { c?: ReturnType<typeof engineCommit> } = {}
+          const saved = update(s => { const x = engineCommit(r.commands, s, 'user', today); box.c = x; return x.ok ? x.state : s })
+          const c = box.c!
           if (!c.ok) { say(`Das kann ich so nicht umsetzen: ${c.reason}`); return true }
-          update(() => c.state)
           const pv = b.items.map(i => (i.ev as { preview: { lines: string[] } }).preview.lines).flat()
-          say(`✓ Erledigt: ${c.label}\n${pv.slice(0, 4).map(l => `• ${l}`).join('\n')}${r.notes.length ? `\n${r.notes.join('\n')}` : ''}\nMit „Rückgängig“ kannst du die Änderung zurücknehmen.`)
+          say(`${saved ? '✓ Erledigt' : '⚠ Nicht dauerhaft gespeichert (Speicher voll oder blockiert)'}: ${c.label}\n${pv.slice(0, 4).map(l => `• ${l}`).join('\n')}${r.notes.length ? `\n${r.notes.join('\n')}` : ''}\nMit „Rückgängig“ kannst du die Änderung zurücknehmen.`)
         } else say(`${r.confirm ? (route.providerId === LOCAL_PROVIDER_ID ? 'Das lokale Modell hat folgende Änderung erkannt. ' : 'Das klingt nach einer dauerhaften Angabe für dein Profil. ') : ''}Bitte prüfen und bestätigen – ich speichere erst nach deiner Bestätigung.${r.notes.length ? `\n${r.notes.join('\n')}` : ''}`, [mkAction('', r.commands)])
         return true
       }
@@ -185,6 +187,8 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     sendLock.current = true
     try {
     commit({ id: uid(), role: 'user', content: text, ts: new Date().toISOString() })
+    // Begrüßung/Dank/Hilfe: immer sofort, offline, ohne Sprachmodell und ohne Cloud
+    if (talkKind(text) || /^\s*hilfe\s*[!?.]*\s*$/i.test(text)) { answerLocally(text); return }
     // Reine Plan-Fragen: sofort aus dem gespeicherten Plan, ohne Umweg über das Sprachmodell
     if (mode === 'local') { const st = stateRef.current; if (planInfo(text, st, buildContext(st.foods, st.recipes, st.prefs), todayISO())) { answerLocally(text); return } }
     // Absichtserkennung (Regeln, dann lokales Modell) – abbrechbar, mit Ladeanzeige, weil das lokale Modell einige Sekunden brauchen kann
@@ -192,10 +196,11 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     let handled = false
     try { handled = await handleRules(text, rctl.signal) } catch { handled = false } finally { setBusy(false); abort.current = null }
     if (handled || rctl.signal.aborted) return
-    if (talkKind(text)) { answerLocally(text); return }   // Begrüßung/Dank/Hilfe: immer sofort, offline und ohne Cloud
     if (mode === 'local' && await tryLocalModelChat(text)) return
     if (mode === 'local') {
-      const why = await localModelUnavailableReason().catch(() => null)
+      // Technischer Hinweis nur, wenn der Berater selbst keine Antwort hat
+      const st = stateRef.current, answered = !localAnswer(text, st, buildContext(st.foods, st.recipes, st.prefs), analysis, target, todayISO()).fallback
+      const why = answered ? null : await localModelUnavailableReason().catch(() => null)
       const cloud = aiMode.kind === 'error' ? `Cloud-KI nicht verfügbar (${aiMode.reason}) – der lokale Berater antwortet:` : undefined
       answerLocally(text, why ? `${why}${cloud ? ' ' + cloud : ' Bis dahin antwortet der regelbasierte Berater:'}` : cloud); return
     }
@@ -228,7 +233,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     // Ohne KI-Antwort (Offline/Backend aus/Fehler): lokaler Berater antwortet, damit die Unterhaltung nicht ins Leere läuft
     if (!hadText && errMsg && errMsg !== 'Abgebrochen.') answerLocally(text, 'Die KI war nicht verfügbar – hier die Antwort des lokalen Beraters:')
     } finally { sendLock.current = false }
-  }, [busy, mode, aiMode, ctx, target, cl, commit, handleRules, answerLocally, toActions, refreshStatus, tryLocalModelChat])
+  }, [busy, mode, aiMode, ctx, analysis, target, cl, commit, handleRules, answerLocally, toActions, refreshStatus, tryLocalModelChat])
 
   const stop = useCallback(() => abort.current?.abort(), [])
   const newConversation = useCallback(() => update(s => ({ ...s, ai: { ...s.ai, chat: [] } })), [update])
@@ -258,7 +263,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     const next = setActionState(msgId, actionId, 'applied')(r.state)
     return !mealId ? next : { ...next, ai: { ...next.ai, chat: next.ai.chat.map(m => (m.id !== msgId ? m : { ...m, actions: m.actions?.map(x => (x.id !== actionId && x.status === 'pending' && (x.proposal as { meal_id?: string }).meal_id === mealId ? { ...x, status: 'dismissed' as const, note: 'andere Variante gewählt' } : x)) })) } }
   }), [update])
-  const dismissAction = useCallback((msgId: string, actionId: string) => update(setActionState(msgId, actionId, 'dismissed')), [update])
+  const dismissAction = useCallback((msgId: string, actionId: string) => { update(setActionState(msgId, actionId, 'dismissed')) }, [update])
 
   const undoLabel = lastUndoable(state)?.label ?? null
   const undoChange = useCallback(() => update(s => engineUndo(s)?.state ?? s), [update])

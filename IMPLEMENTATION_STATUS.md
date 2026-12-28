@@ -148,3 +148,10 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Entscheidung des Nutzers:** Lokale KI zuerst; Cloud-KI nur, wenn es lokal keinen ausreichend schnellen Weg gibt. Dann darf der Schlüssel zu Versuchszwecken in der App eingegeben werden.
 - **Nicht belegt (S23):** Antwortzeit, GPU-Betrieb, Speicherverhalten, Undo.
 - **Ausgeführt:** tsc ohne Fehler, Vitest 799/799, JVM-Tests grün, E2E app 88, actions 15, advisor 11, ai 25, APK (versionCode 34).
+
+## 0.13.9-test (versionCode 35)
+- **Speichern:** Der Store speichert und liest zurück, bevor die Oberfläche die Änderung zeigt. Bei vollem oder blockiertem Speicher erscheint in Chat, Formularen und auf jeder Seite eine Warnung, nie „Übernommen“ oder „✓ Erledigt“.
+- **Chat:** Eigene Nachrichten bleiben bei Direktbefehlen und Rückgängig erhalten; Begrüßung/Hilfe vor der Absichtserkennung; eine offene Kalorien-Rückfrage blockiert keine anderen Befehle.
+- **Regel-NLU:** richtige Mahlzeit bei „gegessen und …“, „nicht … sondern …“, „nicht nur … sondern auch …“; Kurzform „Zum Frühstück täglich 2 Eier“; „Plane N Tage (ab Datum)“ über `create_plan` (Klasse B). Zusatzwünsche in diesem Satz („ohne Nüsse“, „vegan“) lösen die Regel bewusst nicht aus; vergangene Startdaten werden abgelehnt.
+- **Lokaler Berater ohne Gemma:** Fortschritt, „Was fehlt im Plan?“ und Rezepte aus dem Kühlschrank (Ausschlüsse/Allergien geprüft). Ein Test prüft alle Beispielsätze des Beraters und der Vorschlagsknöpfe.
+- **Offen:** physische S23-Abnahme (Antwortzeit, GPU, Speicherverhalten); ml-Mengen, „1.5 Bananen“, „Plane 7 Tage … mit 2000 kcal“ setzt nur das Kalorienziel, „Plane 7 Tage neu“ schlägt nur den heutigen Tag vor.

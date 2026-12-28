@@ -146,7 +146,13 @@ export function isQuestion(raw: string): boolean {
 
 // ---------------------------------------------------------------- Hilfen
 const SLOT_WORDS: [RegExp, MealSlot][] = [[/fruhstuck|morgenessen/, 'fruehstueck'], [/mittag/, 'mittag'], [/abend/, 'abend'], [/snack|zwischenmahlzeit|zwischenmahlzeiten/, 'snack']]
-const slotOf = (t: string): MealSlot | undefined => SLOT_WORDS.map(([rx, x]) => ({ at: t.search(rx), x })).filter(m => m.at >= 0).sort((a, b) => a.at - b.at)[0]?.x
+const firstSlot = (t: string): MealSlot | undefined => SLOT_WORDS.map(([rx, x]) => ({ at: t.search(rx), x })).filter(m => m.at >= 0).sort((a, b) => a.at - b.at)[0]?.x
+/** Mahlzeit eines Befehls: nach „sondern“ bzw. dem Befehlswort und vor einem Nebensatz („Zum Frühstück hatte ich viel, halbiere das Abendessen“); sonst die zuerst genannte. */
+const slotOf = (t: string): MealSlot | undefined => {
+  const u = /\bnicht\b.*\bsondern\b/.test(t) ? t.slice(t.lastIndexOf('sondern')) : t
+  const cmd = u.match(/\b(?:halbiere|verdopp(?:le|ele)|loesche|losche|entferne|streiche|tausche|ersetze)\b(.*)$/)?.[1].split(/\b(?:weil|da|denn|wegen|gegen|durch)\b/)[0]
+  return (cmd && firstSlot(cmd)) || firstSlot(u) || firstSlot(t)
+}
 /** Nur beim Eintragen: „heute Abend als Snack …“ meint den Snack. Bei anderen Befehlen gilt die zuerst genannte Mahlzeit (Nebensätze wie „weil ich zum Abendessen eingeladen bin“). */
 const entrySlotOf = (t: string): MealSlot | undefined => slotOf(t.match(/\b(?:zum|als|beim) (fruhstuck|mittagessen|abendessen|snack|zwischenmahlzeit)/)?.[1] ?? t)
 const DIETS: [RegExp, Style][] = [[/\bvegan\w*/, 'vegan'], [/vegetari\w*/, 'vegetarisch'], [/pescetari\w*|pesco/, 'pescetarisch'], [/flexitari\w*/, 'flexitarisch'], [/carnivor\w*|fleischfresser/, 'carnivore'], [/\bketo\w*/, 'keto'], [/low ?carb\w*/, 'lowcarb'], [/high ?protein|eiweissreich\w*/, 'highprotein'], [/paleo\w*|steinzeit\w*/, 'paleo'], [/mediterran\w*/, 'mediterran'], [/basisch\w*|alkalisch\w*/, 'basisch'], [/mischkost|ausgewogen\w*/, 'mischkost']]
@@ -159,7 +165,7 @@ const REFUSE_ALLERGY = 'Allergien und Unverträglichkeiten kann ich nicht änder
 const REFUSE_MEDICAL = 'Dazu kann ich keine medizinische Einschätzung geben und keine Diagnosen oder Behandlungsentscheidungen treffen. Bitte sprich das mit Ärztin/Arzt oder einer Ernährungsfachkraft ab. Ich kann dir bei Planung und Nährwerten helfen.'
 
 // ---------------------------------------------------------------- Klauseln
-const VERBS = '(?:aendere|andere|setze|erhohe|erhoehe|senke|reduziere|verringere|tausche|ersetze|wechsle|loesche|losche|entferne|streiche|fuge|fuege|erstelle|berechne|stelle|trage|hake|schliesse|bevorzuge|aktiviere|deaktiviere|mach|mache|ich (?:moechte|mochte|will|esse|wiege|bin|mag)|mein (?:zielgewicht|gewicht|kalorienziel|proteinziel|eiweissziel|fettziel))'
+const VERBS = '(?:aendere|andere|setze|erhohe|erhoehe|senke|reduziere|verringere|tausche|ersetze|wechsle|loesche|losche|halbiere|verdopple|verdoppele|entferne|streiche|fuge|fuege|erstelle|berechne|stelle|trage|hake|schliesse|bevorzuge|aktiviere|deaktiviere|mach|mache|ich (?:moechte|mochte|will|esse|wiege|bin|mag)|mein (?:zielgewicht|gewicht|kalorienziel|proteinziel|eiweissziel|fettziel))'
 export function splitClauses(raw: string): string[] {
   const t = fold(raw).replace(/\s+/g, ' ')
   const parts: string[] = []
@@ -189,6 +195,8 @@ export function parseCommands(raw: string, input: NluInput): NluResult {
     else if (r.kind === 'clarify') { clarify ??= { ...r, notes: [...r.notes] }; }
     else unparsed.push(c)
   }
+  // Bei einer Rückfrage werden die übrigen Teile nicht ausgeführt → sagen statt still weglassen
+  if (clarify && commands.length) notes.push('Der andere Teil deines Wunsches ist noch nicht ausgeführt. Sag ihn mir danach bitte noch einmal.')
   if (clarify) return { ...clarify, notes: [...notes, ...clarify.notes], commands: commands.length ? commands : undefined }
   if (!commands.length) return { kind: 'none' }
   if (unparsed.length) notes.push(`Nicht verstanden und übersprungen: „${unparsed.join('“, „')}“`)
@@ -297,6 +305,24 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
   }
 
   // ---- Plan neu berechnen
+  // „Plane 7 Tage (ab Montag)“, „Erstelle mir einen Plan für 2 Wochen“: nur wenn der ganze Satz das sagt; ersetzt den Plan erst nach Bestätigung (Klasse B)
+  {
+    // Nach „ab“ sind nur reine Datumsangaben erlaubt: Zusätze wie „ohne Nüsse“ oder „vegan“ dürfen nie still wegfallen
+    const AB = '(?: ab (?:dem )?((?:heute|morgen|ubermorgen|(?:(?:kommenden|nachsten|diesen) )?(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)|\\d{1,2}\\. ?(?:\\d{1,2}\\.?(?: ?\\d{4})?|januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember)(?: \\d{4})?)))?'
+    const mm = c.replace(/[!.\s]+$/, () => /\d\.\s*$/.test(c) ? '.' : '').match(new RegExp(`^(?:bitte )?(?:plane|erstelle|mach|mache)(?: mir| uns)?(?: bitte)?(?: (?:einen |den |meinen )?(?:ernahrungs|essens|wochen)?plan)?${AB}(?: fur)?(?: die (?:nachsten|kommenden))?(?: (\\d{1,2}|ein|eine|einen|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|vierzehn) (tage?|wochen?))?${AB}$`))
+    const m = mm && !(mm[1] && mm[4]) ? [mm[0], mm[2], mm[3], mm[1] ?? mm[4]] : null
+    if (m && (m[1] || /plan\b/.test(c.replace(/^(bitte )?plane\b/, '')))) {
+      const from = m[3] ? parseWhen(`ab ${m[3]}`, today) : null
+      if (!from || from.kind === 'date' || from.kind === 'today') {
+        if (from?.kind === 'date' && from.date && from.date < today) return { kind: 'clarify', question: 'Dieses Startdatum liegt in der Vergangenheit. Ab wann soll ich planen? Sag z. B. „Plane 7 Tage ab morgen“.', options: [], notes: [] }
+        const n = m[1] ? (/^\d/.test(m[1]) ? Number(m[1]) : wordToNumber(m[1]) ?? 1) * (/^woche/.test(m[2]) ? 7 : 1) : /wochenplan/.test(c) ? 7 : 0
+        const mk = (days: number) => ({ type: 'create_plan', days, ...(from?.kind === 'date' ? { start_date: from.date } : {}) }) as unknown as Command
+        if (n > 31) return { kind: 'clarify', question: 'Ich kann höchstens 31 Tage auf einmal planen. Wie viele sollen es sein?', options: [{ label: '31 Tage', commands: [mk(31)] }], notes: [] }
+        if (n >= 1) return { kind: 'commands', commands: [mk(n)], notes: [] }
+        return { kind: 'clarify', question: 'Für wie viele Tage soll ich planen?', options: [{ label: '7 Tage', commands: [mk(7)] }, { label: '14 Tage', commands: [mk(14)] }], notes: [] }
+      }
+    }
+  }
   if (/(erstelle|berechne|generiere|plane)/.test(c) && /neu/.test(c) && /(plan|tag|woche|monat)/.test(c)) {
     const scope = /monat/.test(c) ? 'month' : /woche/.test(c) ? 'week' : 'day'
     return { kind: 'commands', commands: [{ type: 'regenerate_plan', scope, ...(scope === 'day' && when.kind === 'date' ? { date: when.date } : {}) }], notes: [] }
@@ -304,11 +330,16 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
 
   // ---- Gegessen markieren / Einkaufsliste zurücksetzen / Favorit / Rezept löschen / Gewichtseintrag löschen
   {
-    const eatenSlot = slotOf(c)
+    const eatenSlot = firstSlot(c.replace(/\b(heute|gestern|morgen) (mittag|abend)\b/g, '$1')) ?? firstSlot(c)
     const ate = /\b(habe|hab)\b.*\b(gegessen|gefruhstuckt)\b|\bmarkiere\b.*\bals gegessen\b|\b(war|ist)\b.*\bgegessen\b/.test(c)
     if (ate && (eatenSlot || /gefruhstuckt/.test(c))) {
       const slotX = eatenSlot ?? 'fruehstueck'
       const d = when.kind === 'date' ? when.date : today
+      // „nicht das Frühstück, sondern das Mittagessen gegessen“: das eine nicht, das andere schon
+      const son = c.match(/\bnicht\b(?! nur\b)(.*)\bsondern\b(.*)/), also = c.match(/\bnicht nur\b(.*)\bsondern\b(.*)/), no = son && firstSlot(son[1]), yes = son && firstSlot(son[2])
+      const x1 = also && firstSlot(also[1]), x2 = also && firstSlot(also[2])
+      if (x1 && x2 && x1 !== x2) return { kind: 'commands', commands: [{ type: 'set_eaten', slot: x1, eaten: true, date: d }, { type: 'set_eaten', slot: x2, eaten: true, date: d }], notes: [] }
+      if (no && yes && no !== yes) return { kind: 'commands', commands: [{ type: 'set_eaten', slot: no, eaten: false, date: d }, { type: 'set_eaten', slot: yes, eaten: true, date: d }], notes: [] }
       return { kind: 'commands', commands: [{ type: 'set_eaten', slot: slotX, eaten: !/\bnicht\b/.test(c), date: d }], notes: [] }
     }
     if (/(entfernte|geloschte|weggenommene).*(wiederherstellen|zuruck)|(stelle|hole).*(entfernte|geloschte).*(wieder|zuruck)/.test(c) && /(einkauf|liste)/.test(c)) return { kind: 'commands', commands: [{ type: 'shopping_reset', op: 'restore_removed' }], notes: [] }
@@ -344,7 +375,10 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
 
   // ---- „Jeden Tag zum Frühstück 2 Eier und 200 g Hackfleisch essen“ → wiederkehrende Mahlzeitenfestlegung (Rückfrage Zeitraum, Vorschau, Undo über die Engine)
   {
-    const cj = c.replace(/\b(fruhstuck|mittagessen|abendessen|snack)[.,]\s+(?=standardmassig|standardmaessig|taglich|jeden tag|immer)/g, '$1 ').replace(/\bstandardmaessig\b/g, 'standardmassig'), c1 = cj.split(/(?<!\d)[.!?]\s/)[0], sl = entrySlotOf(c1)
+    // Kurzform ohne Verb („Zum Frühstück täglich 2 Eier und 200 g Hackfleisch“): nur wenn nach Mahlzeit und Wiederholung ausschließlich Mengen mit Lebensmitteln folgen
+    const AMT = '(?:\\d+(?:[.,]\\d+)?|ein|eine|einen|zwei|drei|vier|funf) ?(?:(?:kg|g|gramm) )?[a-z]{2,}', SL = '(?:(?:zum|beim|als) )?(?:fruhstuck|mittagessen|abendessen|snack)', RE = '(?:taglich|jeden tag|immer)'
+    const short = !endsAsked && new RegExp(`^(?:bitte )?(?:${SL} ${RE}|${RE} ${SL}) (?:${AMT})(?:(?:,| und| sowie) ${AMT})*$`).test(c)
+    const cj = (short ? `${c} essen` : c).replace(/\b(fruhstuck|mittagessen|abendessen|snack)[.,]\s+(?=standardmassig|standardmaessig|taglich|jeden tag|immer)/g, '$1 ').replace(/\bstandardmaessig\b/g, 'standardmassig'), c1 = cj.split(/(?<!\d)[.!?]\s/)[0], sl = entrySlotOf(c1)
     const scope1 = slotIntentScope(c, today), asked = isQuestion(c + (endsAsked ? '?' : ''))
     const blocked = asked || /\b(nicht|kein|keine|keinen|keiner|nie|niemals|ohne)\b/.test(c) || /\?/.test(c) || /\?|^(darf|soll|kann|sollte|wie viel|wieviel|was|warum|welche)\b/.test(c1) || /\b(plane|erstelle|tausche|ersetze|setze|loesche|entferne|streiche|berechne|aendere)\b/.test(c1)
     const RECUR = /\b(jeden tag|taglich\w*|standardmassig|immer|jeden morgen|jeden mittag|jeden abend|alle tage)\b/
@@ -489,7 +523,9 @@ export function swapOptions(state: AppState, date: string, slot: MealSlot | unde
 export function followUp(pending: Pending, text: string, input: NluInput): NluResult {
   const t = fold(text)
   if (pending.intent === 'calorie_value') {
-    const n = findNumbers(t).find(x => x.value >= 100 && x.value <= 20000)
+    const n = /\d ?(g|gramm|ml|kg|eier|stuck)\b/.test(t) && !/kcal|kalorien/.test(t) ? undefined : findNumbers(t).find(x => x.value >= 100 && x.value <= 20000)
+    // Etwas anderes gesagt: die offene Rückfrage darf neue Befehle nicht blockieren
+    if (!n) { const other = parseCommands(text, input); if (other.kind !== 'none') return other }
     if (!n) return { kind: 'clarify', question: 'Ich habe keine Zahl verstanden. Auf wie viele Kalorien soll das Ziel geändert werden?', options: [], pending, notes: [] }
     const base = pending.relative ? (pending.scope === 'permanent' || !input.state.plan ? kcalTarget(input.state.profile) : targetFor(input.state.plan, pending.date ?? input.today)) : 0
     const kcal = pending.relative ? base + pending.relative * n.value : n.value

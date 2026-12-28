@@ -68,8 +68,8 @@ export function forbiddenMentions(reply: string, state: AppState): string[] {
     if (/\s/.test(q)) { if (base.includes(q)) hit.set(q, term.trim()); continue }
     if (/^eie?r?n?$/.test(q)) { add(words(null), EGGS); continue }
     // Ausnahmen, damit „Kohl“ nicht „Kohlenhydrate“ und „Reis“ nicht „Preise“ trifft
-    const same = (w: string) => stem.length < 4 ? w === stem : w.includes(stem)
-    for (const w of words(null)) if (same(w) && !(/^(reis|kohl|lauch)$/.test(q) && /^(kohlen(hydr|s)|reisen?$|preis|kreis|beweis|knoblauch)/.test(w))) hit.set(w, w[0].toUpperCase() + w.slice(1))
+    const same = (w: string) => stem.length < 4 ? w === stem : w.includes(stem) || w.replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').includes(stem.replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u'))
+    for (const w of words(null)) if (same(w) && !(/^(reis|kohl|lauch|nuss|nüsse)$/.test(q) && /^(genuss|genüss|muskat|kohlen(hydr|s)|reisen?$|preis|kreis|beweis|knoblauch)/.test(w))) hit.set(w, w[0].toUpperCase() + w.slice(1))
   }
   const all = new Set(words(null))
   for (const id of [...p.excludedFoods, ...p.oils.excluded]) { const w = state.foods.find(f => f.id === id)?.name.split(/[\s,(/]+/)[0].toLowerCase(); if (w && w.length >= 3 && all.has(w)) hit.set(w, w[0].toUpperCase() + w.slice(1)) }
@@ -81,8 +81,9 @@ const fold = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 
 export type TalkKind = 'greeting' | 'farewell' | 'thanks' | 'how' | 'who' | 'can' | 'plan_can'
 /** Erkennt NUR kurze, rein soziale Eingaben (≤ 9 Wörter). Alles mit Ernährungsinhalt bleibt unberührt. */
 export function talkKind(text: string): TalkKind | null {
-  const t = fold(text)
+  const t = fold(text).replace(/^(?:hallo|hi|hey|moin|servus|guten (?:morgen|tag|abend))(?: james)? (?=was kannst|wobei|wie kannst|kannst du|wer bist)/, '')
   if (!t || t.split(' ').length > 9) return null
+  if (/^(kannst du mir (bitte )?(mal )?helfen|ich brauche (deine )?hilfe|hilf mir( bitte)?)$/.test(t)) return 'can'
   if (/^(was kannst du (fuer mich )?(alles )?(planen|einplanen)|was kann ich (mit dir )?(alles )?planen)$/.test(t)) return 'plan_can'
   if (/^(was kannst du( fuer mich)?( alles)?( tun| machen)?|wobei kannst du (mir )?helfen|wie kannst du mir helfen|was kann ich dich fragen|was machst du( so)?)$/.test(t)) return 'can'
   if (/^(wer bist du|was bist du|wie heisst du|stell dich vor)\b/.test(t)) return 'who'
@@ -103,7 +104,7 @@ export function smallTalk(text: string, state: AppState, ctx: PlanContext, today
   const k = talkKind(text); if (!k) return null
   const day = state.plan?.days.find(d => d.date === today)
   const ctxLine = day ? ` Für heute stehen ${day.meals.length} Mahlzeiten (${slotList(day.meals.map(m => SLOT_LABEL[m.slot]))}) mit etwa ${Math.round(dayTotals(day, ctx).kcal)} kcal im Plan.` : state.plan ? '' : ' Du hast noch keinen Plan – ich erstelle dir gern einen.'
-  const CAN = 'Ich kann zum Beispiel:\n• deinen Essensplan erstellen und anpassen („Plane 7 Tage“, „Tausche das Mittagessen“, „Zum Frühstück täglich 2 Eier und 200 g Hackfleisch“)\n• Kalorien- und Makroziele, Ernährungsweisen und Nährstoffe erklären\n• Einkaufsliste und Kühlschrank verwalten („Setze Milch auf die Einkaufsliste“)\n• deinen Fortschritt auswerten („Wie läuft mein Fortschritt?“)\nAlle Änderungen zeige ich dir vorher als Vorschau; du bestätigst, und ich kann sie rückgängig machen.'
+  const CAN = 'Ich kann zum Beispiel:\n• deinen Essensplan erstellen und anpassen („Plane 7 Tage“, „Tausche das Mittagessen“, „Zum Frühstück täglich 2 Eier und 200 g Hackfleisch“)\n• Kalorien- und Makroziele, Ernährungsweisen und Nährstoffe erklären\n• Einkaufsliste und Kühlschrank verwalten („Setze Milch auf die Einkaufsliste“)\n• deinen Fortschritt auswerten („Wie läuft mein Fortschritt?“)\nGrößere Änderungen zeige ich dir vorher als Vorschau und warte auf deine Bestätigung; Änderungen kannst du rückgängig machen.'
   switch (k) {
     case 'greeting': return { text: `${part(now.getHours())}! Schön, dass du da bist – ich bin ${PERSONA_NAME}.${ctxLine} Wobei soll ich dir heute helfen?` }
     case 'farewell': return { text: now.getHours() >= 21 || /nacht/.test(fold(text)) ? 'Gute Nacht und gut erholen! Morgen machen wir mit deinem Plan weiter.' : 'Bis bald! Gutes Gelingen mit deinem Plan – ich bin da, wenn du etwas brauchst.' }

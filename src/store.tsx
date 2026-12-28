@@ -1,4 +1,4 @@
-import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Component, createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import { defaultState } from './domain/defaults'
 import { clearAllStorage, loadFromStorage, saveAndVerify, type KV } from './domain/persistence'
 import { analyzePlan, buildContext, type PlanAnalysis, type PlanContext } from './domain/planner'
@@ -11,8 +11,8 @@ const storage = (): KV | null => { try { return window.localStorage } catch { re
 
 interface Store {
   state: AppState
-  /** INTERN: nur Action-Engine-Pfade (Chat/Vorschau) – Seiten ändern den Zustand ausschließlich über `act`. */
-  update: (fn: (s: AppState) => AppState) => void
+  /** Ergebnis: true = gespeichert und nachgelesen. INTERN: nur Action-Engine-Pfade (Chat/Vorschau) – Seiten ändern den Zustand ausschließlich über `act`. */
+  update: (fn: (s: AppState) => AppState) => boolean
   /** Einziger Schreibpfad der Oberfläche: Aktionen laufen durch die Action Engine (Validierung, Protokoll, Undo). */
   act: (commands: unknown[], source?: 'user' | 'assistant', opts?: { silent?: boolean }) => { ok: true; label: string } | { ok: false; reason: string }
   /** Letzte Änderung rückgängig machen (Engine-Undo). */
@@ -35,20 +35,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState>(initial.state)
   const [warnings, setWarnings] = useState<string[]>(initial.warnings)
   const [saveError, setSaveError] = useState(false)
-  /** true nach „Alle Daten löschen“, bis zur nächsten echten Änderung – verhindert das Zurückschreiben des Standardzustands */
-  const skipPersist = useRef(false)
-  const first = useRef(true)
-  useEffect(() => {
-    if (first.current) { first.current = false; return }
-    if (skipPersist.current) return
-    const s = storage()
-    if (!s) return
-    setSaveError(!saveAndVerify(s, state))
-  }, [state])
   const ref = useRef(initial.state)
-  const write = useCallback((n: AppState) => { skipPersist.current = false; ref.current = n; setState(n) }, [])
-  const update = useCallback((fn: (s: AppState) => AppState) => write(fn(ref.current)), [write])
-  const replace = useCallback((s: AppState) => write(s), [write])
+  /** Speichert sofort und liest nach, BEVOR die Oberfläche neu zeichnet: „Übernommen“ kann so nie vor dem Speicherergebnis erscheinen. Nicht erreichbarer Speicher zählt als Fehler. */
+  const write = useCallback((n: AppState): boolean => {
+    const s = storage(), saved = !!s && saveAndVerify(s, n)
+    ref.current = n; setSaveError(!saved); setState(n)
+    return saved
+  }, [])
+  const update = useCallback((fn: (s: AppState) => AppState) => { const n = fn(ref.current); return n === ref.current ? true : write(n) }, [write])
+  const replace = useCallback((s: AppState) => { write(s) }, [write])
   const act = useCallback<Store['act']>((commands, source = 'user', opts) => {
     const r = engineCommit(commands, ref.current, source, localToday())
     if (!r.ok) return r
@@ -60,10 +55,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [write])
   const undoLast = useCallback(() => { const u = engineUndoState(ref.current); if (!u) return null; write(u.state); return u.entry.label }, [write])
   const reset = useCallback(() => {
-    skipPersist.current = true
     const s = storage()
     const removed = s ? clearAllStorage(s) : []
-    ref.current = defaultState(); setState(ref.current); setWarnings([])
+    ref.current = defaultState(); setState(ref.current); setSaveError(false); setWarnings([])   // schreibt bewusst nichts zurück
     return removed
   }, [])
   const ctx = useMemo(() => buildContext(state.foods, state.recipes, state.prefs), [state.foods, state.recipes, state.prefs])

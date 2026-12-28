@@ -8,7 +8,8 @@ import { alternativesFor, dayTotals, type PlanAnalysis, type PlanContext } from 
 import { mealMacros, estimateKcal, macroShares } from '../domain/nutrition'
 import { allDiets } from '../domain/diets'
 import { analyzeGaps } from '../domain/nutrients'
-import { macroTarget } from '../domain/rules'
+import { macroTarget, recipeViolation } from '../domain/rules'
+import { matchRecipes } from '../domain/pantry'
 import type { Proposal } from './types'
 import { smallTalk } from './persona'
 import { fold as nfold, parseWhen } from './nlu'
@@ -128,6 +129,25 @@ export function localAnswer(text: string, state: AppState, ctx: PlanContext, ana
     }
   }
 
+  // 0c) Fortschritt und Kühlschrank (nur lesen, Zahlen aus gespeicherten Daten)
+  if (/^(?:und )?(?:wie (?:lauft|ist|sieht|steht)(?: es)?(?: mit| um)? (?:mein|meinem|meinen|der) fortschritt(?: aus)?|(?:zeig|zeige)(?: mir)?(?: bitte)? (?:meinen|den) fortschritt|mein fortschritt|fortschritt)(?: (?:bisher|gerade|aktuell|bitte|an))?$/.test(nfold(text).replace(/[?!.\s]+$/, ''))) {
+    const kg = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 1 }), ws = [...state.weights].sort((a, b) => a.date.localeCompare(b.date)), out: string[] = []
+    const last = ws.at(-1), goal = state.profile.targetWeightKg
+    if (ws.length > 1) { const d = Math.round((last!.kg - ws[0].kg) * 10) / 10; out.push(`Gewicht: ${kg(last!.kg)} kg, ${d === 0 ? 'unverändert' : `${d > 0 ? '+' : '−'}${kg(Math.abs(d))} kg`} seit ${ws[0].date.slice(8)}.${ws[0].date.slice(5, 7)}.`) }
+    else if (last) out.push(`Gewicht: ${kg(last.kg)} kg. Für einen Verlauf fehlt noch ein zweiter Eintrag.`)
+    if (last && goal) { const d = Math.round(Math.abs(last.kg - goal) * 10) / 10; out.push(d === 0 ? 'Dein Zielgewicht ist erreicht.' : `Bis zum Zielgewicht (${kg(goal)} kg): ${kg(d)} kg.`) }
+    const meals = (state.plan?.days ?? []).filter(d => d.date <= today).flatMap(d => d.meals), eaten = meals.filter(m => state.eaten[m.id]).length
+    if (meals.length) out.push(`Mahlzeiten bis heute: ${eaten} von ${meals.length} als gegessen markiert.`)
+    if (!last && !eaten) return { text: 'Noch gibt es zu wenig Daten für deinen Fortschritt. Trag dein Gewicht ein („Ich wiege 80 kg“) und markiere Mahlzeiten als gegessen, dann kann ich es dir sagen.', proposals: [] }
+    return { text: `Dein Fortschritt:\n${out.map(x => `• ${x}`).join('\n')}`, proposals: [] }
+  }
+  if (/^(?:was|welche[sn]? (?:rezepte?|gerichte?|essen))(?: (?:kann|konnen|konnte|soll))?(?: (?:ich|wir|man))?(?: (?:heute|jetzt|morgen))?(?: (?:kochen|machen|zubereiten))? (?:mit|aus) (?:dem|meinem|den) (?:(?:sachen|zutaten|lebensmitteln|vorraten) (?:aus|in|im) ?(?:dem |meinem )?)?kuhlschrank(?:inhalt)?(?: (?:kochen|machen|zubereiten))?$/.test(nfold(text).replace(/[?!.\s]+$/, ''))) {
+    if (!state.pantry.length) return { text: 'Dein Kühlschrank ist in der App noch leer. Trag unter „Kühlschrank“ ein, was du da hast, dann schlage ich dir passende Rezepte vor.', proposals: [] }
+    const ms = matchRecipes(state.recipes.filter(x => !recipeViolation(x, ctx.foods, state.prefs, ctx.oils)), ctx.foods, state.pantry).slice(0, 3)
+    if (!ms.length) return { text: 'Mit dem, was in deinem Kühlschrank steht, passt gerade kein Rezept zu deinen Einstellungen.', proposals: [] }
+    return { text: `Das passt zu deinem Kühlschrank:\n${ms.map(m => `• ${m.recipe.name}${m.missing.length ? ` (es fehlt: ${m.missing.slice(0, 4).map(x => ctx.foods.get(x.foodId)?.name ?? '?').join(', ')}${m.missing.length > 4 ? ' …' : ''})` : ' (alles da)'}`).join('\n')}\nAlle Vorschläge erfüllen deine Ausschluss- und Allergieregeln.`, proposals: [] }
+  }
+
   // 1) Ernährungsweise erklären
   const diet = allDiets().find(d => t.includes(d.label.toLowerCase()) || t.includes(String(d.id)) || (d.id === 'lowcarb' && /low.?carb/.test(t)) || (d.id === 'highprotein' && /high.?protein/.test(t)) || (d.id === 'keto' && /keto/.test(t)))
   if (diet && has(t, /erklär|was ist|regel|bedeutet|unterschied|darf|erlaubt/)) {
@@ -147,7 +167,7 @@ export function localAnswer(text: string, state: AppState, ctx: PlanContext, ana
   }
 
   // 3) Nährstofflücken
-  if (has(t, /nährstoff|naehrstoff|vitamin|mineral|lücke|luecke|mangel|versorg|ballaststoff/)) {
+  if (has(t, /nährstoff|naehrstoff|vitamin|mineral|lücke|luecke|mangel|versorg|ballaststoff|was fehlt( mir)?( noch)? (im|in meinem|meinem|am) (essens|ernährungs)?plan/)) {
     if (!state.plan) return { text: 'Es gibt noch keinen Plan, aus dem ich eine Nährstoffbilanz berechnen könnte.', proposals: [] }
     const rep = analyzeGaps(state.plan, ctx, state.profile, state.prefs)
     const low = rep.rows.filter(r => r.status === 'low' || r.status === 'borderline'), unk = rep.rows.filter(r => r.status === 'unknown')

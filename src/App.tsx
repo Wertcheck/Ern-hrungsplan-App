@@ -40,7 +40,7 @@ const readHash = () => (location.hash.replace('#/', '') || 'uebersicht')
 const split = (h: string): [string, string] => { const [a, b] = h.split('/'); return [a || 'uebersicht', b ?? ''] }
 
 export default function App() {
-  const { state, warnings, dismissWarnings } = useStore()
+  const { state, warnings, dismissWarnings, saveError } = useStore()
   const ai = useAi()
   const [hash, setPage] = useState(readHash())
   const [page, sub] = split(hash)
@@ -76,6 +76,7 @@ export default function App() {
             <button className="underline shrink-0" onClick={dismissWarnings}>OK</button>
           </div>
         )}
+        {saveError && page !== 'einstellungen' && <div role="alert" className="mb-4 rounded-2xl border border-danger/40 bg-danger/10 text-danger px-4 py-3 text-sm">Deine letzte Änderung konnte nicht dauerhaft gespeichert werden (Speicher voll oder blockiert). Bitte sichere deine Daten unter Einstellungen › Export.</div>}
         {body}
       </main>
       {ai.open && (

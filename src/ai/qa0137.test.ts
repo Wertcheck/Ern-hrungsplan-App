@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CASE_TODAY as T, baseState } from './local/cases'
 import { buildContext } from '../domain/planner'
-import { planInfo } from './local'
-import { parseCommands } from './nlu'
-import { forbiddenMentions } from './persona'
+import { HELP_TEXT, fallbackText, localAnswer, planInfo } from './local'
+import { followUp, parseCommands } from './nlu'
+import { forbiddenMentions, smallTalk, talkKind } from './persona'
 import { guardChatText, interpretLocal, isPureQuestion, trimCut } from './localModel/provider'
 import { __setPluginForTests, type LocalLlmPlugin } from './localModel/bridge'
 import { NativeLlmEngine, releaseHost, resetHostForTests } from './localModel/nativeEngine'
@@ -16,10 +17,12 @@ const info = (t: string) => planInfo(t, s0, cx, T)
 const plus = (n: number) => { const d = new Date(T + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 const de = (iso: string) => `${iso.slice(8)}.${iso.slice(5, 7)}.`
 const WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], wd = (iso: string) => WD[new Date(iso + 'T00:00:00Z').getUTCDay()]
-type R = { kind: string; question?: string; options?: { commands: { dates?: string[]; slot?: string }[] }[] }
+type R = { kind: string; question?: string; options?: { commands: { dates?: string[]; slot?: string }[] }[]; commands?: { type: string }[] }
 const cmd = (t: string) => parseCommands(t, { state: s0, today: T } as never) as unknown as R
 const prefs = (p: Partial<Preferences>): AppState => ({ ...s0, prefs: { ...s0.prefs, styles: [], restrictions: [], customExclusions: [], ...p } })
 const al = (a: string) => prefs({ restrictions: [{ allergen: a as never, severity: 'intolerance' as never }] })
+
+const SUGGESTIONS = [...readFileSync('src/ai/ChatPanel.tsx', 'utf8').matchAll(/icon: '\w+', text: '([^']+)'/g)].map(m => m[1])
 
 describe('H1 Antworten werden nicht zerstört', () => {
   const list = `Gerne! Hier sind ein paar gute Ideen.\n${['Quark mit Beeren und Nüssen', 'Haferflocken mit Banane und Zimt', 'Vollkornbrot mit Avocado und Tomate'].map(x => `* ${x}`).join('\n')}`
@@ -140,5 +143,59 @@ describe('Gegenprüfung 0.13.8: Rückschritte', () => {
   it('kurze Ausschlüsse in Zusammensetzungen; doppelte Verneinung', () => {
     expect(forbiddenMentions('Rotweinsauce', prefs({ customExclusions: ['Wein'] }))).toEqual(['Rotweinsauce'])
     expect(forbiddenMentions('Auf Nüsse verzichtest du besser nicht', al('nuesse'))).toEqual(['Nüsse'])
+  })
+  it('Abnahme 0.13.8: vorangestellter Nebensatz, „sondern“, Tageszeit bei „gegessen“', () => {
+    const hit = (t: string, slot: string, not: string) => { const x = JSON.stringify(cmd(t)); expect(x, t).toContain(meal(T, slot)); expect(x, t).not.toContain(meal(T, not)) }
+    hit('Zum Frühstück hatte ich viel, halbiere das Abendessen heute', 'abend', 'fruehstueck'); hit('Ich bin zum Mittagessen eingeladen lösche das Abendessen heute', 'abend', 'mittag')
+    expect(JSON.stringify(cmd('Lösche nicht das Frühstück, sondern das Mittagessen heute'))).not.toContain(meal(T, 'fruehstueck'))
+    expect(cmd('Ich habe heute Mittag das Frühstück gegessen')).toMatchObject({ commands: [{ type: 'set_eaten', slot: 'fruehstueck' }] }); expect(cmd('Ich habe heute Mittag gegessen')).toMatchObject({ commands: [{ slot: 'mittag' }] })
+  })
+  it('Hilfe-Varianten und Umlaut-Mehrzahl', () => {
+    for (const t of ['Kannst du mir helfen?', 'Hallo, was kannst du für mich tun?']) expect(talkKind(t), t).toBe('can')
+    expect(forbiddenMentions('Nüsse sind ein Genuss', prefs({ customExclusions: ['Nuss'] }))).toEqual(['Nüsse'])
+  })
+  it('Prüfung 0.13.9: gegessen + weiterer Befehl, „sondern“, offene Kalorien-Rückfrage', () => {
+    for (const [t, slot] of [['Ich habe das Frühstück gegessen und halbiere das Mittagessen', 'fruehstueck'], ['Ich habe gefrühstückt, halbiere das Mittagessen', 'fruehstueck'], ['Ich habe schon das Mittagessen gegessen bitte halbiere das Abendessen', 'mittag']]) expect(cmd(t).commands!.filter(c => c.type === 'set_eaten'), t).toEqual([expect.objectContaining({ slot, eaten: true })])
+    expect(cmd('Ich habe das Frühstück gegessen und halbiere das Mittagessen').commands!.map(c => c.type)).toEqual(['set_eaten', 'set_portion'])
+    expect(cmd('Ich habe nicht das Frühstück, sondern das Mittagessen gegessen').commands).toEqual([expect.objectContaining({ slot: 'fruehstueck', eaten: false }), expect.objectContaining({ slot: 'mittag', eaten: true })])
+    const p = { intent: 'calorie_value', scope: 'permanent' } as never, i = { state: s0, today: T } as never
+    expect(followUp(p, 'Setze Milch auf die Einkaufsliste', i)).toMatchObject({ commands: [{ type: 'update_shopping_list' }] }); expect(followUp(p, 'Rückgängig', i).kind).toBe('undo'); expect(followUp(p, '2300', i)).toMatchObject({ commands: [{ type: 'update_calorie_target', kcal: 2300 }] })
+    expect(followUp(p, 'Jeden Tag zum Frühstück 200 g Hackfleisch essen', i)).toMatchObject({ kind: 'clarify', options: [{}, {}] }); expect(followUp(p, 'weiß nicht', i)).toMatchObject({ kind: 'clarify', pending: p })
+  })
+  it('alle Beispielsätze, die der Berater selbst nennt, funktionieren ohne Gemma', () => {
+    const say = (t: string) => smallTalk(t, s0, cx, T)!.text
+    const ex = new Set([...`${say('Was kannst du für mich tun?')} ${say('Was kannst du für mich planen?')} ${HELP_TEXT} ${fallbackText()} „${SUGGESTIONS.join('“ „')}“`.matchAll(/„([^“]+)“/g)].map(m => m[1])); expect(ex.size).toBeGreaterThan(8)
+    for (const t of ex) { const r = cmd(t); expect(r.kind !== 'none' && !(r.kind === 'clarify' && !r.options?.length) || !localAnswer(t, s0, cx, null, 2000, T).fallback, `${t}: ${r.kind} ${r.question ?? ''}`).toBe(true) }
+  })
+  it('Kurzform, ausgelassene Teile, „nicht nur“', () => {
+    for (const t of ['Zum Frühstück täglich 2 Eier und 200 g Hackfleisch', 'Täglich zum Frühstück zwei Eier']) expect(cmd(t), t).toMatchObject({ kind: 'clarify', options: [{ commands: [{ type: 'set_slot_foods', slot: 'fruehstueck' }] }, {}] })
+    for (const t of ['Zum Frühstück täglich 2 Eier?', 'Zum Frühstück täglich 2 Eier waren zu viel']) expect(JSON.stringify(cmd(t)), t).not.toContain('set_slot_foods')
+    expect((cmd('Zum Frühstück täglich 2 Eier und halbiere das Abendessen') as unknown as { notes: string[] }).notes.join()).toMatch(/noch nicht ausgeführt/)
+    expect(cmd('Ich habe nicht nur das Frühstück, sondern auch das Mittagessen gegessen').commands).toEqual([expect.objectContaining({ slot: 'fruehstueck', eaten: true }), expect.objectContaining({ slot: 'mittag', eaten: true })])
+  })
+  it('Plan erstellen ohne Gemma', () => {
+    for (const [t, days] of [['Plane 7 Tage', 7], ['Erstelle mir einen Plan für 2 Wochen', 14], ['Mach mir bitte einen Wochenplan', 7], ['Plane die nächsten drei Tage', 3]] as const) expect(cmd(t).commands, t).toEqual([{ type: 'create_plan', days }])
+    const mon = [...Array(7)].map((_, i) => plus(i + 1)).find(d => wd(d) === 'Montag'); expect(cmd('Plane 7 Tage ab Montag').commands).toEqual([{ type: 'create_plan', days: 7, start_date: mon }])
+    expect(cmd('Erstelle einen Plan')).toMatchObject({ kind: 'clarify', options: [{}, {}] }); expect(cmd('Plane 90 Tage').question).toMatch(/höchstens 31/)
+    for (const t of ['Plane 7 Tage ohne Pilze', 'Plane heute neu', 'Plane 2 Eier zum Frühstück ein', 'Erstelle ein Rezept']) expect(JSON.stringify(cmd(t)), t).not.toContain('create_plan')
+  })
+  it('Fortschritt, Nährstoffe und Kühlschrank ohne Gemma, mit echten Daten', () => {
+    const a = (t: string, s: AppState) => localAnswer(t, s, cx, null, 2000, T).text
+    const s1 = { ...s0, weights: [{ date: plus(-10), kg: 84 }, { date: T, kg: 82.5 }], profile: { ...s0.profile, targetWeightKg: 80 }, eaten: { [meal(T, 'fruehstueck')]: true } } as AppState
+    const p = a('Wie läuft mein Fortschritt?', s1); expect(p).toContain('82,5 kg, −1,5 kg'); expect(p).toContain('2,5 kg'); expect(p).toMatch(/1 von \d+ als gegessen/)
+    expect(a('Wie läuft mein Fortschritt?', { ...s0, weights: [], eaten: {} })).toMatch(/zu wenig Daten/)
+    expect(a('Was fehlt im Plan?', s0)).toMatch(/Orientierung/)
+    expect(a('Was kochen mit dem Kühlschrank?', { ...s0, pantry: [] })).toMatch(/noch leer/)
+    const all = s0.foods.map(f => f.id); expect(a('Was kochen mit dem Kühlschrank?', { ...s0, pantry: all })).toMatch(/alles da/)
+  })
+  it('Plan erstellen: Zusätze nie still weglassen, kein Start in der Vergangenheit', () => {
+    for (const t of ['Plane 7 Tage ab heute ohne Nüsse', 'Plane 7 Tage ab heute ohne Milch', 'Plane 7 Tage ab Montag vegan', 'Plane 7 Tage ab 20.11. ohne Fisch', 'Erstelle einen Plan ab morgen ohne Eier', 'Plane 7 Tage ab morgen mit 2000 kcal', 'Plane 7 Tage ab Montag und Dienstag']) expect(JSON.stringify(cmd(t)), t).not.toContain('create_plan')
+    expect(cmd('Plane 7 Tage ab 1.11.')).toMatchObject({ kind: 'clarify', options: [] })
+    for (const [t, days, start_date] of [['Plane 7 Tage ab morgen', 7, plus(1)], ['Erstelle einen Plan ab morgen für 7 Tage', 7, plus(1)], ['Plane 7 Tage ab 20.11.', 7, '2026-11-20'], ['Plane 7 Tage ab 5. Dezember', 7, '2026-12-05'], ['Plane neun Tage ab übermorgen!', 9, plus(2)]] as const) expect(cmd(t).commands, t).toEqual([{ type: 'create_plan', days, start_date }])
+  })
+  it('freie Fragen zu Kühlschrank und Fortschritt gehen an die KI', () => {
+    const fb = (t: string) => !!localAnswer(t, s0, cx, null, 2000, T).fallback
+    for (const t of ['Wie lange hält gekochtes Ei im Kühlschrank?', 'Kann ich gekochten Reis im Kühlschrank aufbewahren?', 'Wie mache ich mehr Fortschritt beim Abnehmen?', 'Mein Mann macht keinen Fortschritt']) expect(fb(t), t).toBe(true)
+    for (const t of ['Was kann ich mit meinem Kühlschrank kochen?', 'Was kochen mit dem Kühlschrank?', 'Was kann ich heute aus dem Kühlschrank kochen', 'Zeig mir meinen Fortschritt', 'Wie ist mein Fortschritt?', 'Wie sieht mein Fortschritt aus?']) expect(fb(t), t).toBe(false)
   })
 })

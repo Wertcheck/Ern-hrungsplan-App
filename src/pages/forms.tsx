@@ -119,7 +119,7 @@ function DirectProfileForm({ onValidity }: { onValidity?: (valid: boolean) => vo
 }
 
 function EngineProfileForm() {
-  const { state, undoLast } = useStore()
+  const { state, undoLast, saveError } = useStore()
   const saved = state.profile, savedKey = JSON.stringify(saved)
   const [draft, setDraft] = useState<Profile>(saved)
   const [preview, setPreview] = useState<EngineCommand[] | null>(null)
@@ -143,7 +143,7 @@ function EngineProfileForm() {
       {applied && last && last.label === applied && (
         <Notice level="info">
           <div className="flex flex-wrap items-center gap-2">
-            <span>Übernommen: {applied}.</span>
+            <span>{saveError ? '⚠ Geändert, aber nicht dauerhaft gespeichert' : 'Übernommen'}: {applied}.</span>
             <Btn variant="ghost" className="!px-4 !py-1.5 !min-h-9 text-sm" onClick={() => { undoLast(); setApplied(null) }}>Rückgängig</Btn>
           </div>
         </Notice>
@@ -156,7 +156,7 @@ function EngineProfileForm() {
 
 /** Eigene Makroziele (Gramm pro Tag). Alle Änderungen laufen über `update_macros` der Action Engine (Plan ab heute neu, Undo). */
 function MacroGoalsCard() {
-  const { state, undoLast, target } = useStore()
+  const { state, undoLast, target, saveError } = useStore()
   const goals = state.profile.macroGoals, key = JSON.stringify(goals ?? null)
   const fromGoals = (): MacroDraft => ({ proteinG: goals?.proteinG, carbsG: goals?.carbsG, fatG: goals?.fatG })
   const [d, setD] = useState<MacroDraft>(fromGoals)
@@ -187,7 +187,7 @@ function MacroGoalsCard() {
         {cmds.length > 0 && <Btn variant="ghost" onClick={() => setD(fromGoals())}>Verwerfen</Btn>}
       </div>
       {applied && last && last.label === applied && (
-        <div className="mt-3"><Notice level="info"><div className="flex flex-wrap items-center gap-2"><span>Übernommen: {applied}.</span>
+        <div className="mt-3"><Notice level="info"><div className="flex flex-wrap items-center gap-2"><span>{saveError ? '⚠ Geändert, aber nicht dauerhaft gespeichert' : 'Übernommen'}: {applied}.</span>
           <Btn variant="ghost" className="!px-4 !py-1.5 !min-h-9 text-sm" onClick={() => { undoLast(); setApplied(null) }}>Rückgängig</Btn></div></Notice></div>
       )}
       {preview && <ActionPreviewSheet title="Makroziele prüfen" commands={preview} onClose={() => setPreview(null)} onApplied={setApplied} />}
