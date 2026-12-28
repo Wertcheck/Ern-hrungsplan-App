@@ -3,8 +3,14 @@
  * Der Host sorgt für „nie zwei Läufe gleichzeitig“, Zeitlimit, Abbruch und kontrollierte Wiederherstellung nach Fehlern.
  */
 import { LlmEngineHost, type ChatMessage, type ChatOptions, type ChatStats, type LlmEngine } from '../local/host'
-import { CONTEXT_TOKENS, activeFile, loadSettings } from './config'
+import { CONTEXT_TOKENS, activeFile, loadSettings, saveSettings } from './config'
 import { errorCode, plugin } from './bridge'
+
+async function loadNative(): Promise<void> {
+  const s = loadSettings()
+  const st = await plugin().load({ file: activeFile(), maxTokens: CONTEXT_TOKENS, idleSeconds: s.idleSeconds, ...(s.gpu ? { gpu: true } : {}) })
+  if (st?.gpuCrashed) saveSettings({ ...loadSettings(), gpu: false })   // nach einem Absturz dauerhaft zurück auf CPU
+}
 
 export class NativeLlmEngine implements LlmEngine {
   async chat(messages: ChatMessage[], opts: ChatOptions): Promise<{ text: string; stats: ChatStats }> {
@@ -22,7 +28,7 @@ export class NativeLlmEngine implements LlmEngine {
       } catch (e) {
         // Das Plugin gibt das Modell nach Inaktivität selbst frei → bei „not_loaded“ einmal nachladen und wiederholen
         if (errorCode(e) !== 'not_loaded') throw e
-        await plugin().load({ file: activeFile(), maxTokens: CONTEXT_TOKENS, idleSeconds: loadSettings().idleSeconds })
+        await loadNative()
         r = await gen()
       }
       return { text: r.text, stats: { ttftMs: null, totalMs: r.ms ?? Date.now() - t0, prefillTps: null, decodeTps: null, completionTokens: null } }
@@ -37,8 +43,7 @@ let host: LlmEngineHost | null = null
 /** Gemeinsamer Host (laden bei Bedarf). Das Plugin entlädt das Modell selbst nach Inaktivität; der Host lädt bei Bedarf neu. */
 export function getHost(): LlmEngineHost {
   host ??= new LlmEngineHost(async () => {
-    const s = loadSettings()
-    await plugin().load({ file: activeFile(), maxTokens: CONTEXT_TOKENS, idleSeconds: s.idleSeconds })
+    await loadNative()
     return new NativeLlmEngine()
   }, { timeoutMs: 100_000 })
   return host

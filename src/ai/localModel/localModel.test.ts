@@ -5,7 +5,7 @@ import { evaluateBatch } from '../engine'
 import { __setPluginForTests, type LocalLlmPlugin, type NativeStatus } from './bridge'
 import { MODEL, MIN_MODEL_BYTES, loadSettings, modelHealth, saveSettings } from './config'
 import { getHost, releaseHost, resetHostForTests } from './nativeEngine'
-import { LocalModelIntentProvider, localModelUnavailableReason, chatLocal, guardChatText, numbersGrounded, parseWithAmount, systemPrompt } from './provider'
+import { LocalModelIntentProvider, isPureQuestion, localModelUnavailableReason, chatLocal, guardChatText, numbersGrounded, parseWithAmount, systemPrompt } from './provider'
 
 const state = baseState()
 const st = (o: Partial<NativeStatus> = {}): NativeStatus => ({ supported: true, state: 'idle', loaded: false, modelPresent: true, modelBytes: 5e8, partialBytes: 0, freeDiskBytes: 1e10, availRamBytes: 4e9, totalRamBytes: 8e9, lowMemory: false, loadMs: null, lastError: null, ...o })
@@ -224,7 +224,7 @@ describe('Gerätebefund 0.13.1: Kontext zu klein, danach Dauersperre', () => {
   }
   it('Aktions-Prompt und Gespräch passen in den geladenen Kontext', async () => {
     const m = limited(['{"type":"none"}', 'Quark mit Beeren und Haferflocken passt gut.']); __setPluginForTests(m)
-    expect(await new LocalModelIntentProvider().interpret(req('Was ist ein gutes Frühstück nach dem Sport'))).toEqual({ kind: 'none' })
+    expect(await new LocalModelIntentProvider().interpret(req('Ich hätte gern etwas Leichtes'))).toEqual({ kind: 'none' })
     expect(await chatLocal([{ role: 'user', content: 'Was ist ein gutes Frühstück nach dem Sport' }])).toMatch(/Quark/)
   })
   it('auch mit vollem Verlauf (6 lange Nachrichten)', async () => {
@@ -248,5 +248,27 @@ describe('QA 0.13.4: Gemma-Vorschlag reicht nie weiter als der Satz', () => {
   it('nach Stopp: „busy“ wird abgewartet, kein Modellfehler', async () => {
     const m = mock([Object.assign(new Error('beschäftigt'), { code: 'busy' }), 'Gern.']); __setPluginForTests(m)
     expect(await chatLocal([{ role: 'user', content: 'Hi' }])).toBe('Gern.'); expect(m.calls.load).toBe(1)
+  })
+})
+
+describe('Gerätebefund 0.13.6: zu langsam, zu viel Speicher', () => {
+  it('Fragen: nur ein Modelllauf (Aktions-Prompt entfällt), Aufträge weiterhin mit Absichtserkennung', async () => {
+    const m = mock(['Quark mit Beeren passt gut.']); __setPluginForTests(m)
+    expect(await new LocalModelIntentProvider().interpret(req('Was ist ein gutes Frühstück nach dem Sport?'))).toEqual({ kind: 'none' }); expect(m.calls.generate).toBe(0)
+    await chatLocal([{ role: 'user', content: 'Was ist ein gutes Frühstück nach dem Sport?' }]); expect(m.calls.generate).toBe(1)
+    for (const q of ['Wie gesund ist Quark', 'Warum brauche ich Eiweiß', 'Sind Eier gesund']) expect(isPureQuestion(q), q).toBe(true)
+    for (const q of ['Kannst du das Frühstück tauschen?', 'Pack mir zwei Eier aufs Frühstück', 'Kann ich das Mittagessen tauschen', 'Welche Mahlzeit soll ich streichen']) expect(isPureQuestion(q), q).toBe(false)
+  })
+  it('GPU nur auf Wunsch; nach Absturz automatisch zurück auf CPU', async () => {
+    const m = mock(['a', 'b']); const seen: unknown[] = [], load = m.load; let crashed = false
+    m.load = async o => { seen.push(o.gpu); return { ...(await load(o)), gpuCrashed: crashed } }
+    __setPluginForTests(m); await chatLocal([{ role: 'user', content: 'Hi' }]); expect(seen).toEqual([undefined])
+    saveSettings({ ...loadSettings(), gpu: true }); await releaseHost(); crashed = true
+    await chatLocal([{ role: 'user', content: 'Hi' }]); expect(seen).toEqual([undefined, true])
+    expect(loadSettings().gpu ?? false).toBe(false)
+  })
+  it('abgeschnittener letzter Satz wird entfernt', async () => {
+    __setPluginForTests(mock([`${'Quark mit Beeren schmeckt gut und ist schnell gemacht. '.repeat(4)}Dazu passt noch etwas`]))
+    expect(await chatLocal([{ role: 'user', content: 'Hi' }])).toMatch(/gemacht\.$/)
   })
 })

@@ -11,14 +11,14 @@ const slotList = (labels: string[]) => [...new Set(labels)].map(l => { const n =
 export const PERSONA_NAME = 'dein persönlicher digitaler Ernährungsberater von James Nutrition'
 
 /** Verhaltensregeln für Sprachmodelle (kurz halten: kleiner Kontext). */
-export const PERSONA_PROMPT = `Du bist der persönliche digitale Ernährungsberater in der App James Nutrition: freundlich, natürlich, motivierend und kompetent. Sprich Deutsch, duze den Nutzer, antworte kurz (höchstens 4 Sätze) und konkret, stelle bei Unklarheit eine Rückfrage. Keine Diagnosen, keine Therapie, keine Gesundheitsversprechen; bei Beschwerden verweise auf Ärztin/Arzt.`
+export const PERSONA_PROMPT = `Du bist der persönliche digitale Ernährungsberater in der App James Nutrition: freundlich, natürlich, motivierend und kompetent. Sprich Deutsch, duze den Nutzer, antworte kurz (höchstens 3 Sätze) und konkret, stelle bei Unklarheit eine Rückfrage. Keine Diagnosen, keine Therapie, keine Gesundheitsversprechen; bei Beschwerden verweise auf Ärztin/Arzt.`
 
 /** Fakten für das lokale Modell (bleiben auf dem Gerät, ohne Zahlen): heutige Mahlzeiten, Ernährungsweise, Vorlieben, Ausschlüsse. */
 export function modelFacts(state: AppState, ctx: PlanContext, today: string): string {
   const clean = (n: string) => n.replace(/^[^:]{3,14}: /, '').replace(/\d+(?:[.,]\d+)?\s*(?:×|%|(?:x|g|ml|l)(?![a-zäöü]))?/gi, '').replace(/\s+/g, ' ').trim().slice(0, 40)
   const foods = (ids: string[], n: number) => ids.map(i => ctx.foods.get(i)?.name).filter(Boolean).slice(0, n).join(', ')
   const day = state.plan?.days.find(d => d.date === today), p = state.prefs, out: string[] = []
-  if (day) out.push(`Heute im Plan: ${day.meals.map(m => `${SLOT_LABEL[m.slot]} ${clean(ctx.recipes.get(m.recipeId)?.name ?? '?')}`).join('; ')}.`)
+  if (day) out.push(`Heute im Plan: ${day.meals.map(m => `${SLOT_LABEL[m.slot]} = ${clean(ctx.recipes.get(m.recipeId)?.name ?? '?')}`).join('; ')}.`)
   if (p.styles.length) out.push(`Ernährungsweise: ${p.styles.map(x => STYLE_LABEL[x]).join(', ')}.`)
   const goal = { reduzieren: 'abnehmen', halten: 'Gewicht halten', aufbauen: 'Muskeln aufbauen', ausgewogen: 'ausgewogen essen' }[state.profile.goal]; if (goal) out.push(`Ziel: ${goal}.`)
   const fav = foods([...p.favoriteFoods, ...p.preferredFoods], 5); if (fav) out.push(`Mag: ${fav}.`)

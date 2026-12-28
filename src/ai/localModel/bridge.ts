@@ -11,6 +11,8 @@ export interface NativeStatus {
   modelPresent: boolean; modelBytes: number; partialBytes: number
   freeDiskBytes: number; availRamBytes: number; totalRamBytes: number; lowMemory: boolean
   loadMs: number | null; lastError: string | null
+  /** Tatsächlich genutztes Rechenwerk; gpuCrashed: letzter GPU-Vorgang endete mit Absturz → CPU verwendet */
+  backend?: string | null; gpuCrashed?: boolean
 }
 export interface LocalLlmPlugin {
   status(o: { file?: string }): Promise<NativeStatus>

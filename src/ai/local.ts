@@ -28,12 +28,12 @@ export function fallbackText(mode?: { kind: 'local' | 'cloud' | 'error'; reason:
 const DAYW = 'heute|morgen|ubermorgen|gestern|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag'
 const SLOTW = 'fruhstuck|mittags?|mittagessen|abends?|abendessen|snacks?|zwischenmahlzeit(?:en)?'
 /** Nur Sätze, die ausschließlich aus diesen Wörtern bestehen, sind reine Plan-Fragen – jedes andere Wort (Befehl, Zusatzwunsch, Kühlschrank …) gehört Regeln oder Sprachmodell. */
-const PLAN_WORD = new RegExp(`^(?:was|welche|welches|mahlzeit|mahlzeiten|gericht|gerichte|gibt|gibts|es|esse|ich|steht|stehen|koche|kommt|ist|sind|geplant|habe|denn|eigentlich|bitte|am|an|zum|zu|zur|im|in|auf|dem|den|der|das|meinem|mein|plan|essensplan|essen|und|als|beim|fur|${DAYW}|${SLOTW}|januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember|\\d{1,2}\\.(?:\\d{1,2}\\.?)?)$`)
+const PLAN_WORD = new RegExp(`^(?:wie|sieht|aus|zeig|zeige|mir|bitte|heutiges|meine|die|was|welche|welches|mahlzeit|mahlzeiten|gericht|gerichte|gibt|gibts|es|esse|ich|steht|stehen|koche|kommt|ist|sind|geplant|habe|denn|eigentlich|bitte|am|an|zum|zu|zur|im|in|auf|dem|den|der|das|meinem|mein|plan|essensplan|essen|und|als|beim|fur|${DAYW}|${SLOTW}|januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember|\\d{1,2}\\.(?:\\d{1,2}\\.?)?)$`)
 /** Kurze Rückfragen im Gespräch: „Was gibt es noch?“, „Und morgen?“, „Und zum Abendessen?“ */
 const MORE_Q = /^(und )?(was (gibt es|gibts|esse ich|steht|kommt|habe ich)( (heute|morgen|da|denn|sonst))* (noch|danach|sonst|sonst noch)( (heute|morgen|zu essen|auf dem plan|im plan))*|was (noch|sonst|danach)|sonst noch( was| etwas)?)$/
 const AND_Q = new RegExp(`^und (?:was (?:gibt es |esse ich )?)?(?:(?:zum|zu|am|als|beim) )?(?:${DAYW}|${SLOTW}|\\d{1,2}\\.\\d{1,2}\\.?)(?: (?:zum |am )?(?:${DAYW}|${SLOTW}))?$`)
 const slotsIn = (f: string): MealSlot[] => ([[/fruhstuck/, 'fruehstueck'], [/mittag/, 'mittag'], [/abend/, 'abend'], [/snack|zwischenmahlzeit/, 'snack']] as [RegExp, MealSlot][]).filter(([rx]) => rx.test(f)).map(([, x]) => x)
-const isPlanQ = (f: string) => /^(was|welche|welches)\b/.test(f) && f.split(' ').every(w => PLAN_WORD.test(w)) && /\b(gibt|gibts|esse|steht|stehen|koche|kommt|ist|sind|habe)\b/.test(f)
+const isPlanQ = (f: string) => /^(was|welche|welches|wie sieht|zeige?)\b/.test(f) && f.split(' ').every(w => PLAN_WORD.test(w)) && /\b(sieht|zeige?|gibt|gibts|esse|steht|stehen|koche|kommt|ist|sind|habe)\b/.test(f)
   && (slotsIn(f).length > 0 || new RegExp(`\\b(?:${DAYW}|plan|essensplan|essen|geplant)\\b|\\d\\.`).test(f))
 /** Satzzeichen weg, Punkte in Datumsangaben („20.11.“) bleiben. */
 const plainQ = (t: string) => nfold(t).replace(/[?!,;]+/g, ' ').replace(/(?<!\d)\.+/g, ' ').replace(/\bheute (morgen|fruh)\b/g, 'heute').replace(/\s+/g, ' ').trim()

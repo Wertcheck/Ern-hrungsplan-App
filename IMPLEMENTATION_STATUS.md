@@ -134,3 +134,9 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Mittel (behoben):** mehrere Tage → Rückfrage statt Kürzung; Meinungsfragen ändern nichts; Zeitraum einer Serie wählt immer der Nutzer, nicht Gemma; Stopp während „busy“ startet nichts mehr; Ausschlüsse stehen in den Modell-Fakten vorn.
 - **Bekannt offen:** Mengen in ml („250 ml Milch“) werden nicht erkannt; Allergie-Hinweis bleibt eine Näherung.
 - **Ausgeführt:** tsc ohne Fehler, Vitest 738/738 (51 neue Tests in `src/ai/qa0135.test.ts`), E2E app 88, actions 15, advisor 11, ai 25, APK (versionCode 32). Die Korrekturen sind durch Tests geprüft, nicht durch einen weiteren QA-Lauf.
+
+## 0.13.7-test – Tempo und Speicher der lokalen KI
+- **Gerätebefund (S23, 15:50):** Gemma antwortet frei, aber ca. 10 s; Start erst nach Schließen anderer Apps (1244 MB frei, 1257 MB verlangt); auf „Wie sieht mein Mittagessen heute aus“ wurde der Snack fälschlich dem Mittagessen zugeordnet.
+- **Geändert:** Wissensfragen lösen nur noch einen Modelllauf aus (vorher zusätzlich der lange Aktions-Prompt); Antworten kürzer (130 statt 220 Token); solche Plan-Fragen beantwortet die App ohne Modell; Speicherreserve 300 statt 700 MB plus Android-Warnzustand; GPU-Betrieb als Test-Schalter (Einstellungen › Lokale KI, Standard aus) mit Rückfall auf CPU nach Absturz; Antwortzeit steht unter jeder Gemma-Antwort.
+- **Nicht belegt:** tatsächlicher Tempogewinn, GPU-Betrieb und Verhalten bei knappem Speicher auf dem S23.
+- **Ausgeführt:** tsc ohne Fehler, Vitest 742/742, JVM-Tests grün, E2E app 88, actions 15, advisor 11, ai 25, APK (versionCode 33). Kein weiterer unabhängiger QA-Lauf.

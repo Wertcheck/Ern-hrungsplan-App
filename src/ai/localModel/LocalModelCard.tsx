@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Btn, Card, Field, InfoTip, Notice, inputCls } from '../../ui/kit'
-import { MODEL, activeFile, fileNameForUrl, loadSettings, saveSettings, type LocalModelSettings } from './config'
+import { MODEL, activeFile, fileNameForUrl, loadSettings, saveSettings, subscribeSettings, type LocalModelSettings } from './config'
 import { errorCode, errorText, isLocalModelSupported, plugin, type NativeStatus } from './bridge'
 import { getHost, releaseHost } from './nativeEngine'
 import { clearLocalRuntimeError } from './provider'
@@ -30,6 +30,7 @@ export function LocalModelCard() {
     return () => { alive.current = false; window.clearInterval(iv); void h.then(x => x.remove()); void u.then(x => x.remove()) }
   }, [supported, refresh])
 
+  useEffect(() => subscribeSettings(() => setS(loadSettings())), [])
   const set = (patch: Partial<LocalModelSettings>) => { const n = { ...s, ...patch }; setS(n); saveSettings(n) }
   const run = async (f: () => Promise<unknown>, ok?: string) => {
     setBusy(true); setMsg(null)
@@ -72,6 +73,7 @@ export function LocalModelCard() {
         <dt className="text-muted">Freier Speicher</dt><dd>{st ? mb(st.freeDiskBytes) : '–'}</dd>
         <dt className="text-muted">Arbeitsspeicher frei</dt><dd>{st ? `${mb(st.availRamBytes)} von ${mb(st.totalRamBytes)}` : '–'}</dd>
         {st?.loadMs != null && st.loaded && <><dt className="text-muted">Ladezeit</dt><dd>{(st.loadMs / 1000).toFixed(1).replace('.', ',')} s</dd></>}
+        {st?.loaded && st.backend && <><dt className="text-muted">Rechenwerk</dt><dd>{st.backend}</dd></>}
       </dl>
       {(downloading || prog) && (
         <div className="mb-3" aria-live="polite">
@@ -87,6 +89,11 @@ export function LocalModelCard() {
         <input type="checkbox" className="h-5 w-5 accent-[#35e07a]" checked={s.enabled && present} disabled={!present} onChange={e => set({ enabled: e.target.checked })} />
         Lokale KI im Berater verwenden
       </label>
+      <label className="flex items-center gap-2 min-h-11 font-medium">
+        <input type="checkbox" className="h-5 w-5 accent-[#35e07a]" checked={!!s.gpu} disabled={!present || busy} onChange={e => { set({ gpu: e.target.checked }); void run(() => releaseHost(), e.target.checked ? 'GPU wird ab der nächsten Frage verwendet. Der erste Start dauert länger.' : 'CPU wird ab der nächsten Frage verwendet.') }} />
+        GPU verwenden (Test)
+      </label>
+      <p className="text-xs text-muted mb-2">{st?.gpuCrashed ? 'Die GPU hat zuletzt nicht funktioniert, deshalb rechnet wieder die CPU.' : 'Kann Antworten beschleunigen. Stürzt die App dabei ab, wechselt sie automatisch zurück zur CPU.'}</p>
       {!present && <p className="text-xs text-muted mb-2">Erst nach dem Download aktivierbar.</p>}
 
       <div className="flex flex-wrap gap-2 mt-2">

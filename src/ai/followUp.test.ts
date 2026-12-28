@@ -20,6 +20,11 @@ describe('Gerätebefund 0.13.4: „Was gibt es noch“', () => {
     const r = info(chat(s0, 'Was gibt es zum Frühstück'), 'Und morgen?')!; expect(r).toMatch(/^Morgen steht/); expect(r.match(/•/g)).toHaveLength(1); expect(r).toMatch(/• Frühstück/)
     expect(info(chat(s0, 'Was gibt es zum Frühstück'), 'Und zum Abendessen?')).toMatch(/• Abendessen/)
   })
+  it('Gerätesatz „Wie sieht mein Mittagessen heute aus“: nur das Mittagessen, ohne Sprachmodell', () => {
+    for (const t of ['Wie sieht mein Mittagessen heute aus', 'Zeig mir bitte mein Mittagessen', 'Wie sieht mein Plan heute aus?']) expect(info(s0, t), t).toMatch(/• Mittagessen/)
+    expect(info(s0, 'Wie sieht mein Mittagessen heute aus')!.match(/•/g)).toHaveLength(1)
+    expect(info(s0, 'Wie sieht ein gesundes Mittagessen aus')).toBeNull()
+  })
   it('ohne Bezug keine falsche Deutung; Befehle bleiben Befehle', () => {
     expect(info(chat(s0, 'Danke'), 'Und morgen?')).toBeNull()
     for (const t of ['Tausche das Frühstück heute', 'Trage zum Frühstück zwei Eier ein', 'Was ist ein gutes Frühstück nach dem Sport', 'Hallo']) expect(info(s0, t), t).toBeNull()
@@ -28,7 +33,7 @@ describe('Gerätebefund 0.13.4: „Was gibt es noch“', () => {
     const id = day.meals.find(m => m.slot === 'fruehstueck')!.recipeId
     const s = { ...s0, recipes: s0.recipes.map(r => r.id === id ? { ...r, name: 'Frühstück: 2× Hühnerei 110 g' } : r) }
     expect(info(s, 'Was gibt es zum Frühstück')).toMatch(/• Frühstück: 2× Hühnerei 110 g \(/)
-    expect(modelFacts(s, buildContext(s.foods, s.recipes, s.prefs), T)).toMatch(/Frühstück Hühnerei/)
+    expect(modelFacts(s, buildContext(s.foods, s.recipes, s.prefs), T)).toMatch(/Frühstück = Hühnerei/)
   })
 })
 describe('Gemma-Antwort: nur Zahlen entfernen, Text behalten', () => {

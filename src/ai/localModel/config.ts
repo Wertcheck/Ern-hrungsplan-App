@@ -26,7 +26,7 @@ export function modelHealth(st: { modelPresent: boolean; modelBytes: number; par
   return st.modelBytes < MIN_MODEL_BYTES ? 'suspect' : 'ok'
 }
 
-export interface LocalModelSettings { enabled: boolean; idleSeconds: number; url: string; /** lokaler Dateiname (Endung .litertlm/.task entscheidet über das Format der Runtime) */ file: string }
+export interface LocalModelSettings { enabled: boolean; idleSeconds: number; url: string; /** lokaler Dateiname (Endung .litertlm/.task entscheidet über das Format der Runtime) */ file: string; /** GPU statt CPU (Test, standardmäßig aus) */ gpu?: boolean }
 
 /** Dateiname aus der URL (nur .litertlm/.task, sicherer Zeichensatz); sonst Standardname. Die Endung muss erhalten bleiben. */
 export function fileNameForUrl(url: string): string {
@@ -45,6 +45,7 @@ export function loadSettings(): LocalModelSettings {
     const o = JSON.parse(raw) as Partial<LocalModelSettings>
     return {
       enabled: o.enabled === true,
+      ...(o.gpu === true ? { gpu: true } : {}),
       idleSeconds: Number.isFinite(o.idleSeconds) ? Math.min(3600, Math.max(30, Math.round(o.idleSeconds as number))) : DEFAULTS.idleSeconds,
       url: typeof o.url === 'string' && o.url.startsWith('https://') ? o.url : DEFAULTS.url,
       file: typeof o.file === 'string' && /^[A-Za-z0-9._-]{3,120}\.(litertlm|task)$/.test(o.file) && !o.file.includes('..') ? o.file : DEFAULTS.file,

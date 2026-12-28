@@ -165,10 +165,11 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
       if (prior.length && prior[prior.length - 1].role === 'user' && prior[prior.length - 1].content === text) prior.pop()
       const alt: { role: 'user' | 'assistant'; content: string }[] = []
       for (const m of [...prior.slice(-6), { role: 'user' as const, content: text }]) { if (alt.length && alt[alt.length - 1].role === m.role) alt[alt.length - 1] = { role: m.role, content: m.content }; else alt.push({ role: m.role, content: m.content }) }
+      const t0 = Date.now()
       const reply = await chatLocal(alt[0]?.role === 'assistant' ? alt.slice(1) : alt, ctl.signal, modelFacts(st, c, todayISO()))
       if (!reply.trim() || ctl.signal.aborted) return ctl.signal.aborted
       const bad = forbiddenMentions(reply, st)
-      commit({ id: uid(), role: 'assistant', content: reply + (bad.length ? `\n\nAchtung: „${bad.join('“, „')}“ passt nicht zu deinen Angaben im Profil – bitte weglassen oder ersetzen.` : ''), ts: new Date().toISOString(), provider: 'local', model: 'Gemma 3 1B (lokal auf dem Gerät)' })
+      commit({ id: uid(), role: 'assistant', content: reply + (bad.length ? `\n\nAchtung: „${bad.join('“, „')}“ passt nicht zu deinen Angaben im Profil – bitte weglassen oder ersetzen.` : ''), ts: new Date().toISOString(), provider: 'local', model: `Gemma 3 1B (lokal auf dem Gerät) · ${((Date.now() - t0) / 1000).toFixed(1).replace('.', ',')} s` })
       return true
     } catch (e) {
       if (ctl.signal.aborted) return true

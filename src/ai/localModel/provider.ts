@@ -101,6 +101,13 @@ export async function interpretLocal(text: string, state: AppState, today: strin
   return { kind: 'none' }
 }
 
+/** Reine Wissens-/Auskunftsfrage ohne Auftrag: Der lange Aktions-Prompt (größter Teil der Wartezeit) wird übersprungen, es folgt direkt die Antwort. */
+export function isPureQuestion(text: string): boolean {
+  const t = fold(text)
+  return /^(was|wie|warum|wieso|weshalb|wann|wo|woher|welche\w*|ist|sind|hat|haben|gibt es|macht|hilft|enthalt|darf ich|kann ich|soll ich|sollte ich)\b/.test(t)
+    && !/\b(trag\w*|eintragen|setz\w*|tausch\w*|ersetz\w*|loesch\w*|losch\w*|entfern\w*|streich\w*|ander\w*|plan(e|en)|erstell\w*|erhoh\w*|senk\w*|reduzier\w*|hinzu\w*|pack\w*|mach mir|gib mir)\b/.test(t)
+}
+
 export class LocalModelIntentProvider implements IntentProvider {
   readonly id = LOCAL_PROVIDER_ID
   readonly kind = 'local-model' as const
@@ -109,7 +116,7 @@ export class LocalModelIntentProvider implements IntentProvider {
     if (!isLocalModelSupported() || !loadSettings().enabled) return false
     try { return modelHealth(await plugin().status({ file: activeFile() })) === 'ok' } catch { return false }
   }
-  interpret(req: IntentRequest): Promise<IntentResult> { return interpretLocal(req.text, req.state, req.today, req.signal) }
+  async interpret(req: IntentRequest): Promise<IntentResult> { if (isPureQuestion(req.text)) return { kind: 'none' }; return interpretLocal(req.text, req.state, req.today, req.signal) }
 }
 
 // ---------------------------------------------------------------- Gespräch
@@ -175,7 +182,7 @@ export async function localModelReady(): Promise<boolean> { return new LocalMode
 export async function chatLocal(history: { role: 'user' | 'assistant'; content: string }[], signal?: AbortSignal, facts = ''): Promise<string> {
   try { await ensureLoaded() } catch (e) { noteLocalRuntimeError(e); throw e }
   const msgs: ChatMessage[] = [{ role: 'system', content: facts ? `${CHAT_SYSTEM}\nÜber den Nutzer (nur bei Bedarf nutzen): ${facts}` : CHAT_SYSTEM }, ...history.slice(-6).map((m, i, a) => ({ role: m.role, content: m.content.slice(0, i === a.length - 1 ? 600 : 400) }))]
-  try { const r = guardChatText((await getHost().run(msgs, { maxTokens: 220, signal })).text).text; clearLocalRuntimeError(); return r }
+  try { const r = guardChatText((await getHost().run(msgs, { maxTokens: 130, signal })).text.replace(/^(.*[.!?])(?![.!?])[^.!?]*$/s, (x, full: string) => x.length > 200 ? full : x)).text; clearLocalRuntimeError(); return r }
   catch (e) { if (!(e instanceof HostError && e.code === 'aborted')) noteLocalRuntimeError(e); throw new Error(e instanceof HostError ? (e.causeText && !e.message.includes(e.causeText) ? `${e.message} (${e.causeText})` : e.message) : errorText(e)) }
 }
 export { errorCode }
