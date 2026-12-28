@@ -96,3 +96,16 @@ export const kcalTarget = (p: Profile): number => (p.kcalMode === 'manual' ? p.k
 export function scaleIngredients(ings: Ingredient[], factor: number): Ingredient[] {
   return ings.map(i => ({ ...i, grams: i.grams * factor }))
 }
+
+/** Näherungswerte g je ml. Nur für Flüssigkeiten; sonst `null` (dann nach Gramm fragen statt raten). */
+export function gramsPerMl(f: Pick<Food, 'name' | 'category' | 'group'>): number | null {
+  const words = f.name.toLowerCase().split(/[^a-zäöüß]+/), w = words[0] ?? ''
+  if (/pulver|granulat|geröstet|gemahlen|trocken/.test(f.name.toLowerCase())) return null
+  if (f.group === 'oel_fett') return /öl$/.test(w) ? 0.92 : null
+  if (/honig$/.test(w)) return 1.4
+  if (/sirup$/.test(w)) return 1.32
+  if (/^(wasser|kaffee)$|tee$/.test(w) || words.includes('tee')) return 1
+  if (/(milch|drink|kefir|molke|joghurt|saft|passata|sauce)$/.test(w)) return 1.03
+  if (/(sahne|brühe|essig)$/.test(w)) return 1
+  return f.category === 'getraenke' ? 1 : null
+}

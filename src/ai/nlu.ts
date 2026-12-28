@@ -9,7 +9,7 @@ import { SLOT_LABEL, STYLE_LABEL } from '../domain/types'
 import { alternativesFor, buildContext, targetFor } from '../domain/planner'
 import { kcalTarget, mealMacros } from '../domain/nutrition'
 import { findFood } from './actions'
-import { ensureFoodInSlot, setSlotFoods } from './local/llmAction'   // zirkulär, aber nur zur Laufzeit in Funktionen genutzt
+import { ensureFoodInSlot, foodFamily, foodFor, setSlotFoods } from './local/llmAction'   // zirkulär, aber nur zur Laufzeit in Funktionen genutzt
 
 export type Command = Record<string, unknown> & { type: string }
 export interface Option { label: string; commands: Command[] }
@@ -23,6 +23,16 @@ export type NluResult =
 
 // ---------------------------------------------------------------- Normalisierung
 export const fold = (s: string) => s.toLowerCase().replace(/ß/g, 'ss').replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/[„“"'’`]/g, '').replace(/\s+/g, ' ').trim()
+
+/** Mengen vereinheitlichen: „1.5 Bananen“ → „1,5“, „1.500 g“ → „1500“, „anderthalb“, „½“, „einen halben Liter“. Datumsangaben („1.5.“, „am 20.11 zum …“) bleiben. */
+export const normAmounts = (s: string): string => s
+  .replace(/(\d)\s?½/g, '$1,5').replace(/½/g, '0,5').replace(/¼/g, '0,25').replace(/¾/g, '0,75')
+  .replace(/\b(\d{1,3})\.(\d{3})(?![\d.,])/g, '$1$2')
+  // Punkt als Komma nur vor einer Einheit oder einem zählbaren Lebensmittel mit üblicher Bruchzahl; „20.11 Frühstück“ ist ein Datum
+  .replace(/(?<!\b(?:am|vom|ab|den|dem|bis|zum|seit)\s)(?<![\d.,])(\d{1,3})\.(\d{1,2})(?=\s?(?:kg|kilo\w*|g|gramm|ml|milliliter|cl|l|liter)(?![a-zäöüß]))/gi, '$1,$2')
+  .replace(/(?<!\b(?:am|vom|ab|den|dem|bis|zum|seit)\s)(?<![\d.,])(\d{1,2})\.(5|25|50|75)(?=\s(?:ei(?:er\w*)?\b|banane|[aä]pfel|birne|kiwi|tomate|karotte|m[oö]hre|gurke|paprika|avocado|zwiebel|kartoffel|zitrone|orange|mango|br[oö]tchen|brot|scheibe|portion|st[uü]ck))/gi, '$1,$2')
+  .replace(/\b(?:anderthalb|eineinhalb)\b/gi, '1,5').replace(/\bzweieinhalb\b/gi, '2,5').replace(/\bdreieinhalb\b/gi, '3,5')
+  .replace(/\b(?:(?:ein|eine|einen)\s+)?halbe[nrs]?(?=\s+[a-zäöü])/gi, '0,5').replace(/\b(?:(?:ein|einen)\s+)?viertel\s?(?=liter)/gi, '0,25 ')
 
 const ONES: Record<string, number> = { null: 0, ein: 1, eins: 1, eine: 1, einen: 1, einem: 1, einer: 1, zwei: 2, drei: 3, vier: 4, funf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwolf: 12, dreizehn: 13, vierzehn: 14, funfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19 }
 const TENS: Record<string, number> = { zwanzig: 20, dreissig: 30, vierzig: 40, funfzig: 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90 }
@@ -119,9 +129,9 @@ const DAY_RX = /\b(heute|morgen|ubermorgen|gestern|montag|dienstag|mittwoch|donn
  */
 export function slotIntentScope(raw: string, today: string): { negated: boolean; onlyDate?: string; several?: 'tage' | 'mahlzeiten' } {
   const WD = 'montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag'
-  const t = fold(raw).replace(/\bheute (morgen|fruh)\b/g, 'heute').replace(new RegExp(`\\b(${WD}) (morgen|fruh)\\b`, 'g'), '$1')
+  const t = fold(normAmounts(raw)).replace(/\bheute (morgen|fruh)\b/g, 'heute').replace(new RegExp(`\\b(${WD}) (morgen|fruh)\\b`, 'g'), '$1')
     .replace(new RegExp(`\\b(heute|morgen|ubermorgen|${WD}) (vormittag|nachmittag|mittag|abend)\\b(?! und| oder|,)`, 'g'), '$1').replace(/\b(vor|nach)mittags?\b/g, ' ')
-    .replace(/\b\d+[.,]\d+ ?(kg|g|gramm|kilo|l|liter|ml|eier\w*|stuck|scheiben?|portion\w*)\b/g, ' ').replace(/\b(\d+|ein|eine|zwei|drei|vier|funf) bis (\d+|zwei|drei|vier|funf|sechs)\b(?!\.)/g, ' ')
+    .replace(/\b\d+,\d+\b/g, ' ').replace(/\b\d+[.,]\d+ ?(kg|g|gramm|kilo|l|liter|ml|eier\w*|stuck|scheiben?|portion\w*)\b/g, ' ').replace(/\b(\d+|ein|eine|zwei|drei|vier|funf) bis (\d+|zwei|drei|vier|funf|sechs)\b(?!\.)/g, ' ')
   const negated = /\b(nicht|kein|keine|keinen|keiner|nie|niemals)\b/.test(t.replace(/\bnicht (mehr|weniger) als\b/g, ' '))
   const strong = STRONG_RECUR.test(t) && !/\bnur (?:fur )?(heute|morgen|ubermorgen|am \w+tag)\b/.test(t)
   const rest = t.replace(new RegExp(STRONG_RECUR.source, 'g'), ' ')
@@ -200,7 +210,8 @@ export const PLAN_WISH_TEXT = 'Zusätzliche Wünsche kann ich nicht im selben Sa
 const PLAN_CMDS = new Set(['create_plan', 'regenerate_plan'])
 const GREETING = /^(?:(?:hallo|hi|hey|moin|servus|guten (?:morgen|tag|abend)|danke|bitte|james|ok|okay|ja|super|gut)\s*)+$/
 
-export function parseCommands(raw: string, input: NluInput): NluResult {
+export function parseCommands(input0: string, input: NluInput): NluResult {
+  const raw = normAmounts(input0)
   const whole = fold(raw)
   if (/(mach|mache|nimm|nehme)?.{0,25}(ruckgangig|zuruck(nehmen|setzen)|undo)|\bnimm das zuruck\b|\bzuruck\b.{0,10}\bbitte\b/.test(whole) && !/zuruck(setzen)? .*(makro|ziel)/.test(whole)) return { kind: 'undo' }
   const commands: Command[] = [], notes: string[] = []
@@ -252,7 +263,8 @@ function foodAddClause(c: string, nums: Num[]): NluResult {
 
 function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): NluResult {
   void SLOT_LABEL
-  const nums = findNumbers(c)
+  // Jahreszahl eines Datums („20.11.2026“) ist kein Kalorienwert
+  const nums = findNumbers(c.replace(/\b\d{1,2}\. ?(?:\d{1,2}\.|januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember) ?20[2-9]\d\b(?! ?(?:kcal|kalorien|g|gramm|ml)\b)/g, x => ' '.repeat(x.length)))
   const when = parseWhen(c, today)
   const none: NluResult = { kind: 'none' }
   const rawHas = (rx: RegExp) => rx.test(c)
@@ -355,8 +367,32 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
     }
   }
   if (/(erstelle|berechne|generiere|plane)/.test(c) && /neu/.test(c) && /(plan|tag|woche|monat)/.test(c)) {
-    const scope = /monat/.test(c) ? 'month' : /woche/.test(c) ? 'week' : 'day'
-    return { kind: 'commands', commands: [{ type: 'regenerate_plan', scope, ...(scope === 'day' && when.kind === 'date' ? { date: when.date } : {}) }], notes: [] }
+    const no = (question: string): NluResult => ({ kind: 'clarify', question, options: [], notes: [] })
+    const cnt = c.match(/\b(\d{1,2}|ein|eine|einen|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|elf|zwolf|vierzehn) (tage?n?|wochen?|monate?)\b/)
+    const nextWeek = !cnt && /\b(nachste|nachsten|kommende|kommenden) woche\b/.test(c)
+    const named = new Set((c.match(DAY_RX) ?? []).map(x => x.trim()))
+    if (named.size > 1) return no('Das sind mehrere einzelne Tage. Nenne mir bitte einen Tag nach dem anderen oder einen Zeitraum, z. B. „Berechne die nächsten 7 Tage neu“.')
+    if (when.date && !realDate(when.date)) return no('Dieses Datum gibt es nicht. Ab wann soll ich neu berechnen?')
+    if (when.date && when.date < today) return no('Dieser Tag liegt in der Vergangenheit. Ab wann soll ich neu berechnen?')
+    const wd = new Date(today + 'T00:00:00Z').getUTCDay(), start = nextWeek ? addDays(today, (8 - wd) % 7 || 7) : when.date
+    const mk = (days: number, from = start) => ({ type: 'regenerate_plan', scope: days === 1 ? 'day' : days <= 7 ? 'week' : 'month', days, ...(from ? { date: from } : {}) }) as unknown as Command
+    const last = state.plan?.days.at(-1)?.date, left = (from: string) => last ? Math.min(31, Math.max(1, Math.round((Date.parse(last) - Date.parse(from)) / 86_400_000) + 1)) : 1
+    const out = (cmd: Command): NluResult => ({ kind: 'commands', commands: [cmd], notes: [] })
+    const first = state.plan?.days.find(d => d.date >= today)?.date
+    if (!first && !start) { const cp = (days: number) => ({ type: 'create_plan', days }) as unknown as Command; const w = cnt && ((/^\d/.test(cnt[1]) ? Number(cnt[1]) : wordToNumber(cnt[1]) ?? 1) * (/^woche/.test(cnt[2]) ? 7 : /^monat/.test(cnt[2]) ? 30 : 1)), n0 = w || (/woche/.test(c) ? 7 : 0); if (n0 >= 1 && n0 <= 31) return { kind: 'commands', commands: [cp(n0)], notes: [] }; return { kind: 'clarify', question: 'Du hast keinen Plan für die kommenden Tage. Für wie viele Tage soll ich einen neuen erstellen?', options: [{ label: '7 Tage', commands: [cp(7)] }, { label: '14 Tage', commands: [cp(14)] }], notes: [] } }
+    if (cnt) {
+      const n = (/^\d/.test(cnt[1]) ? Number(cnt[1]) : wordToNumber(cnt[1]) ?? 1) * (/^woche/.test(cnt[2]) ? 7 : /^monat/.test(cnt[2]) ? 30 : 1)
+      return n < 1 || n > 31 ? no('Ich kann 1 bis 31 Tage auf einmal neu berechnen. Wie viele sollen es sein?') : out(mk(n))
+    }
+    if (nextWeek || (/woche/.test(c) && start)) return out(mk(7))
+    if (/monat/.test(c)) return out({ type: 'regenerate_plan', scope: 'month', ...(start ? { date: start } : {}) } as Command)
+    if (/woche/.test(c)) return out({ type: 'regenerate_plan', scope: 'week' } as Command)
+    if (/\bab\b/.test(c) && named.size) return out(mk(left(start ?? today)))
+    if (named.size || /tagesplan|\b(heutigen|diesen) tag\b|\btag\b/.test(c)) return out({ type: 'regenerate_plan', scope: 'day', ...(start ? { date: start } : {}) } as Command)
+    // „Berechne den Plan neu“: Zeitraum nicht raten
+    if (first && first > today) return { kind: 'clarify', question: `Dein Plan beginnt am ${first.split('-').reverse().join('.')}. Soll ich ihn komplett neu berechnen?`, options: [{ label: `Ganzer Plan (${left(first)} Tage)`, commands: [mk(left(first), first)] }], notes: [] }
+    const all = left(today)
+    return { kind: 'clarify', question: 'Welchen Zeitraum soll ich neu berechnen?', options: [{ label: 'Nur heute', commands: [mk(1)] }, ...(all > 7 ? [{ label: 'Nächste 7 Tage', commands: [mk(7)] }] : []), ...(all > 1 ? [{ label: `Ganzer Plan (${all} Tage)`, commands: [mk(all)] }] : [])], notes: [] }
   }
 
   // ---- Gegessen markieren / Einkaufsliste zurücksetzen / Favorit / Rezept löschen / Gewichtseintrag löschen
@@ -407,19 +443,20 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
   // ---- „Jeden Tag zum Frühstück 2 Eier und 200 g Hackfleisch essen“ → wiederkehrende Mahlzeitenfestlegung (Rückfrage Zeitraum, Vorschau, Undo über die Engine)
   {
     // Kurzform ohne Verb („Zum Frühstück täglich 2 Eier und 200 g Hackfleisch“): nur wenn nach Mahlzeit und Wiederholung ausschließlich Mengen mit Lebensmitteln folgen
-    const AMT = '(?:\\d+(?:[.,]\\d+)?|ein|eine|einen|zwei|drei|vier|funf) ?(?:(?:kg|g|gramm) )?[a-z]{2,}', SL = '(?:(?:zum|beim|als) )?(?:fruhstuck|mittagessen|abendessen|snack)', RE = '(?:taglich|jeden tag|immer)'
+    const AMT = '(?:\\d+(?:[.,]\\d+)?|ein|eine|einen|zwei|drei|vier|funf) ?(?:(?:kg|g|gramm|ml|milliliter|cl|l|liter) )?[a-z]{2,}', SL = '(?:(?:zum|beim|als) )?(?:fruhstuck|mittagessen|abendessen|snack)', RE = '(?:taglich|jeden tag|immer)'
     const short = !endsAsked && new RegExp(`^(?:bitte )?(?:${SL} ${RE}|${RE} ${SL}) (?:${AMT})(?:(?:,| und| sowie) ${AMT})*$`).test(c)
-    const cj = (short ? `${c} essen` : c).replace(/\b(fruhstuck|mittagessen|abendessen|snack)[.,]\s+(?=standardmassig|standardmaessig|taglich|jeden tag|immer)/g, '$1 ').replace(/\bstandardmaessig\b/g, 'standardmassig'), c1 = cj.split(/(?<!\d)[.!?]\s/)[0], sl = entrySlotOf(c1)
+    const LIST = new RegExp(`\\b(?:essen|trinken)(?:,| und)? ((?:${AMT})(?:(?:,| und| sowie)? ${AMT})*)(?: (?:essen|trinken))?$`)
+    const cj = (short ? `${c} essen` : c.replace(LIST, ' und $1 essen')).replace(/\b(fruhstuck|mittagessen|abendessen|snack)[.,]\s+(?=standardmassig|standardmaessig|taglich|jeden tag|immer)/g, '$1 ').replace(/\bstandardmaessig\b/g, 'standardmassig'), c1 = cj.split(/(?<!\d)[.!?]\s/)[0], sl = entrySlotOf(c1)
     const scope1 = slotIntentScope(c, today), asked = isQuestion(c + (endsAsked ? '?' : ''))
     const blocked = asked || /\b(nicht|kein|keine|keinen|keiner|nie|niemals|ohne)\b/.test(c) || /\?/.test(c) || /\?|^(darf|soll|kann|sollte|wie viel|wieviel|was|warum|welche)\b/.test(c1) || /\b(plane|erstelle|tausche|ersetze|setze|loesche|entferne|streiche|berechne|aendere)\b/.test(c1)
     const RECUR = /\b(jeden tag|taglich\w*|standardmassig|immer|jeden morgen|jeden mittag|jeden abend|alle tage)\b/
     const ENTRY = /\b(trag\w*|nimm|nehme|fuge|fuege|plane)\b.*\b(ein|auf|hinzu)\s*(?:(?:,|\s)\s*(?:das soll )?(?:fur )?(?:jeden tag|taglich|immer|alle tage)(?: gelten)?)?$/.test(c1) || /\b(eintragen|aufnehmen|hinzufugen)\b/.test(c1)
     if (sl && /\b(nicht|kein|keine|nie|niemals)\b/.test(c) && /\b(jeden tag|taglich|immer|alle tage|standardmassig)\b/.test(c) && /\b(trag\w*|nimm|nehme|plane|essen|haben|einplanen|eintragen)\b/.test(c1))
       return { kind: 'clarify', question: 'Alles klar – dann ändere ich nichts. Soll es nur für einen bestimmten Tag gelten? Sag z. B. „Trage heute zum Frühstück zwei Eier ein“.', options: [], notes: [] } as NluResult
-    const single = (scope1.onlyDate || scope1.several) && (/\btrag\w*\b/.test(c1) || /\b(essen|einplanen|eintragen)\b/.test(c1))
-    if (sl && !blocked && (single || RECUR.test(c1) || (ENTRY && RECUR.test(c))) && (ENTRY || /\b(essen|haben|einplanen|zu mir nehmen)\b/.test(c1))) {
+    const single = (scope1.onlyDate || scope1.several) && (/\btrag\w*\b/.test(c1) || /\b(essen|trinken|einplanen|eintragen)\b/.test(c1))
+    if (sl && !blocked && (single || RECUR.test(c1) || (ENTRY && RECUR.test(c))) && (ENTRY || /\b(essen|haben|trinken|einplanen|zu mir nehmen)\b/.test(c1))) {
       if (scope1.several && /\d|\b(ein|eine|einen|zwei|drei|vier|funf)\b/.test(c1)) return { kind: 'clarify', question: SEVERAL_TEXT[scope1.several], options: [], notes: [] } as NluResult
-      const m = c1.match(/\b(?:jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:jeden tag|taglich|immer|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:essen|haben|einplanen|zu mir nehmen)\b/)
+      const m = c1.match(/\b(?:jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:jeden tag|taglich|immer|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:essen|haben|trinken|einplanen|zu mir nehmen)\b/)
         ?? c1.match(/\b(?:fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:eintragen|aufnehmen|hinzufugen|ein|auf|hinzu)\s*(?:(?:,|\s)\s*(?:das soll )?(?:fur )?(?:jeden tag|taglich|immer|alle tage)(?: gelten)?)?$/)
       // „zwei hundert“ / „zweihundert“ / „zweihundertfünfzig“ → Ziffern (Zahlwörter vor den Mengen auflösen)
       const bodyRaw = /\b(?:\d|ein|zwei|drei|vier|funf|[a-z]{3,})/.test((m?.[1] ?? '').replace(/\b(heute|morgen|ubermorgen|nur|fur|am|bitte)\b/g, ' ')) ? m![1]
@@ -429,22 +466,24 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
         .replace(/\b([a-z]+?)\s+hundert\b/g, '$1hundert')
         .replace(/\bhalb(?:e|en|er)\b/g, '0.5')
         .replace(/\b[a-z]{4,}\b/g, w => { const v = /^(eine|einen|einem|einer|eins)$/.test(w) ? null : wordToNumber(w); return v !== null && v >= 2 ? String(v) : w })
-      const items: { food_name: string; grams?: number; count?: number }[] = []
+      const items: { food_name: string; grams?: number; count?: number; ml?: number }[] = []
+      const G: Record<string, number> = { kg: 1000, g: 1, gramm: 1 }, ML: Record<string, number> = { ml: 1, milliliter: 1, cl: 10, l: 1000, liter: 1000 }
+      const add = (food_name: string, n: number, u?: string) => items.push({ food_name, ...(!u ? { count: n } : G[u] ? { grams: Math.round(n * G[u]) } : { ml: Math.round(n * ML[u]) }) })
       let bad = false
-      const re = /(\d+(?:[.,]\d+)?|ein|eine|einen|zwei|drei|vier|funf)\s*(kg|g|gramm)?\s+(?:von\s+)?([a-z]{2,})/g
-      const NOT_FOOD = /^(mal|male|stunden?|minuten?|tage|tagen|wochen|uhr|prozent|portionen?|scheiben?|stuecke?|stuck|essloeffel|teeloeffel|el|tl|kcal|gramm|tag|woche)$/
+      const re = /(\d+(?:[.,]\d+)?|ein|eine|einen|zwei|drei|vier|funf)\s*(kg|g|gramm|ml|milliliter|cl|l|liter)?\s+(?:von\s+)?([a-z]{2,})/g
+      const NOT_FOOD = /^(mal|male|stunden?|minuten?|tage|tagen|wochen|uhr|prozent|portionen?|scheiben?|stuecke?|stuck|essloeffel|teeloeffel|el|tl|kcal|gramm|ml|milliliter|cl|liter|glas|glaser|tasse|tassen|tag|woche)$/
       for (let x = re.exec(body); x; x = re.exec(body)) {
         const n = /^\d/.test(x[1]) ? Number(x[1].replace(',', '.')) : wordToNumber(x[1]) ?? 1
         if (/^(und|mit|zu|von|sowie|oder)$/.test(x[3])) continue
         if (NOT_FOOD.test(x[3]) || !(n > 0)) { items.length = 0; bad = true; break }
-        if (x[2]) items.push({ food_name: x[3], grams: Math.round(x[2] === 'kg' ? n * 1000 : n) }); else items.push({ food_name: x[3], count: n })
+        add(x[3], n, x[2])
       }
       if (!bad && !items.length) {  // „Hackfleisch 200 g“ / „Eier 2“ (Menge nach dem Namen)
-        const re2 = /([a-z]{3,})\s+(\d+(?:[.,]\d+)?)\s*(kg|g|gramm)?(?=\s+und\b|\s*,|\s*$)/g
+        const re2 = /([a-z]{3,})\s+(\d+(?:[.,]\d+)?)\s*(kg|g|gramm|ml|milliliter|cl|l|liter)?(?=\s+und\b|\s*,|\s*$)/g
         for (let x = re2.exec(body); x; x = re2.exec(body)) {
           if (NOT_FOOD.test(x[1]) || /^(und|mit|zu|von)$/.test(x[1])) continue
           const n = Number(x[2].replace(',', '.')); if (!(n > 0)) continue
-          if (x[3]) items.push({ food_name: x[1], grams: Math.round(x[3] === 'kg' ? n * 1000 : n) }); else items.push({ food_name: x[1], count: n })
+          add(x[1], n, x[3])
         }
       }
       // Zutaten ohne Menge dürfen nicht stillschweigend wegfallen → Rückfrage
@@ -454,7 +493,12 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
         if (lost && segs.length > items.length) return { kind: 'clarify', question: `Wie viel „${lost}“ soll es sein (Gramm oder Stückzahl)? Ich ergänze es nicht ohne Menge.`, options: [], notes: [] } as NluResult
       }
       const plain = items.length || bad || scope1.onlyDate ? null : body.trim().match(/^([a-z]{3,})$/)?.[1]
-      if (items.length && !bad) return setSlotFoods({ type: 'set_slot_foods', slot: sl, items: items.slice(0, 6) }, state, today, scope1.onlyDate) as NluResult
+      if (items.length && !bad) {
+        const res = setSlotFoods({ type: 'set_slot_foods', slot: sl, items: items.slice(0, 6) }, state, today, scope1.onlyDate) as NluResult
+        // Rest hinter dem Verb, der nicht zur Mahlzeit gehört: nennen statt still weglassen
+        const tail = c1.match(/\b(?:essen|trinken) (?:und (.{3,})|(.*\d.*))$/)?.slice(1).find(Boolean)
+        return tail && res.kind === 'clarify' ? { ...res, notes: [...res.notes, `Nicht übernommen: „${tail}“`] } : res
+      }
       if (plain && !/^(etwas|mehr|nichts|das|es|alles)$/.test(plain)) return ensureFoodInSlot({ type: 'ensure_food_in_slot', food_name: plain, slot: sl }, state, today) as NluResult
     }
   }
@@ -504,34 +548,67 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
   }
 
   // ---- Lebensmittel-Präferenzen
-  const pref = (() => {
+  const pref = ((c: string) => {
     const rm = c.match(/(?:entferne|streiche|nimm|loesche|losche)\s+(.+?)\s+(?:aus|von)\s+(?:meinen|meiner|den|der|die)\s+(bevorzugt\w*|favorit\w*)/)
     if (rm) return { p: (rm[2].startsWith('favorit') ? 'unfavorite' : 'not_preferred') as 'unfavorite' | 'not_preferred', name: rm[1] }
-    const ex = c.match(/(?:schliesse|schliess)\s+(.+?)\s+aus\b|\bich (?:mag|esse) (?:kein|keine|keinen|keinem)\s+(.+?)(?:\s+mehr)?$|\bohne\s+(.+)$|\b(?:streiche|sperre)\s+(.+?)\s+(?:aus dem plan|vom plan)/)
+    const ex = c.match(/(?:schliesse|schliess)\s+(.+?)\s+aus\b|\bich (?:mag|esse) (?:kein|keine|keinen|keinem|weder)\s+(.+?)(?:\s+mehr)?$|\bohne\s+(.+)$|\b(?:streiche|sperre)\s+(.+?)\s+(?:aus dem plan|vom plan)/)
     if (ex) return { p: 'excluded' as const, name: ex[1] ?? ex[2] ?? ex[3] ?? ex[4] }
     const pf = c.match(/(?:bevorzuge|bevorzuge mehr|mehr von|ich mag)\s+(?:bitte\s+)?(?:mehr\s+)?(.+?)(?:\s+besonders|\s+gerne|\s+sehr)?$/)
-    if (pf && !/kein|keine/.test(c)) return { p: 'preferred' as const, name: pf[1] }
+    if (pf && !/kein|\b(weder|nicht|nie|niemals|ungern|ohne)\b/.test(c)) return { p: 'preferred' as const, name: pf[1] }
     const fv = c.match(/(?:fuge|fuege|setze|nimm)\s+(.+?)\s+(?:zu|in|auf)\s+(?:die\s+|meine\s+|meinen\s+|den\s+)?favorit/)
     if (fv) return { p: 'favorite' as const, name: fv[1] }
     const al = c.replace(/^(?:ich\s+(?:moechte|mochte|will)\s+|bitte\s+)/, '').match(/(.+?)\s+wieder\s+(?:erlauben|zulassen)/)
     if (al) return { p: 'allowed' as const, name: al[1] }
     return null
-  })()
+  // Klammerzusätze aus Listennamen („Gouda (48 % Fett i. Tr.)“) weglassen; andere Klammern („(nicht)“, „(außer im Kuchen)“) bleiben Teil des Wunsches
+  })(c.replace(/\(([^)]*)\)/g, (_, x: string) => state.foods.some(f => parenKey(f.name) === x.replace(/[^a-z0-9]+/g, '')) ? ' ' : ` ${x} `).replace(/ {2,}/g, ' ').trim())
   if (pref && pref.name) {
-    const words = pref.name.replace(/^(das|die|den|der|einen|eine|ein|bitte)\s+/, '').split(' ').filter(Boolean)
-    for (let n = Math.min(3, words.length); n >= 1; n--) {
-      const q = words.slice(0, n).join(' ')
-      const f = findFood(state.foods, q)
-      if (f.food) return { kind: 'commands', commands: [{ type: 'update_food_preferences', food_name: f.food.name, preference: pref.p }], notes: [] }
-      const cands = state.foods.filter(x => fold(x.name).startsWith(fold(q)) || fold(x.name).includes(` ${fold(q)}`)).slice(0, 4)
-      if (cands.length > 1) return { kind: 'clarify', question: `Welches Lebensmittel ist „${q}“ gemeint?`, options: cands.map(x => ({ label: x.name, commands: [{ type: 'update_food_preferences', food_name: x.name, preference: pref.p }] })), notes: [] }
+    // Fragen („Gibt es ein Rezept ohne Eier?“) ändern nie eine Einstellung
+    if (endsAsked || pref.p === 'excluded' && (isQuestion(c) || /^(gibt es|hast du|zeig|nenn|such|was|welche|kannst)\b/.test(c))) return none
+    // Verneinung im Befehl („Schließe keine Eier mehr aus“, „Nimm keinen Lachs in die Favoriten“) kehrt den Sinn um: nachfragen, nichts ändern
+    const NEG = /\b(kein\w*|weder|nicht|nie|niemals|nichts)\b/
+    if (NEG.test(/^(?:.*\b)?ich (?:mag|esse) (?:kein\w*|weder)\b/.test(c) ? c.replace(/\b(kein\w*|weder)\b/g, ' ') : c)) return { kind: 'clarify', question: 'Ich bin nicht sicher, was du meinst, und habe nichts geändert. Sag bitte z. B. „Schließe Lachs aus“, „Ich möchte Lachs wieder erlauben“ oder „Bevorzuge Lachs“.', options: [], notes: [] }
+    // Jedes genannte Lebensmittel einzeln auflösen; bleibt eines offen, wird nichts ausgeführt
+    const STOP = /^(alle|allen|und|oder|sowie|noch|auch|weder|kein|keine|keinen|keinem|keiner|das|die|den|der|dem|einen|eine|ein|bitte|mehr|dauerhaft|generell|immer|ab|jetzt|sofort|essen|gern|gerne|besonders|sehr|,)$/
+    const slotName = firstSlot(c), day = when.kind !== 'none' && when.kind !== 'permanent'
+    const words = pref.name.split(/\b(?:weil|denn|wegen)\b/)[0].replace(/\b(?:zum|beim|am|im|in|fur|als)\s+(?:(?:das|dem|den|die|mein\w*|nachsten|kommenden)\s+)?(?:fruhstuck\w*|mittag\w*|abend\w*|snacks?|zwischenmahlzeit\w*|vormittag|nachmittag|morgen|wochenende|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)\b/g, ' ').split(/[^a-z0-9]+/).filter(w => w && !STOP.test(w) && !(day && /^(heute|morgen|ubermorgen)$/.test(w)))
+    const family = pref.p === 'excluded' || pref.p === 'allowed'
+    const found: { q: string; foods: { name: string }[] }[] = [], open: string[] = []
+    for (let i = 0; i < words.length;) {
+      let n = Math.min(8, words.length - i), foods: { name: string }[] = []
+      for (; n >= 1; n--) {
+        const q = words.slice(i, i + n).join(' ')
+        // Eigenschaftswort allein ist kein Lebensmittel („rote Paprika“ ≠ Rote Bete)
+        if (n === 1 && /^(rot|grun|gelb|weiss|schwarz|frisch|roh|reif|gekocht|gebraten|gerieben|getrocknet|natur|bio)(e|en|er|es|em)?$/.test(q)) break
+        const full = n > 1 ? state.foods.filter(x => nameKey(x.name) === q) : []; if (full.length) { foods = full; break }
+        const one = foodFor(state, q); foods = family ? foodFamily(state, q) : one ? [one] : []; if (foods.length) break
+      }
+      if (foods.length) { found.push({ q: words.slice(i, i + n).join(' '), foods }); i += n } else if (n === 1 && i < words.length - 1) i++; else { open.push(words[i]); i++ }
     }
-    return { kind: 'clarify', question: `„${words.join(' ')}“ finde ich nicht in deiner Lebensmittelliste. Wie heißt es dort genau?`, options: [], notes: [] }
+    const cmdOf = (name: string): Command => ({ type: 'update_food_preferences', food_name: name, preference: pref.p })
+    const all = [...new Set(found.flatMap(x => x.foods.map(f => f.name)))], short = (a: string[]) => a.length > 4 ? `${a.slice(0, 4).join(', ')} …` : a.join(', ')
+    if (open.length || !found.length) {
+      if (!family && words.length === 1) { const cands = state.foods.filter(x => fold(x.name).startsWith(words[0]) || fold(x.name).includes(` ${words[0]}`)).slice(0, 4); if (cands.length > 1) return { kind: 'clarify', question: `Welches Lebensmittel ist „${words[0]}“ gemeint?`, options: cands.map(x => ({ label: x.name, commands: [cmdOf(x.name)] })), notes: [] } }
+      return { kind: 'clarify', question: `„${titleCase((open.length ? open : words).join(' '))}“ finde ich nicht in deiner Lebensmittelliste. Wie heißt es dort genau? Es wurde noch nichts geändert.`, options: [], notes: [] }
+    }
+    const verb = { excluded: 'ausschließen', allowed: 'wieder erlauben', preferred: 'bevorzugen', favorite: 'als Favorit speichern', unfavorite: 'aus den Favoriten nehmen', not_preferred: 'nicht mehr bevorzugen' }[pref.p]
+    const amb = found.filter(x => x.foods.length > 1)
+    // Nur für eine Mahlzeit, einen Tag oder als Nebenbemerkung („Kuchen ohne Eier“): nie ungefragt dauerhaft ausschließen
+    const cooked = /\b(gekocht|gebraten|gerieben|getrocknet|roh|reif)(e|en|er|es|em)?\b/.test(words.join(' ')) && !found.some(x => /gekocht|gebraten|gerieben|getrocknet|roh|reif/.test(x.q))
+    const casual = day || pref.p === 'excluded' && (cooked || !!slotName || (/\bohne\b/.test(c) && !/^(?:bitte |ich (?:mochte|will|esse|lebe) |ernahre mich |alles |immer |nur )*ohne\b/.test(c)))
+    if (amb.length || casual) {
+      const opts = [{ label: all.length > 1 ? `Alle ${all.length} dauerhaft ${verb}` : `${all[0]} dauerhaft ${verb}`, commands: all.map(cmdOf) }]
+      if (found.length === 1 && all.length > 1) opts.push(...found[0].foods.slice(0, 3).map(f => ({ label: `Nur ${f.name}`, commands: [cmdOf(f.name)] })))
+      return { kind: 'clarify', question: `Soll ich ${all.length > 1 ? 'diese Lebensmittel' : all[0]} dauerhaft ${verb}${all.length > 1 ? `: ${short(all)}` : ''}?${casual && pref.p === 'excluded' ? ' Für eine einzelne Mahlzeit oder einen Tag kannst du stattdessen „Tausche das Mittagessen“ sagen.' : ''}`, options: opts, notes: [] }
+    }
+    return { kind: 'commands', commands: all.map(cmdOf), notes: [] }
   }
   void rawHas; void STYLE_LABEL; void whenNote
   return none
 }
 
+const parenKey = (n: string) => (fold(n).match(/\(([^)]*)\)/)?.[1] ?? '-').replace(/[^a-z0-9]+/g, '')
+const nameKey = (n: string) => fold(n).replace(/\([^)]*\)/g, ' ').split(/[^a-z0-9]+/).filter(Boolean).join(' ')
 const whenNote = (_: When) => ''
 const titleCase = (s: string) => s.split(' ').map(w => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(' ')
 

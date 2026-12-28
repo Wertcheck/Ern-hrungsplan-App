@@ -12,9 +12,10 @@
  *  - Fehlende/mehrdeutige Angaben (heute/dauerhaft, Rezept, Mahlzeit, Lebensmittel) werden nachgefragt, nie geraten.
  */
 import { z } from 'zod'
-import type { AppState, MealSlot, PlannedMeal, Recipe, Style } from '../../domain/types'
+import type { AppState, Food, MealSlot, PlannedMeal, Recipe, Style } from '../../domain/types'
 import { SLOT_LABEL, STYLE_LABEL } from '../../domain/types'
 import { findFood } from '../actions'
+import { gramsPerMl } from '../../domain/nutrition'
 import { fold, swapOptions, type NluResult } from '../nlu'
 import { aiAllowed, PAGES, USER_ONLY } from '../engineExt'
 import { kcalTarget } from '../../domain/nutrition'
@@ -187,10 +188,11 @@ const BAD_DATE = 'Welches Datum ist gemeint? Bitte nenne den Tag noch einmal (z.
 
 /** Lebensmittel eindeutig finden → Befehl; sonst Rückfrage (mehrere Treffer: Auswahl). */
 function foodRef(state: AppState, name: string, build: (foodName: string) => Cmd): Resolved {
-  const f = findFood(state.foods, name)
-  if (f.food) return cmds([build(f.food.name)])
+  if (/^(excluded|allowed)$/.test(String(build(name).preference))) { const fam = foodFamily(state, name); if (fam.length > 1) return { kind: 'clarify', question: `Welches Lebensmittel ist „${name}“ gemeint?`, options: [{ label: `Alle ${fam.length}`, commands: fam.map(x => build(x.name)) }, ...fam.slice(0, 3).map(x => ({ label: x.name, commands: [build(x.name)] }))], notes: [] } }
+  const f = foodFor(state, name)
+  if (f) return cmds([build(f.name)])
   const q = fold(name)
-  const cands = state.foods.filter(x => fold(x.name).startsWith(q) || fold(x.name).includes(` ${q}`)).slice(0, 4)
+  const cands = /^(saft|safte|gemuse|gemuese|huhn|weizen)$/.test(q) ? [] : state.foods.filter(x => fold(x.name).startsWith(q) || fold(x.name).includes(` ${q}`)).slice(0, 4)
   if (cands.length) return { kind: 'clarify', question: `Welches Lebensmittel ist „${name}“ gemeint?`, options: cands.map(x => ({ label: x.name, commands: [build(x.name)] })), notes: [] }
   return ask(`„${name}“ finde ich nicht in deiner Lebensmittelliste. Wie heißt es dort genau?`)
 }
@@ -236,12 +238,21 @@ const none = ask
 
 /** „Jeden Tag mindestens <Lebensmittel> zum <Slot>“: Plan-Tage ohne passendes Rezept bekommen ein vorhandenes Rezept mit dem Lebensmittel (add_meal je Tag → Vorschau/Bestätigung/Undo über die Engine). Keine Mengen/Nährwerte vom Modell. */
 /** „Jeden Tag zum Frühstück 2 Eier und 200 g Hackfleisch“: die Engine legt ein Rezept mit genau diesen Mengen an und setzt es in die Plan-Tage (Vorschau, Bestätigung, Undo). */
-export function setSlotFoods(a: Extract<LlmSingle, { type: 'set_slot_foods' }>, state: AppState, today: string, onlyDate?: string): Resolved {
+export function setSlotFoods(a: { type: 'set_slot_foods'; slot: MealSlot; items: { food_name: string; grams?: number; count?: number; ml?: number }[]; scope?: 'week' | 'plan' }, state: AppState, today: string, onlyDate?: string): Resolved {
   const plan = state.plan
   if (!plan) return ask('Es gibt noch keinen Plan. Soll ich zuerst einen Plan erstellen?')
-  const items = a.items.map(i => { const f = findFood(state.foods, i.food_name).food ?? alias(state, i.food_name); return { ...i, food_name: f?.name ?? i.food_name, found: !!f } })
+  const conv: string[] = []
+  let solid: string | undefined
+  const items = a.items.map(({ ml, ...i }) => {
+    const f = foodFor(state, i.food_name)
+    let grams = i.grams
+    if (ml !== undefined && f) { const d = gramsPerMl(f); if (d === null) solid ??= f.name; else { grams = Math.max(1, Math.round(ml * d)); conv.push(`${ml.toLocaleString('de-DE')} ml ${f.name} ≈ ${grams} g`) } }
+    return { ...i, grams, food_name: f?.name ?? i.food_name, found: !!f }
+  })
   const miss = items.find(i => !i.found)
   if (miss) return missingFood(state, miss.food_name)
+  if (solid) return ask(`${solid} kann ich nicht in Millilitern abmessen. Wie viel Gramm sollen es sein?`)
+  const notes = conv.length ? [`Umgerechnet: ${conv.join(', ')} (Näherung).`] : []
   const cmd = (scope: 'week' | 'plan'): Cmd => {
     const last = scope === 'week' ? addDays(today, 6) : '9999-12-31'
     return { type: 'set_slot_foods', slot: a.slot, items: items.map(i => ({ food_name: i.food_name, ...(i.grams !== undefined ? { grams: i.grams } : {}), ...(i.count !== undefined ? { count: i.count } : {}) })), dates: plan.days.filter(d => d.date >= today && d.date <= last).map(d => d.date) }
@@ -250,37 +261,65 @@ export function setSlotFoods(a: Extract<LlmSingle, { type: 'set_slot_foods' }>, 
     const de = onlyDate.split('-').reverse().join('.')
     if (onlyDate < today) return ask(`Der ${de} liegt in der Vergangenheit – das ändere ich nicht. Für welchen kommenden Tag soll es gelten?`)
     if (!plan.days.some(d => d.date === onlyDate)) return ask(`Für den ${de} gibt es noch keinen Plan. Soll ich den Plan verlängern?`)
-    return { kind: 'clarify', question: `Soll ich das ${SLOT_LABEL[a.slot]} nur für diesen Tag so eintragen?`, options: [{ label: `Nur ${onlyDate === today ? 'heute' : de}`, commands: [{ ...cmd('plan'), dates: [onlyDate] } as Cmd] }], notes: [] }
+    return { kind: 'clarify', question: `Soll ich das ${SLOT_LABEL[a.slot]} nur für diesen Tag so eintragen?`, options: [{ label: `Nur ${onlyDate === today ? 'heute' : de}`, commands: [{ ...cmd('plan'), dates: [onlyDate] } as Cmd] }], notes }
   }
-  if (a.scope) { const c = cmd(a.scope); return (c.dates as string[]).length ? cmds([c]) : ask('Im Plan gibt es keine kommenden Tage in diesem Zeitraum. Soll ich den Plan verlängern?') }
+  if (a.scope) { const c = cmd(a.scope); return (c.dates as string[]).length ? cmds([c], notes) : ask('Im Plan gibt es keine kommenden Tage in diesem Zeitraum. Soll ich den Plan verlängern?') }
   const w = cmd('week'), p = cmd('plan')
   if (!(w.dates as string[]).length) return ask('Im Plan gibt es keine kommenden Tage. Soll ich den Plan verlängern?')
-  return { kind: 'clarify', question: `Für welchen Zeitraum soll das ${SLOT_LABEL[a.slot]} gelten?`, options: [{ label: `Nächste 7 Tage (${(w.dates as string[]).length} Tage)`, commands: [w] }, { label: `Ganzer Plan (${(p.dates as string[]).length} Tage)`, commands: [p] }], notes: [] }
+  return { kind: 'clarify', question: `Für welchen Zeitraum soll das ${SLOT_LABEL[a.slot]} gelten?`, options: [{ label: `Nächste 7 Tage (${(w.dates as string[]).length} Tage)`, commands: [w] }, { label: `Ganzer Plan (${(p.dates as string[]).length} Tage)`, commands: [p] }], notes }
 }
 /** Alltagswort → Lebensmittel nur bei ganzem Wort oder bekanntem Synonym (kein Suffix-Raten: „Milch“ ≠ „Kokosmilch“). */
 const SYN: Record<string, string> = { ei: 'hühnerei', eier: 'hühnerei', hack: 'hackfleisch', hähnchen: 'hähnchenbrust', hahnchen: 'hähnchenbrust' }
-function alias(state: AppState, name: string) {
-  const q = fold(name), want = fold(SYN[q] ?? SYN[name.toLowerCase()] ?? q)
-  const hits = state.foods.filter(x => fold(x.name).split(/[^a-z0-9]+/).some(w => w === want || w === q))
-  if (hits.length === 1) return hits[0]
-  // Zusammensetzung „Hackfleisch“ → „Rinderhackfleisch“: nur bei eindeutigem Wortende, längerem Suchwort und kein Oberbegriff
-  if (q.length >= 6 && !/^(fleisch|fisch|milch|kaese|käse|obst|gemuese|gemüse|brot|oel|öl|saft|wurst|nuss|nuesse|salat|suppe|getraenk)$/.test(q)) {
-    const ends = state.foods.filter(x => fold(x.name).split(/[^a-z0-9]+/).some(w => w.endsWith(q)))
-    if (ends.length === 1) return ends[0]
-  }
+const GENERIC = /^(ole?|oel|nuss|nusse|nuesse|fleisch|fisch|kase|kaese|obst|gemuse|gemuese|milch|brot|saft|safte|wurst|salat|suppe|getrank|getranke|getraenk|huhn|weizen|mehl|drink|sauce)$/
+/** Alltagsname → Lebensmittel, oder `undefined` für eine Rückfrage. Reihenfolge: exakter Name, ganzes Wort (auch Ein-/Mehrzahl), eindeutiger Wortanfang. */
+export function foodFor(state: AppState, name: string): Food | undefined {
+  const q = fold(name), exact = state.foods.filter(x => fold(x.name) === q)
+  if (exact.length === 1) return exact[0]
+  const cut = (v: string) => ['n', 'en', 'e', 's', 'er'].filter(e => v.endsWith(e)).map(e => v.slice(0, -e.length)).filter(x => x.length >= 4)
+  // Oberbegriffe nie einem einzelnen Produkt zuordnen („Öl“ ≠ „Sardinen in Öl“, „Nüsse“ ≠ „Macadamia-Nüsse“, „Gemüse“ ≠ „Gemüsebrühe“)
+  if ([q, ...cut(q)].some(v => GENERIC.test(v)) || /^(rind|schwein)(er|e|efleisch|fleisch)?$/.test(q)) return undefined
+  const want = fold(SYN[q] ?? SYN[name.toLowerCase()] ?? q)
+  // Nur der eigentliche Name zählt, nicht Zusätze in Klammern oder nach „in/mit“ („Thunfisch (Dose, im eigenen Saft)“)
+  const words = (x: Food) => fold(x.name).split(/\(| in | mit /)[0].split(/[^a-z0-9]+/).filter(Boolean)
+  const whole = (v: string[]) => state.foods.filter(x => words(x).some(w => v.includes(w)))
+  const hits = whole([want, q]); if (hits.length === 1) return hits[0]
+  if (!hits.length && q.length >= 4) { const sg = whole([...cut(q), ...['e', 'n', 'en', 's', 'er'].map(e => q + e)]); if (sg.length === 1) return sg[0]; if (sg.length) return undefined }
+  if (hits.length) return undefined
+  // Wortanfang („Lachs“ → „Lachsfilet“), aber kein anderes Erzeugnis („Tomate“ ≠ „Tomatenmark“, „Walnuss“ ≠ „Walnussöl“)
+  const f = findFood(state.foods, name).food
+  if (f && !/^[a-z]*(mark|mus|ol|pulver|bruhe|ei|essig|sauce|schmalz|milch|drink|sirup)\b/.test(fold(f.name).slice(q.length))) return f
+  // Zusammensetzung „Hackfleisch“ → „Rinderhackfleisch“: nur bei eindeutigem Wortende und längerem Suchwort
+  if (q.length >= 6) { const ends = state.foods.filter(x => words(x).some(w => w.endsWith(q))); if (ends.length === 1) return ends[0] }
   return undefined
+}
+/** Oberbegriffe für Ausschlüsse: welche Lebensmittel der Liste gehören dazu? */
+const FAMILY: [RegExp, (n: string, f: Food) => boolean][] = [
+  [/^rind(er|fleisch)?$/, n => /rind/.test(n)], [/^schwein(e|efleisch)?$/, n => /schwein|schinken|speck/.test(n)],
+  [/^(huhn|huhner|huhnchen|hahnchen|hahnchenfleisch|huhnerfleisch)$/, n => /hahnchen/.test(n)], [/^geflugel(fleisch)?$/, n => /hahnchen|puten/.test(n)],
+  [/^nuss(e|en)?$/, n => /nuss|mandel/.test(n)], [/^fleisch$/, (_, f) => f.group === 'fleisch'], [/^fisch(e)?$/, (_, f) => f.group === 'fisch'], [/^meeresfruchte$/, (_, f) => f.group === 'schalentiere'],
+  [/^milch(produkte?n?)?$/, (n, f) => f.group === 'milch' || /^butter/.test(n)], [/^kase$/, n => /kase|feta|parmesan|gouda/.test(n)], [/^brot(e)?$/, n => /brot/.test(n)],
+]
+/** Alle Lebensmittel, die ein Ausschluss von `name` meinen könnte („Rind“ → Rumpsteak und Hackfleisch, „Tomaten“ → Tomate und Tomatenmark). Leer = unbekannt. */
+export function foodFamily(state: AppState, name: string): Food[] {
+  const q = fold(name), exact = state.foods.filter(x => fold(x.name) === q && !FAMILY.some(([rx]) => rx.test(q)))
+  if (exact.length === 1 && !state.foods.some(x => x !== exact[0] && fold(x.name).startsWith(q))) return exact
+  const fam = FAMILY.find(([rx]) => rx.test(q)); if (fam) return state.foods.filter(x => fam[1](fold(x.name).split('(')[0], x))
+  const end = ['en', 'n', 'e'].find(e => q.endsWith(e) && q.length - e.length >= 4), stem = end ? q.slice(0, -end.length) : q
+  if (GENERIC.test(q) || GENERIC.test(stem)) return []
+  const words = (x: Food) => fold(x.name).split(/\(| in | mit /)[0].split(/[^a-z0-9]+/).filter(Boolean), one = foodFor(state, name)
+  return state.foods.filter(x => x === one || (stem.length >= 4 && words(x).some(w => w.startsWith(stem) || (q.length >= 5 && w.endsWith(q)))))
 }
 /** Ähnliche Lebensmittel für eine Rückfrage statt stiller Zuordnung. */
 function similar(state: AppState, name: string): string[] {
   const q = fold(name).replace(/(er|en|e|n|s)$/, '')
   return q.length < 3 ? [] : state.foods.filter(x => fold(x.name).includes(q)).slice(0, 4).map(x => x.name)
 }
-const missingFood = (state: AppState, name: string): Resolved => { const c = similar(state, name); return ask(`„${name}“ finde ich nicht eindeutig in deiner Lebensmittelliste.${c.length ? ` Meinst du: ${c.join(', ')}?` : ''} Bitte nenne den genauen Namen.`) }
+const missingFood = (state: AppState, name: string): Resolved => { const c = similar(state, name); return ask(`„${name}“ finde ich nicht eindeutig in deiner Lebensmittelliste.${c.length ? ` Meinst du: ${c.join(', ')}?` : ''} Bitte nenne den genauen Namen oder füge es unter „Meine Lebensmittel“ aus der BLS-Datenbank hinzu.`) }
 
 export function ensureFoodInSlot(a: Extract<LlmSingle, { type: 'ensure_food_in_slot' }>, state: AppState, today: string): Resolved {
   const plan = state.plan
   if (!plan) return ask('Es gibt noch keinen Plan. Soll ich zuerst einen Plan erstellen?')
-  const food = findFood(state.foods, a.food_name).food ?? alias(state, a.food_name)
+  const food = foodFor(state, a.food_name)
   if (!food) return missingFood(state, a.food_name)
   const foodName = food.name, foodId = food.id
   const build = (scope: 'week' | 'plan', pickFirst = false): Resolved => {

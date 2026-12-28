@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CASE_TODAY as T, baseState } from './local/cases'
 import { buildContext } from '../domain/planner'
 import { HELP_TEXT, fallbackText, localAnswer, planInfo } from './local'
-import { followUp, hasPlanWish, parseCommands } from './nlu'
+import { followUp, hasPlanWish, normAmounts, parseCommands } from './nlu'
 import { forbiddenMentions, smallTalk, talkKind } from './persona'
 import { guardChatText, interpretLocal, isPureQuestion, trimCut } from './localModel/provider'
 import { __setPluginForTests, type LocalLlmPlugin } from './localModel/bridge'
 import { NativeLlmEngine, releaseHost, resetHostForTests } from './localModel/nativeEngine'
-import { commit } from './engine'
+import { commit, evaluate } from './engine'
+import { foodFor } from './local/llmAction'
 import { verifyApplied } from './verify'
 import type { AppState, Preferences } from '../domain/types'
 
@@ -204,7 +205,7 @@ describe('Gegenprüfung 0.13.8: Rückschritte', () => {
     expect(cmd('Hallo. Plane 7 Tage').commands).toEqual([{ type: 'create_plan', days: 7 }])
     for (const [t, types] of [['Plane 7 Tage und schließe Lachsfilet aus', ['update_food_preferences']], ['Ich wiege 80 kg und bin allergisch gegen Nüsse. Plane 7 Tage.', ['update_weight']], ['Ich bin allergisch gegen Nüsse, heute 3000 kcal und plane 7 Tage', ['update_calorie_target']], ['Ernähre mich vegan. Erstelle einen Plan', ['set_diets']]] as const) { const r = cmd(t) as unknown as { commands?: { type: string }[]; notes: string[] }; expect(r.commands?.map(c => c.type), t).toEqual(types); expect(r.notes.join(), t).toMatch(/noch nicht erstellt/) }
     for (const t of ['Plane die Woche ohne Nüsse neu', 'Berechne den Plan vegan neu', 'Berechne den Plan neu, ich bin allergisch gegen Nüsse', 'Ich möchte abnehmen und habe eine Nussallergie. Plane 7 Tage', 'Ich will vegan essen und vertrage keine Nüsse, plane 7 Tage']) expect(JSON.stringify(cmd(t)), t).not.toMatch(/create_plan|regenerate_plan/)
-    for (const t of ['Berechne meinen Plan neu', 'Plane die Woche neu', 'Plane heute neu']) expect(cmd(t).commands!.map(c => c.type), t).toEqual(['regenerate_plan'])
+    for (const t of ['Plane die Woche neu', 'Plane heute neu']) expect(cmd(t).commands!.map(c => c.type), t).toEqual(['regenerate_plan'])
   })
   it('Jahreswechsel, genanntes Jahr, ungültige Tage', () => {
     const at = (t: string, today: string) => parseCommands(t, { state: s0, today }) as { kind: string; question?: string; commands?: { start_date?: string }[] }
@@ -224,5 +225,74 @@ describe('Gegenprüfung 0.13.8: Rückschritte', () => {
     for (const t of ['Berechne den Plan neu mit 1800', 'Plane die Woche neu mit 3000', 'Berechne den Wochenplan für vier neu', 'Berechne den Plan neu mit 40/30/30', 'Plane 7 Tage mit 2000']) { expect(hasPlanWish(t), t).toBe(true); expect(JSON.stringify(cmd(t)), t).not.toMatch(/create_plan|regenerate_plan/) }
     for (const t of ['Ja, berechne den Plan neu', 'Super, erstelle einen Plan für 7 Tage', 'Okay, erstelle einen Plan', 'Ok, plane 7 Tage', 'Plane 3 Tage ab diesen Sonntag', 'Plane 7 Tage ab 5.1.2027', 'Plane 7 Tage ab 20.11.', 'Berechne den heutigen Tag neu', 'Erstelle mir einen Plan für zwei Wochen']) { expect(hasPlanWish(t), t).toBe(false); expect(JSON.stringify(cmd(t)), t).toMatch(/create_plan|regenerate_plan/) }
     for (const t of ['Plane alles neu', 'Plane mein Essen neu', 'Plane zwölf Tage']) expect(hasPlanWish(t), t).toBe(false)
+  })
+  it('Neuberechnung trifft genau den genannten Zeitraum, im Plan nachgewiesen', () => {
+    const run = (t: string, st = s0) => { const c = cmd(t).commands!; expect(c?.length, `${t} ${JSON.stringify(cmd(t))}`).toBe(1); const e = commit(c as never, st, 'user', T); if (!e.ok) throw new Error(`${t}: ${e.reason}`); const ch = e.state.plan!.days.filter((d, i) => JSON.stringify(d) !== JSON.stringify(st.plan!.days[i])).map(d => d.date); return { ch, e } }
+    const days = s0.plan!.days.map(d => d.date).filter(d => d >= T), fri = days.find(d => wd(d) === 'Freitag')!, mon = days.slice(1).find(d => wd(d) === 'Montag')!
+    for (const [t, exp] of [['Berechne die nächsten 7 Tage neu', days.slice(0, 7)], ['Plane 3 Tage neu', days.slice(0, 3)], ['Berechne den Plan für 2 Wochen neu', days.slice(0, 14)], ['Berechne den Plan ab Freitag neu', days.filter(d => d >= fri)], ['Berechne 3 Tage ab Freitag neu', days.filter(d => d >= fri).slice(0, 3)], ['Berechne die nächste Woche neu', days.filter(d => d >= mon).slice(0, 7)], ['Plane heute neu', days.slice(0, 1)], ['Berechne den Plan für Freitag neu', [fri]]] as const) {
+      const { ch } = run(t); expect(ch.every(d => exp.includes(d)), `${t}: ${ch}`).toBe(true); expect(ch.length, t).toBeGreaterThanOrEqual(Math.ceil(exp.length * 0.6)); const ev = evaluate(cmd(t).commands![0], s0, T); expect(ev.ok && ev.preview.lines[0], t).toContain(`${exp.length} Tag(e): ${exp[0]}`)
+    }
+    expect(cmd('Berechne den Plan neu').options!.map(o => (o.commands[0] as { days?: number }).days)).toEqual([1, 7, days.length])
+    for (const t of ['Berechne heute und morgen neu, den Plan', 'Plane 50 Tage neu', 'Berechne den Plan ab 1.11. neu', 'Berechne den Plan ab 31.11. neu']) expect(cmd(t), t).toMatchObject({ kind: 'clarify', options: [] })
+    const long = evaluate({ type: 'regenerate_plan', scope: 'month', days: 31 }, s0, T); expect(long.ok && long.preview.warnings.join()).toMatch(/Gewünscht waren 31 Tage/)
+  })
+  it('Milliliter, Dezimalmengen und Mehrzahl bis in den Plan', () => {
+    const go = (t: string) => { const r = cmd(t); if (!r.options?.length) throw new Error(`${t}: ${JSON.stringify(r)}`); const c = r.options[0].commands; const e = commit(c as never, s0, 'user', T); if (!e.ok) throw new Error(`${t}: ${e.reason}`); expect(verifyApplied(c, e.state), t).toBeNull(); const m = e.state.plan!.days.find(d => d.date === T)!.meals.find(x => x.slot === 'fruehstueck')!; return e.state.recipes.find(x => x.id === m.recipeId)!.ingredients.map(i => [e.state.foods.find(f => f.id === i.foodId)!.name.split(' ')[0], i.grams]) }
+    for (const [t, exp] of [['Trage heute zum Frühstück 250 ml Haferdrink ein', [['Haferdrink', 258]]], ['Trage heute zum Frühstück 250ml Haferdrink ein', [['Haferdrink', 258]]], ['Jeden Tag zum Frühstück 0,2 l Haferdrink und 2 Eier essen', [['Haferdrink', 206], ['Hühnerei', 110]]], ['Jeden Tag zum Frühstück einen halben Liter Wasser trinken', [['Wasser', 500]]], ['Trage heute zum Frühstück 10 ml Olivenöl ein', [['Olivenöl', 9]]], ['Zum Frühstück täglich 1.5 Bananen', [['Banane', 180]]], ['Trage heute zum Frühstück 1.5 Bananen ein', [['Banane', 180]]], ['Trage heute zum Frühstück 1,5 Bananen ein', [['Banane', 180]]], ['Trage heute zum Frühstück anderthalb Bananen ein', [['Banane', 180]]], ['Trage heute zum Frühstück 2 Äpfel ein', [['Apfel', 300]]], ['Zum Frühstück täglich 2 Eier und 200 g Hackfleisch', [['Hühnerei', 110], ['Rinderhackfleisch', 200]]]] as const) expect(go(t), t).toEqual(exp)
+    expect((cmd('Trage heute zum Frühstück 250 ml Haferdrink ein') as unknown as { notes: string[] }).notes.join()).toContain('250 ml Haferdrink ≈ 258 g')
+    expect(cmd('Trage heute zum Frühstück 200 ml Haferflocken ein')).toMatchObject({ kind: 'clarify', options: [] })
+    for (const t of ['Trage heute zum Frühstück 250 ml Milch ein', 'Trage heute zum Frühstück 10 ml Öl ein', 'Trage heute zum Frühstück 30 g Nüsse ein']) expect(cmd(t), t).toMatchObject({ kind: 'clarify', options: [], question: expect.stringContaining('Meine Lebensmittel') })
+    for (const [t, n] of [['1.500 g', '1500 g'], ['am 1.5. gegessen', 'am 1.5. gegessen'], ['am 20.11 Eier', 'am 20.11 Eier'], ['20.11 zum Frühstück', '20.11 zum Frühstück'], ['82.5 kg', '82,5 kg'], ['5.1.2027', '5.1.2027']]) expect(normAmounts(t)).toBe(n)
+  })
+  it('Datum ohne Schlusspunkt bleibt ein Datum, Jahreszahl ist kein Kalorienwert', () => {
+    for (const t of ['Frühstück 20.11 halbieren', 'Halbiere 20.11 Frühstück', 'Halbiere Mittagessen 20.11 bitte', 'Frühstück 20.11 löschen', '20.11 Frühstück löschen', 'Montag 20.11 Mittagessen tauschen', '1.5 Frühstück löschen', 'Frühstück 14.11 gegessen', 'Plan ab 20.11 neu']) expect(normAmounts(t), t).toBe(t)
+    for (const t of ['Halbiere 20.11 Frühstück', 'Halbiere Mittagessen 20.11 bitte', 'Frühstück 20.11 löschen']) expect(JSON.stringify(cmd(t)), t).toContain('2026-11-20')
+    for (const t of ['Am 20.11.2026 2500 kcal', 'Kalorienziel am 20.11.2026: 2500 kcal', 'Am 20. November 2026 2500 kcal']) expect(cmd(t).commands, t).toEqual([expect.objectContaining({ type: 'update_calorie_target', kcal: 2500, date: '2026-11-20' })])
+  })
+  it('Lebensmittel: Ein-/Mehrzahl richtig, Oberbegriffe und andere Erzeugnisse nie still', () => {
+    const f = (n: string) => foodFor(s0, n)?.name
+    for (const [n, w] of [['Tomaten', 'Tomate'], ['Walnuss', 'Walnüsse'], ['Bananen', 'Banane'], ['Eier', 'Hühnerei'], ['Ei', 'Hühnerei'], ['Hackfleisch', 'Rinderhackfleisch (roh)'], ['Lachs', 'Lachsfilet'], ['Kartoffeln', 'Kartoffel (geschält, roh)'], ['Haferflocken', 'Haferflocken'], ['Joghurt', 'Naturjoghurt (3,5 %)'], ['Tomatenmark', 'Tomatenmark'], ['Butter', 'Butter'], ['Thunfisch', 'Thunfisch (Dose, im eigenen Saft)'], ['Mandeln', 'Mandeln']]) expect(f(n), n).toBe(w)
+    for (const n of ['Nüsse', 'Nüssen', 'Nuss', 'Säfte', 'Saft', 'Öl', 'Gemüse', 'Huhn', 'Weizen', 'Milch', 'Brot', 'Käse', 'Fisch', 'Kokos']) expect(f(n), n).toBeUndefined()
+    expect(JSON.stringify(cmd('Ich mag kein Gemüse').commands ?? [])).not.toContain('Gemüsebrühe')
+    const both = JSON.stringify(cmd('Jeden Tag zum Frühstück 2 Eier essen und 200 ml Haferdrink trinken')); expect(both).toContain('Hühnerei'); expect(both).toContain('Haferdrink')
+  })
+  it('Neuberechnung ohne laufenden Plan bietet nur Mögliches an', () => {
+    const P2 = (st: AppState) => parseCommands('Berechne den Plan neu', { state: st, today: T }) as unknown as { options: { commands: never[] }[] }
+    const late = { ...s0, plan: { ...s0.plan!, days: s0.plan!.days.filter(d => d.date > plus(3)) } } as AppState
+    for (const st of [late, { ...s0, plan: null } as unknown as AppState]) for (const o of P2(st).options) { const e = commit(o.commands, st, 'user', T); expect(e.ok, JSON.stringify(o)).toBe(true) }
+  })
+  it('Ausschlüsse: alle genannten Lebensmittel oder Rückfrage, nie nur ein Teil', () => {
+    const names = (c: { type: string }[] | undefined) => (c as unknown as { food_name: string }[] | undefined)?.map(x => x.food_name).sort()
+    for (const [t, w] of [['Ich mag keinen Lachs und keine Bananen', ['Banane', 'Lachsfilet']], ['Schließe Eier und Lachs aus', ['Hühnerei', 'Lachsfilet']], ['Ich esse keine Eier und keinen Lachs', ['Hühnerei', 'Lachsfilet']], ['Schließe Gurken, Zucchini und Brokkoli aus', ['Brokkoli', 'Gurke', 'Zucchini']], ['Schließe Lachsfilet aus', ['Lachsfilet']]] as const) { expect(cmd(t).kind, t).toBe('commands'); expect(names(cmd(t).commands), t).toEqual(w) }
+    const opt = (t: string) => { const r = cmd(t); expect(r.kind, t).toBe('clarify'); return names(r.options![0]?.commands as never) ?? [] }
+    expect(opt('Ich esse kein Rind')).toEqual(['Rind Hüfte / Rumpsteak (roh)', 'Rinderhackfleisch (roh)']); expect(opt('Schließe Schwein aus')).toEqual(['Kochschinken', 'Schweinefilet', 'Speck (roh)'])
+    expect(opt('Ich mag keine Tomaten')).toEqual(['Tomate', 'Tomatenmark']); expect(names(cmd('Ich mag keine Bohnen und keine Linsen').commands)).toEqual([expect.stringMatching(/Kidneybohnen/), expect.stringMatching(/Linsen/)]); expect(opt('Ich mag keine Nüsse')).toEqual(expect.arrayContaining(['Walnüsse', 'Haselnüsse', 'Mandeln', 'Macadamia-Nüsse', 'Erdnussmus']))
+    for (const t of ['Schließe Eier und Raumschiffe aus', 'Ich mag kein Gemüse', 'Ich mag keinen Saft']) expect(cmd(t), t).toMatchObject({ kind: 'clarify', options: [] })
+    for (const t of ['Gibt es ein Rezept ohne Eier?', 'Kann ich Kuchen ohne Eier backen?']) expect(cmd(t).kind, t).toBe('none')
+    for (const t of ['Heute Frühstück ohne Eier', 'Ich esse keine Eier zum Frühstück', 'Ich möchte einen Kuchen ohne Eier']) expect(opt(t), t).toEqual(['Hühnerei'])
+    for (const t of ['Ich mag keine Nüsse', 'Ich esse kein Fleisch', 'Ich mag keine Milchprodukte']) { const e = commit(cmd(t).options![0].commands as never, s0, 'user', T); expect(e.ok, `${t} ${e.ok ? '' : e.reason}`).toBe(true) }
+    const k = JSON.stringify(cmd('Jeden Tag zum Frühstück 2 Eier essen, 200 ml Haferdrink trinken')); expect(k).toContain('Hühnerei'); expect(k).toContain('Haferdrink')
+    expect((parseCommands('Erstelle mir einen neuen Wochenplan', { state: { ...s0, plan: null } as unknown as AppState, today: T }) as { commands?: unknown[] }).commands).toEqual([{ type: 'create_plan', days: 7 }])
+  })
+  it('Vorlieben: weder/noch, volle Listennamen, Eigenschaftswörter', () => {
+    const cs = (t: string) => cmd(t).commands as unknown as { food_name: string; preference: string }[]
+    for (const t of ['Ich mag weder Eier noch Lachs', 'Ich esse weder Eier noch Lachs']) expect(cs(t)?.map(c => [c.food_name, c.preference]), t).toEqual([['Hühnerei', 'excluded'], ['Lachsfilet', 'excluded']])
+    for (const t of ['Ich mag Eier nicht', 'Ich mag Lachs?', 'Ich mag Lachs nicht besonders']) expect(JSON.stringify(cmd(t)), t).not.toContain('preferred')
+    for (const f of s0.foods) for (const [t, p] of [[`Schließe ${f.name} aus`, 'excluded'], [`Bevorzuge ${f.name}`, 'preferred'], [`Setze ${f.name} auf die Favoriten`, 'favorite'], [`Ich möchte ${f.name} wieder erlauben`, 'allowed']]) {
+      const r = cmd(t), all = [...(r.commands ?? []), ...(r.options ?? []).flatMap(o => o.commands)] as unknown as { food_name: string; preference: string }[]
+      expect(all.some(c => c.food_name === f.name && c.preference === p), `${t}: ${JSON.stringify(r).slice(0, 200)}`).toBe(true); if (r.commands) expect(all.map(c => c.food_name), t).toEqual([f.name])
+    }
+    const o = (t: string) => cmd(t).options!.map(x => (x.commands as unknown as { food_name: string }[]).map(c => c.food_name))
+    expect(o('Ich mag keine rote Paprika')).toContainEqual(['Paprika (rot)']); expect(o('Ich mag keine rote Paprika').flat()).not.toContain('Rote Bete'); expect(o('Ich mag keine frischen Tomaten').flat()).not.toContain('Frischkäse (Doppelrahmstufe)')
+    expect(cs('Ich mag keine roten Linsen').map(c => c.food_name)).toEqual(['Rote Linsen (trocken, roh)']); expect(cs('Bevorzuge Haferflocken zum Frühstück').map(c => c.food_name)).toEqual(['Haferflocken'])
+    expect(o('Bevorzuge Rind').length).toBe(2); expect(o('Schließe alle Nüsse aus')[0].length).toBeGreaterThan(3)
+  })
+  it('Verneinte Befehle ändern nichts; nach Mahlzeit oder Klammer fällt nichts weg', () => {
+    for (const neg of ['keine', 'keinen', 'weder']) for (const f of ['Schließe % Lachs aus', 'Schließe % Lachs mehr aus', 'Streiche % Lachs aus dem Plan', 'Sperre % Lachs aus dem Plan', 'Nimm % Lachs in die Favoriten', 'Entferne % Lachs aus meinen bevorzugten Lebensmitteln', '% Lachs wieder erlauben', 'Bevorzuge % Lachs']) { const t = f.replace('%', neg); expect(cmd(t).commands, t).toBeUndefined(); expect(cmd(t).options ?? [], t).toEqual([]) }
+    for (const t of ['Schließe keine Eier mehr aus', 'Schließe Lachs nicht aus', 'Schließe weder Eier noch Lachs aus', 'Ich mag Lachs (nicht)', 'Ich mag keine Eier (außer im Kuchen)']) expect(cmd(t).commands, t).toBeUndefined()
+    const all = (t: string) => { const r = cmd(t); return [...new Set([...(r.commands ?? []), ...(r.options?.[0]?.commands ?? [])].map(c => (c as unknown as { food_name: string }).food_name))].sort() }
+    expect(all('Ich mag keine Eier zum Frühstück und keinen Lachs')).toEqual(['Hühnerei', 'Lachsfilet']); expect(all('Bevorzuge Lachs zum Frühstück und Tofu zum Abendessen')).toEqual(['Lachsfilet', 'Tofu natur'])
+    for (const t of ['Ich mag heute Lachs', 'Ich mag keine gekochten Eier', 'Ich mag keinen gebratenen Lachs']) expect(cmd(t).kind, t).toBe('clarify')
+    for (const t of ['Ich mag keine Eier', 'Ich esse keinen Lachs mehr', 'Alles ohne Lachs', 'Schließe Lachs aus']) expect(cmd(t).kind, t).toBe('commands')
   })
 })

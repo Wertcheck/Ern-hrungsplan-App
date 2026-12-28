@@ -40,7 +40,7 @@ export const newSchemas = [
   z.object({ type: z.literal('remove_food'), food_name: z.string().min(1).max(200), food_id: z.string().max(120).optional(), reason }),
   z.object({ type: z.literal('update_food_preferences'), food_name: z.string().min(1).max(200), preference: z.enum(['favorite', 'unfavorite', 'preferred', 'not_preferred', 'excluded', 'allowed']), food_id: z.string().max(120).optional(), reason }),
   z.object({ type: z.literal('set_diets'), styles: z.array(z.enum(STYLES)).min(1).max(8), mode: z.enum(['set', 'add', 'remove']), reason }),
-  z.object({ type: z.literal('regenerate_plan'), scope: z.enum(['day', 'week', 'month']), date: date.optional(), reason }),
+  z.object({ type: z.literal('regenerate_plan'), scope: z.enum(['day', 'week', 'month']), date: date.optional(), /** genaue Tageszahl, hat Vorrang vor scope */ days: z.number().int().min(1).max(31).optional(), reason }),
   z.object({ type: z.literal('update_recipe'), recipe_name: z.string().min(1).max(120), name: z.string().min(1).max(80).optional(), slots: z.array(slot).min(1).max(4).optional(), ingredients: z.array(ing).min(1).max(30).optional(), steps: z.array(z.string().max(300)).max(15).optional(), reason }),
   z.object({ type: z.literal('set_calorie_mode'), mode: z.enum(['auto', 'manual']), reason }),
   z.object({ type: z.literal('update_pantry'), op: z.enum(['add', 'remove', 'clear']), food_name: z.string().min(1).max(200).optional(), reason }),
@@ -276,12 +276,12 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       const start = p.date ?? today
       const from = plan.days.findIndex(d => d.date >= start)
       if (from < 0) return no('Ab diesem Datum gibt es keine Plantage')
-      const n = p.scope === 'day' ? 1 : p.scope === 'week' ? 7 : 30
-      const dates = plan.days.slice(from, from + n).map(d => d.date)
-      if (p.scope === 'day' && dates[0] !== start) return no(`${start} liegt nicht im Plan`)
+      const n = p.days ?? (p.scope === 'day' ? 1 : p.scope === 'week' ? 7 : 30)
+      const dates = plan.days.slice(from, from + n).map(d => d.date).filter(d => !p.days || Date.parse(d) < Date.parse(start) + n * 86_400_000)
+      if ((n === 1 || p.days) && dates[0] !== start) return no(`${start} liegt nicht im Plan`)
       const r = regenerateDays(plan, ctx, state.profile.mealCount, dates, { seed: Date.now() % 100000, extraMeals: state.profile.extraMeals !== false })
       const next = { ...state, plan: r.plan }, sd = shoppingDiff(state, next)
-      return { ok: true, cls: 'B', next, preview: { title: p.scope === 'day' ? 'Tagesplan neu berechnen' : p.scope === 'week' ? 'Wochenplan neu berechnen' : 'Monatsplan neu berechnen', lines: [`${dates.length} Tag(e): ${dates[0]}${dates.length > 1 ? ` – ${dates.at(-1)}` : ''}`, 'Manuelle Änderungen an diesen Tagen werden ersetzt (rückgängig machbar)', ...(sd ? [sd] : [])], warnings: r.notes } }
+      return { ok: true, cls: 'B', next, preview: { title: p.days && p.days > 1 ? `Plan für ${dates.length} ${dates.length === 1 ? 'Tag' : 'Tage'} neu berechnen` : p.scope === 'day' ? 'Tagesplan neu berechnen' : p.scope === 'week' ? 'Wochenplan neu berechnen' : 'Monatsplan neu berechnen', lines: [`${dates.length} Tag(e): ${dates[0]}${dates.length > 1 ? ` – ${dates.at(-1)}` : ''}`, 'Manuelle Änderungen an diesen Tagen werden ersetzt (rückgängig machbar)', ...(sd ? [sd] : [])], warnings: [...(p.days && dates.length < p.days ? [`Gewünscht waren ${p.days} Tage, dein Plan hat ab ${start} aber nur ${dates.length}.`] : []), ...r.notes] } }
     }
     case 'update_recipe': {
       const q = normalize(p.recipe_name)
