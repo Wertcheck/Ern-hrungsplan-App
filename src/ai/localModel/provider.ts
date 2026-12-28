@@ -84,7 +84,7 @@ export async function interpretLocal(text: string, state: AppState, today: strin
     // Der Vorschlag darf nie weiter reichen als der Satz: Frage/Verneinung → nichts, einzelner Tag → nur dieser Tag, mehrere Tage → Rückfrage
     const v = p.value, scope = slotIntentScope(text, today), steps = v.type === 'multi' ? v.actions : [v]
     const series = steps.some(x => SERIES.has(x.type)), t = fold(text)
-    if (steps.some(x => x.type === 'create_plan') && hasPlanWish(text)) return { kind: 'clarify', question: PLAN_WISH_TEXT, options: [], notes: [] }
+    if (steps.some(x => x.type === 'create_plan' || x.type === 'regenerate_plan') && hasPlanWish(text)) return { kind: 'clarify', question: PLAN_WISH_TEXT, options: [], notes: [] }
     if (scope.negated && steps.some(x => NOT_WHEN_NEGATED.has(x.type))) return { kind: 'none' }
     if (steps.some(x => x.type === 'remove_meal') && /\bnicht\b[^,.]*\b(entfern|losch|streich|weg|raus)|\bkein\w*\b[^,.]*\b(entfern|losch|streich)/.test(t)) return { kind: 'none' }
     if (scope.negated && !/\bkein\w* [^,.]*\bmehr\b|\bnicht mehr\b/.test(t) && steps.some(x => x.type === 'update_shopping_list' || x.type === 'set_eaten')) return { kind: 'none' }

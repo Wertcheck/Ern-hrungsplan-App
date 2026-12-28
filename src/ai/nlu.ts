@@ -101,7 +101,7 @@ export function parseWhen(t: string, today: string): When {
       const iso = (yr: number) => `${yr}-${String(mon).padStart(2, '0')}-${String(Number(dm[1])).padStart(2, '0')}`
       // Ohne Jahresangabe das nächstliegende Jahr: am 28.12. ist „5. Januar“ der kommende, am 2.1. ist „31.12.“ der vergangene
       // Vergangenes („Gewichtseintrag vom 1.5.“, „am 1.5. gegessen“) meint immer das letzte solche Datum
-      if (!dm[4] && /\b(gegessen|gefruhstuckt|gewichtseintrag\w*|gewogen|wog|hatte|habe|war|gab)\b/.test(t)) return { kind: 'date', date: iso(iso(y) > today ? y - 1 : y) }
+      if (!dm[4] && /\b(gegessen|gefruhstuckt|gewichtseintrag\w*|gewogen|wog)\b/.test(t)) return { kind: 'date', date: iso(iso(y) > today ? y - 1 : y) }
       const off = dm[4] ? 0 : (Date.parse(iso(y)) - Date.parse(today)) / 86_400_000
       return { kind: 'date', date: iso(off < -180 ? y + 1 : off > 330 ? y - 1 : y) }
     }
@@ -190,12 +190,14 @@ export function splitClauses(raw: string): string[] {
 
 const realDate = (iso: string) => { const d = new Date(`${iso}T00:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso }
 /** Wörter, die zu einem reinen Planauftrag gehören. Alles andere kann ein Wunsch sein („Zöliakie“, „halal“, „lass Milch weg“), den ein neuer Plan übergehen würde. */
-const PLAN_WORDS = new Set('bitte danke hallo hi hey moin servus guten tag abend james mir uns mich ich du wir kannst konntest konnen wurdest wurde will mochte mochten brauche hatte gern gerne mal doch jetzt neu neue neuen neuer neues einen ein eine den die das der dem meinen mein meine unseren plan plane planen planst ernahrungsplan essensplan wochenplan speiseplan erstelle erstellen erstellst mach mache machen machst generiere berechne tage tagen woche wochen fur ab am von mit und dann los nachsten nachste kommenden kommende diese dieser heute morgen ubermorgen montag dienstag mittwoch donnerstag freitag samstag sonnabend sonntag januar februar marz april mai juni juli august september oktober november dezember ein zwei drei vier funf sechs sieben acht neun zehn vierzehn'.split(' '))
-export const hasPlanWish = (text: string): boolean => (fold(text).match(/[^\W\d_]+/g) ?? []).some(w => !PLAN_WORDS.has(w))
+const PLAN_WORDS = new Set('bitte danke hallo hi hey moin servus guten tag abend james mir uns mich ich du wir kannst konntest konnen wurdest wurde will mochte mochten brauche hatte gern gerne mal doch jetzt neu neue neuen neuer neues einen ein eine den die das der dem meinen mein meine unseren plan plane planen planst ernahrungsplan essensplan wochenplan tagesplan monatsplan tag speiseplan erstelle erstellen erstellst mach mache machen machst generiere berechne tage tagen woche wochen fur ab am von mit und dann los nachsten nachste kommenden kommende diese dieser heute morgen ubermorgen montag dienstag mittwoch donnerstag freitag samstag sonnabend sonntag januar februar marz april mai juni juli august september oktober november dezember ein monat ja ok okay super gut prima diesen alles heutigen essen mahlzeiten ganze ganzen gesamten komplett komplette kompletten nochmal noch einmal berechnen neuberechnen aktuellen'.split(' '))
+/** Zahlen zählen nur als Dauer oder Datum zum Planauftrag; „mit 1800“ oder „für vier“ ist ein Wunsch. */
+export const hasPlanWish = (text: string): boolean => (fold(text)
+  .replace(/\b(?:\d{1,2}|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|elf|zwolf|vierzehn) (?=(?:tage?n?|wochen?|monate?)\b)/g, ' ')
+  .replace(/\b\d{1,2}\. ?(?:\d{1,2}\b\.?|januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember)(?: ?20\d\d\b)?/g, ' ')
+  .match(/[^\W_]+/g) ?? []).some(w => !PLAN_WORDS.has(w))
 export const PLAN_WISH_TEXT = 'Zusätzliche Wünsche kann ich nicht im selben Satz in einen neuen Plan übernehmen, deshalb habe ich keinen Plan erstellt. Lege Allergien, Ausschlüsse und Ernährungsweise zuerst unter „Einstellungen“ fest. Sag danach „Plane 7 Tage“, dann halte ich sie im ganzen Plan ein.'
-/** Einstellungen, die vor einem neuen Plan gelten müssen */
-const BEFORE_PLAN = new Set(['update_food_preferences', 'update_food', 'add_food', 'remove_food', 'set_diets', 'set_restriction', 'set_strict_traces', 'custom_exclusion', 'set_custom_rule', 'update_oil_preferences', 'set_calorie_mode', 'update_calorie_target', 'update_macros', 'update_nutrition_goal', 'update_activity_level', 'update_user_profile', 'update_weight', 'update_target_weight'])
-const MEAL_OPS = new Set(['set_portion', 'remove_meal', 'swap_meal', 'add_meal', 'set_eaten', 'set_slot_foods', 'ensure_food_in_slot'])
+const PLAN_CMDS = new Set(['create_plan', 'regenerate_plan'])
 const GREETING = /^(?:(?:hallo|hi|hey|moin|servus|guten (?:morgen|tag|abend)|danke|bitte|james|ok|okay|ja|super|gut)\s*)+$/
 
 export function parseCommands(raw: string, input: NluInput): NluResult {
@@ -212,18 +214,16 @@ export function parseCommands(raw: string, input: NluInput): NluResult {
     else if (r.kind === 'clarify') { if (clarify) unparsed.push(c); else clarify = { ...r, notes: [...r.notes] } }
     else if (!GREETING.test(c)) unparsed.push(c)
   }
-  // Neuer Plan: Bleibt ein Teil unverstanden („Ich bin allergisch gegen Nüsse. Erstelle einen Plan“), keinen Plan anbieten, der ihn übergeht
-  const planned = [...commands, ...(clarify as Extract<NluResult, { kind: 'clarify' }> | null)?.options.flatMap(o => o.commands) ?? []].some(x => x.type === 'create_plan')
-  if (planned && unparsed.length) return { kind: 'clarify', question: `Diesen Teil kann ich beim Planen nicht berücksichtigen: „${unparsed.join('“, „')}“. ${PLAN_WISH_TEXT}`, options: [], notes: [] }
-  if (planned && commands.some(x => MEAL_OPS.has(x.type))) return { kind: 'clarify', question: 'Ein neuer Plan ersetzt alle Mahlzeiten. Sag mir bitte zuerst nur den Plan, z. B. „Plane 7 Tage“, und danach die Änderung an der Mahlzeit.', options: [], notes: [] }
-  // Einstellungen → Plan → Werte für einzelne Tage (sonst überschreibt der neue Plan „heute 3000 kcal“)
-  const before = (x: Command) => BEFORE_PLAN.has(x.type) && !(x.type === 'update_calorie_target' && x.scope !== 'permanent')
-  const rank = (x: Command) => before(x) ? 0 : (x.type as string) === 'create_plan' ? 1 : 2
-  if (planned) commands.sort((a, b) => rank(a) - rank(b))
-  else if (commands.length && !commands.some(x => x.type === 'regenerate_plan') && /\bplane \d{1,2} tage?\b|\b(erstelle|mach|mache)\b.{0,20}plan\b/.test(whole)) notes.push('Einen neuen Plan habe ich dabei nicht erstellt. Sag dafür z. B. „Plane 7 Tage“.')
-  // „Nur vegan. Erstelle einen Plan“: erkannte Einstellungen gehören zu jeder Auswahl, sonst entstünde ein Plan ohne sie
-  const open = clarify as Extract<NluResult, { kind: 'clarify' }> | null
-  if (planned && open?.options.some(o => o.commands.some(x => x.type === 'create_plan'))) return { ...open, notes: [...notes, ...open.notes], options: open.options.map(o => ({ ...o, commands: [...commands.filter(before), ...o.commands, ...commands.filter(x => !before(x))] })) }
+  // Ein neuer Plan wird nur angeboten, wenn die ganze Nachricht nichts anderes enthält. Sonst könnte er einen Wunsch übergehen („… allergisch gegen Nüsse. Plane 7 Tage“).
+  const isPlan = (x: Command) => PLAN_CMDS.has(x.type), open = clarify as Extract<NluResult, { kind: 'clarify' }> | null
+  const inOptions = !!open?.options.some(o => o.commands.some(isPlan))
+  if ((inOptions || commands.some(isPlan)) && hasPlanWish(raw)) {
+    const rest = commands.filter(x => !isPlan(x))
+    if (inOptions) clarify = null
+    if (!rest.length && !clarify) return { kind: 'clarify', question: PLAN_WISH_TEXT, options: [], notes: [] }
+    commands.splice(0, commands.length, ...rest)
+    notes.push('Einen neuen Plan habe ich noch nicht erstellt, damit keiner deiner Wünsche übergangen wird. Prüfe Allergien und Ausschlüsse in den Einstellungen und sag danach „Plane 7 Tage“.')
+  } else if (commands.length && !commands.some(isPlan) && /\bplane \d{1,2} tage?\b|\b(erstelle|mach|mache)\b.{0,20}plan\b/.test(whole)) notes.push('Einen neuen Plan habe ich dabei nicht erstellt. Sag dafür z. B. „Plane 7 Tage“.')
   // Bei einer Rückfrage werden die übrigen Teile nicht ausgeführt → sagen statt still weglassen
   if (clarify && commands.length) notes.push('Der andere Teil deines Wunsches ist noch nicht ausgeführt. Sag ihn mir danach bitte noch einmal.')
   if (clarify && unparsed.length) notes.push(`Nicht verstanden: „${unparsed.join('“, „')}“`)

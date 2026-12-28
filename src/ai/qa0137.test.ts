@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CASE_TODAY as T, baseState } from './local/cases'
-import { buildContext, dayTotals } from '../domain/planner'
+import { buildContext } from '../domain/planner'
 import { HELP_TEXT, fallbackText, localAnswer, planInfo } from './local'
-import { followUp, parseCommands } from './nlu'
+import { followUp, hasPlanWish, parseCommands } from './nlu'
 import { forbiddenMentions, smallTalk, talkKind } from './persona'
 import { guardChatText, interpretLocal, isPureQuestion, trimCut } from './localModel/provider'
 import { __setPluginForTests, type LocalLlmPlugin } from './localModel/bridge'
@@ -201,9 +201,10 @@ describe('Gegenprüfung 0.13.8: Rückschritte', () => {
   })
   it('neuer Plan übergeht nie einen Teil des Wunsches', () => {
     for (const t of ['Ich bin allergisch gegen Nüsse. Erstelle einen Plan.', 'Ich habe eine Nussallergie, erstelle mir einen Plan', 'Plane 7 Tage. Ich vertrage keine Milch.', 'Plane 7 Tage, ohne Nüsse', 'Erstelle einen Plan und beachte meine Glutenunverträglichkeit']) expect(JSON.stringify(cmd(t)), t).not.toContain('create_plan')
-    for (const t of ['Ich bin Veganer. Mach einen Plan', 'Ernähre mich vegan. Erstelle einen Plan']) { const r = cmd(t); for (const o of r.options ?? []) expect(o.commands.map(c => (c as { type: string }).type), t).toEqual(['set_diets', 'create_plan']) }
     expect(cmd('Hallo. Plane 7 Tage').commands).toEqual([{ type: 'create_plan', days: 7 }])
-    expect(cmd('Plane 7 Tage und schließe Lachsfilet aus').commands!.map(c => c.type)).toEqual(['update_food_preferences', 'create_plan'])
+    for (const [t, types] of [['Plane 7 Tage und schließe Lachsfilet aus', ['update_food_preferences']], ['Ich wiege 80 kg und bin allergisch gegen Nüsse. Plane 7 Tage.', ['update_weight']], ['Ich bin allergisch gegen Nüsse, heute 3000 kcal und plane 7 Tage', ['update_calorie_target']], ['Ernähre mich vegan. Erstelle einen Plan', ['set_diets']]] as const) { const r = cmd(t) as unknown as { commands?: { type: string }[]; notes: string[] }; expect(r.commands?.map(c => c.type), t).toEqual(types); expect(r.notes.join(), t).toMatch(/noch nicht erstellt/) }
+    for (const t of ['Plane die Woche ohne Nüsse neu', 'Berechne den Plan vegan neu', 'Berechne den Plan neu, ich bin allergisch gegen Nüsse', 'Ich möchte abnehmen und habe eine Nussallergie. Plane 7 Tage', 'Ich will vegan essen und vertrage keine Nüsse, plane 7 Tage']) expect(JSON.stringify(cmd(t)), t).not.toMatch(/create_plan|regenerate_plan/)
+    for (const t of ['Berechne meinen Plan neu', 'Plane die Woche neu', 'Plane heute neu']) expect(cmd(t).commands!.map(c => c.type), t).toEqual(['regenerate_plan'])
   })
   it('Jahreswechsel, genanntes Jahr, ungültige Tage', () => {
     const at = (t: string, today: string) => parseCommands(t, { state: s0, today }) as { kind: string; question?: string; commands?: { start_date?: string }[] }
@@ -212,15 +213,16 @@ describe('Gegenprüfung 0.13.8: Rückschritte', () => {
     for (const t of ['Plane 7 Tage ab 31.2.', 'Plane 7 Tage ab 32.1.']) expect(at(t, '2027-01-02').question, t).toMatch(/gibt es nicht/)
     expect(at('5. Januar 2500 kcal', '2026-12-28').commands).toEqual([expect.objectContaining({ date: '2027-01-05', kcal: 2500 })]); expect(at('5. Januar 2050 kcal', '2026-12-28').commands).toEqual([expect.objectContaining({ date: '2027-01-05', kcal: 2050 })])
   })
-  it('Tageswert nach neuem Plan, Mahlzeit + Plan getrennt, vergangene Daten', () => {
-    for (const t of ['Heute 3000 kcal und plane 7 Tage', 'Heute 3000 kcal und erstelle einen Plan für 7 Tage']) {
-      const c = cmd(t).commands!; expect(c.map(x => x.type), t).toEqual(['create_plan', 'update_calorie_target'])
-      const r = commit(c as never, s0, 'user', T); if (!r.ok) throw new Error(r.reason)
-      expect(Math.abs(dayTotals(r.state.plan!.days.find(d => d.date === T)!, buildContext(r.state.foods, r.state.recipes, r.state.prefs)).kcal - 3000), t).toBeLessThan(150)
-    }
-    expect(cmd('Halbiere das Frühstück heute und plane 7 Tage')).toMatchObject({ kind: 'clarify', options: [] })
+  it('vergangene und künftige Daten', () => {
     expect(JSON.stringify(cmd('Plane 7 Tage und heute 3000 kcal'))).toMatch(/create_plan|nicht erstellt/)
     expect((cmd('Hey James, plane 7 Tage') as unknown as { notes: string[] }).notes).toEqual([])
     for (const t of ['Lösche den Gewichtseintrag vom 1.5.', 'Ich habe am 1.5. das Frühstück gegessen']) expect(JSON.stringify(cmd(t)), t).toContain('2026-05-01')
+    for (const t of ['Am 20.11. habe ich Besuch: 2500 kcal', 'Halbiere das Mittagessen am 20.11. weil ich abends Besuch habe']) expect(JSON.stringify(cmd(t)), t).toContain('2026-11-20')
+    expect(planInfo('Was habe ich am 20.11. zum Mittagessen?', s0, cx, T)).toMatch(/kcal/)
+  })
+  it('Planauftrag: Zahlen ohne Dauer sind Wünsche, übliche Einleitungen nicht', () => {
+    for (const t of ['Berechne den Plan neu mit 1800', 'Plane die Woche neu mit 3000', 'Berechne den Wochenplan für vier neu', 'Berechne den Plan neu mit 40/30/30', 'Plane 7 Tage mit 2000']) { expect(hasPlanWish(t), t).toBe(true); expect(JSON.stringify(cmd(t)), t).not.toMatch(/create_plan|regenerate_plan/) }
+    for (const t of ['Ja, berechne den Plan neu', 'Super, erstelle einen Plan für 7 Tage', 'Okay, erstelle einen Plan', 'Ok, plane 7 Tage', 'Plane 3 Tage ab diesen Sonntag', 'Plane 7 Tage ab 5.1.2027', 'Plane 7 Tage ab 20.11.', 'Berechne den heutigen Tag neu', 'Erstelle mir einen Plan für zwei Wochen']) { expect(hasPlanWish(t), t).toBe(false); expect(JSON.stringify(cmd(t)), t).toMatch(/create_plan|regenerate_plan/) }
+    for (const t of ['Plane alles neu', 'Plane mein Essen neu', 'Plane zwölf Tage']) expect(hasPlanWish(t), t).toBe(false)
   })
 })
