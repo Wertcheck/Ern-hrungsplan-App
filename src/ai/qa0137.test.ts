@@ -288,11 +288,26 @@ describe('Gegenprüfung 0.13.8: Rückschritte', () => {
     expect(o('Bevorzuge Rind').length).toBe(2); expect(o('Schließe alle Nüsse aus')[0].length).toBeGreaterThan(3)
   })
   it('Verneinte Befehle ändern nichts; nach Mahlzeit oder Klammer fällt nichts weg', () => {
-    for (const neg of ['keine', 'keinen', 'weder']) for (const f of ['Schließe % Lachs aus', 'Schließe % Lachs mehr aus', 'Streiche % Lachs aus dem Plan', 'Sperre % Lachs aus dem Plan', 'Nimm % Lachs in die Favoriten', 'Entferne % Lachs aus meinen bevorzugten Lebensmitteln', '% Lachs wieder erlauben', 'Bevorzuge % Lachs']) { const t = f.replace('%', neg); expect(cmd(t).commands, t).toBeUndefined(); expect(cmd(t).options ?? [], t).toEqual([]) }
-    for (const t of ['Schließe keine Eier mehr aus', 'Schließe Lachs nicht aus', 'Schließe weder Eier noch Lachs aus', 'Ich mag Lachs (nicht)', 'Ich mag keine Eier (außer im Kuchen)']) expect(cmd(t).commands, t).toBeUndefined()
+    for (const neg of ['keine', 'keinen', 'weder']) for (const f of ['Schließe % Lachs aus', 'Streiche % Lachs aus dem Plan', 'Sperre % Lachs aus dem Plan', 'Nimm % Lachs in die Favoriten', 'Entferne % Lachs aus meinen bevorzugten Lebensmitteln', '% Lachs wieder erlauben', 'Bevorzuge % Lachs']) { const t = f.replace('%', neg); expect(cmd(t).commands, t).toBeUndefined(); expect(cmd(t).options ?? [], t).toEqual([]) }
+    for (const t of ['Schließe Lachs nicht aus', 'Schließe weder Eier noch Lachs aus', 'Ich mag Lachs (nicht)', 'Ich mag keine Eier (außer im Kuchen)']) expect(cmd(t).commands, t).toBeUndefined()
     const all = (t: string) => { const r = cmd(t); return [...new Set([...(r.commands ?? []), ...(r.options?.[0]?.commands ?? [])].map(c => (c as unknown as { food_name: string }).food_name))].sort() }
     expect(all('Ich mag keine Eier zum Frühstück und keinen Lachs')).toEqual(['Hühnerei', 'Lachsfilet']); expect(all('Bevorzuge Lachs zum Frühstück und Tofu zum Abendessen')).toEqual(['Lachsfilet', 'Tofu natur'])
     for (const t of ['Ich mag heute Lachs', 'Ich mag keine gekochten Eier', 'Ich mag keinen gebratenen Lachs']) expect(cmd(t).kind, t).toBe('clarify')
     for (const t of ['Ich mag keine Eier', 'Ich esse keinen Lachs mehr', 'Alles ohne Lachs', 'Schließe Lachs aus']) expect(cmd(t).kind, t).toBe('commands')
+  })
+  it('Favoriten und Wieder-Erlauben: natürliche Formen wirken auf das Lebensmittel', () => {
+    const lachs = s0.foods.find(f => f.name === 'Lachsfilet')!, ei = s0.foods.find(f => f.name === 'Hühnerei')!
+    const st = prefs({ favoriteFoods: [lachs.id], excludedFoods: [lachs.id, ei.id], preferredFoods: [] })
+    const run = (t: string, s: AppState = st) => { const r = parseCommands(t, { state: s, today: T } as never) as unknown as R; expect(r.kind, `${t}: ${JSON.stringify(r).slice(0, 200)}`).toBe('commands'); const e = commit(r.commands as never, s, 'user', T); expect(e.ok, `${t} ${e.ok ? '' : e.reason}`).toBe(true); return (e as { state: AppState }).state.prefs }
+    for (const t of ['Entferne Lachs aus meinen Favoriten', 'Nimm Lachs aus den Favoriten', 'Nimm Lachs von den Favoriten', 'Entferne Lachs als Favorit']) expect(run(t).favoriteFoods, t).toEqual([])
+    for (const t of ['Markiere Lachs als Favorit', 'Setze Lachs auf die Favoriten', 'Füge Lachs zu meinen Favoriten hinzu']) expect(run(t, prefs({ favoriteFoods: [] })).favoriteFoods, t).toEqual([lachs.id])
+    for (const t of ['Erlaube Lachs wieder', 'Bitte erlaube Lachs wieder', 'Lass Lachs wieder zu', 'Lachs wieder erlauben', 'Lachs nicht mehr ausschließen', 'Schließe Lachs nicht mehr aus', 'Schließe keinen Lachs mehr aus']) expect(run(t).excludedFoods, t).toEqual([ei.id])
+    expect(run('Keine Eier mehr ausschließen').excludedFoods).toEqual([lachs.id]); expect(run('Erlaube Eier und Lachs wieder').excludedFoods).toEqual([])
+    expect(evaluate({ type: 'update_food_preferences', food_name: 'Lachsfilet', preference: 'allowed' }, st, T)).toMatchObject({ cls: 'B' })
+    expect(run('Schließe Lachs aus, weil ich ihn nicht mag', prefs({ excludedFoods: [] })).excludedFoods).toEqual([lachs.id])
+    for (const t of ['Entferne keinen Lachs aus meinen Favoriten', 'Entferne Lachs nicht aus meinen Favoriten', 'Erlaube keinen Lachs wieder', 'Erlaube Lachs nicht wieder', 'Markiere Lachs nicht als Favorit']) { const r = parseCommands(t, { state: st, today: T } as never) as unknown as R; expect(r.commands, t).toBeUndefined() }
+    const nuts = prefs({ excludedFoods: s0.foods.filter(f => /^(Walnüsse|Mandeln)$/.test(f.name)).map(f => f.id) }), al2 = parseCommands('Erlaube Nüsse wieder', { state: nuts, today: T } as never) as unknown as R; const done = commit(al2.options![0].commands as never, nuts, 'user', T); expect(done.ok && done.state.prefs.excludedFoods).toEqual([])
+    expect(JSON.stringify(cmd('Lass das wieder'))).not.toContain('„“')
+    const rec = s0.recipes[0]; expect(cmd(`Markiere das Rezept ${rec.name} als Favorit`).commands).toMatchObject([{ type: 'set_recipe_favorite' }]); expect(cmd(`Entferne ${rec.name} aus meinen Favoriten`).commands).toMatchObject([{ type: 'set_recipe_favorite', favorite: false }])
   })
 })

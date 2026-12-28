@@ -14,7 +14,7 @@ import type { NluResult, Pending } from './nlu'
 import { IntentRouter, RulesIntentProvider } from './providers'
 import { aiAllowed } from './engineExt'
 import { verifyApplied } from './verify'
-import { forbiddenMentions, modelFacts, talkKind } from './persona'
+import { ACK_CARD, ackKind, ackTarget, ackText, forbiddenMentions, modelFacts, talkKind } from './persona'
 import { errorText } from './localModel/bridge'
 import { LOCAL_PROVIDER_ID, LocalModelIntentProvider, chatLocal, localModelReady, localModelUnavailableReason } from './localModel/provider'
 import { lastUndoable } from '../domain/changelog'
@@ -156,9 +156,9 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   }, [commit, update, router])
 
   /** Freies Gespräch mit dem lokalen Modell, nur wenn der regelbasierte Berater nichts Passendes hat und das Modell aktiviert/geladen werden kann. */
-  const tryLocalModelChat = useCallback(async (text: string): Promise<boolean> => {
+  const tryLocalModelChat = useCallback(async (text: string, reply2model = false): Promise<boolean> => {
     const st = stateRef.current, c = buildContext(st.foods, st.recipes, st.prefs)
-    if (!localAnswer(text, st, c, analysis, target, todayISO()).fallback) return false
+    if (!reply2model && !localAnswer(text, st, c, analysis, target, todayISO()).fallback) return false
     if (!(await localModelReady())) return false
     const ctl = new AbortController(); abort.current = ctl; setBusy(true); setDraft({ content: '', provider: 'local', model: 'Gemma 3 1B (lokal)' })
     try {
@@ -187,8 +187,21 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     sendLock.current = true
     try {
     commit({ id: uid(), role: 'user', content: text, ts: new Date().toISOString() })
+    // „Ja danke“, „Ok“, „Nein“: zuerst die offene Rückfrage, dann die offene Vorschau (ehrlich: noch nichts geändert), dann die Rückfrage des Modells
+    const ack = ackKind(text), asked = !!pendingNlu.current
+    const tell = (content: string) => commit({ id: uid(), role: 'assistant', content, ts: new Date().toISOString(), provider: 'local', model: 'Ernährungsberater' })
+    if (ack === 'no' && asked) { pendingNlu.current = null; tell(ACK_CARD.no); return }
+    if (ack && !asked) {
+      const to = ackTarget(stateRef.current.ai.chat)
+      if (to === 'card') { tell(ACK_CARD[ack]); return }
+      if (mode === 'local') {
+        if (to === 'model' && await tryLocalModelChat(text, true)) return
+        if (talkKind(text)) answerLocally(text); else tell(ackText(ack))
+        return
+      }
+    }
     // Begrüßung/Dank/Hilfe: immer sofort, offline, ohne Sprachmodell und ohne Cloud
-    if (talkKind(text) || /^\s*hilfe\s*[!?.]*\s*$/i.test(text)) { answerLocally(text); return }
+    if ((talkKind(text) && !(ack && asked)) || /^\s*hilfe\s*[!?.]*\s*$/i.test(text)) { answerLocally(text); return }
     // Reine Plan-Fragen: sofort aus dem gespeicherten Plan, ohne Umweg über das Sprachmodell
     if (mode === 'local') { const st = stateRef.current; if (planInfo(text, st, buildContext(st.foods, st.recipes, st.prefs), todayISO())) { answerLocally(text); return } }
     // Absichtserkennung (Regeln, dann lokales Modell) – abbrechbar, mit Ladeanzeige, weil das lokale Modell einige Sekunden brauchen kann
@@ -242,7 +255,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   const setActionState = (msgId: string, actionId: string, status: ChatAction['status'], note?: string) => (s: typeof state) => ({
     ...s, ai: { ...s.ai, chat: s.ai.chat.map(m => (m.id === msgId ? { ...m, actions: m.actions?.map(a => (a.id === actionId ? { ...a, status, note } : a)) } : m)) },
   })
-  const applyAction = useCallback((msgId: string, actionId: string) => update(s => {
+  const applyAction = useCallback((msgId: string, actionId: string) => { pendingNlu.current = null; update(s => {
     const a = s.ai.chat.find(m => m.id === msgId)?.actions?.find(x => x.id === actionId)
     if (!a || a.status !== 'pending') return s
     if (a.proposal.type === 'batch') {
@@ -262,8 +275,8 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     const mealId = (a.proposal as { meal_id?: string }).meal_id
     const next = setActionState(msgId, actionId, 'applied')(r.state)
     return !mealId ? next : { ...next, ai: { ...next.ai, chat: next.ai.chat.map(m => (m.id !== msgId ? m : { ...m, actions: m.actions?.map(x => (x.id !== actionId && x.status === 'pending' && (x.proposal as { meal_id?: string }).meal_id === mealId ? { ...x, status: 'dismissed' as const, note: 'andere Variante gewählt' } : x)) })) } }
-  }), [update])
-  const dismissAction = useCallback((msgId: string, actionId: string) => { update(setActionState(msgId, actionId, 'dismissed')) }, [update])
+  }) }, [update])
+  const dismissAction = useCallback((msgId: string, actionId: string) => { pendingNlu.current = null; update(setActionState(msgId, actionId, 'dismissed')) }, [update])
 
   const undoLabel = lastUndoable(state)?.label ?? null
   const undoChange = useCallback(() => update(s => engineUndo(s)?.state ?? s), [update])

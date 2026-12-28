@@ -23,7 +23,7 @@ export const HELP_TEXT = 'Ich bin dein persönlicher digitaler Ernährungsberate
 /** Kurze, kontextbezogene Rückfallantwort (statt der langen Standarderklärung); die ausführliche Hilfe gibt es nur auf Nachfrage. */
 export function fallbackText(mode?: { kind: 'local' | 'cloud' | 'error'; reason: string }): string {
   const why = mode?.kind === 'error' ? `Die Cloud-KI ist gerade nicht verfügbar (${mode.reason}).` : 'Freie Fragen beantwortet das lokale Sprachmodell (Einstellungen › Lokale KI), wenn es geladen ist.'
-  return `Das kann ich lokal nicht beantworten. ${why} Lokal geht z. B.: „Tausche das Mittagessen“, „Was fehlt im Plan?“ oder „Wie läuft mein Fortschritt?“. Mit „Hilfe“ liste ich alles auf.`
+  return `Dazu habe ich gerade keine passende Antwort. ${why} Gern helfe ich dir zum Beispiel hiermit: „Tausche das Mittagessen“, „Was fehlt im Plan?“ oder „Wie läuft mein Fortschritt?“. Mit „Hilfe“ liste ich alles auf.`
 }
 
 const DAYW = 'heute|morgen|ubermorgen|gestern|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag'

@@ -78,7 +78,38 @@ export function forbiddenMentions(reply: string, state: AppState): string[] {
 
 const fold = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
 
-export type TalkKind = 'greeting' | 'farewell' | 'thanks' | 'how' | 'who' | 'can' | 'plan_can'
+export type TalkKind = 'greeting' | 'farewell' | 'thanks' | 'how' | 'who' | 'can' | 'plan_can' | 'ai' | 'good' | 'bad' | 'praise' | 'sorry'
+/** Bausteine sozialer Sätze. Ein Satz gilt nur als Gespräch, wenn er VOLLSTÄNDIG daraus besteht – jedes andere Wort (Lebensmittel, Zahl, Auftrag) gehört Regeln oder Modell. */
+const YOU = '(?: denn| eigentlich| heute| so| gerade)*'
+const PARTS: [TalkKind | null, RegExp][] = ([
+  ['plan_can', `was (?:alles )?(?:kannst|koenntest) du(?: fuer mich| mir| alles| so)* (?:planen|einplanen)|(?:kannst|koenntest) du (?:fuer mich|mir)(?: etwas| was)? planen`],
+  ['can', `was (?:alles )?(?:kannst|koenntest|kann) du(?: eigentlich| fuer mich| alles| so| denn)*(?: tun| machen)?|(?:wobei|womit) (?:kannst|koenntest) du(?: mir| mich)?(?: alles| so)* (?:helfen|unterstuetzen)|wie (?:kannst|koenntest) du (?:mir|mich)(?: denn)? (?:helfen|unterstuetzen)|(?:kannst|koenntest|wuerdest) du (?:mir|mich)(?: bitte| mal| kurz)*(?: bei (?:meiner|der) ernaehrung| beim abnehmen| bei meinen zielen| beim essen)? (?:helfen|weiterhelfen|unterstuetzen)|hilfst du mir|hilf mir|ich brauche (?:mal |bitte |deine )*hilfe|welche funktionen (?:hast du|gibt es)|was sind deine (?:aufgaben|funktionen)`],
+  ['ai', `bist du(?: denn| eigentlich)? (?:eine? )?(?:echte?r? |richtige?r? )?(?:ki|kuenstliche intelligenz|mensch|roboter|bot|chatbot|computer|person|programm|echt)|(?:sprech|schreib|rede|chatte)e? ich(?: hier)? mit (?:einem|einer) (?:echten )?(?:ki|menschen?|roboter|bot|computer|person)`],
+  ['who', `wer bist du${YOU}|wer sind sie|bist du james|was bist du${YOU}|wie heisst du${YOU}|wie ist dein name|hast du einen namen|stell(?:e)? dich(?: mir)?(?: bitte| doch| mal| kurz)* vor|(?:kannst|koenntest) du dich(?: bitte| mal| kurz)* vorstellen|erzaehl(?:e)?(?: mir)?(?: bitte| mal| etwas| was)* ueber dich`],
+  ['how', `wie geht(?: es|s)?(?: es)? (?:dir|ihnen)${YOU}|wie gehts(?: dir)?${YOU}|wie geht s(?: dir)?${YOU}|wie laeufts(?: bei dir)?|wie laeuft es(?: bei dir)?|alles (?:gut|klar|ok|okay|fit)(?: bei dir)|na wie gehts|was geht(?: ab)?|und dir|und (?:wie geht es )?dir selbst`],
+  ['bad', `(?:mir geht(?: es|s| s) |ich fuehle mich )(?:heute |leider |gerade |im moment )*(?:nicht (?:so |sehr |besonders )?(?:gut|toll)|schlecht|mies|schlapp|muede|bescheiden)|ich bin (?:heute |leider |gerade |so |echt |total |sehr )*(?:muede|schlapp|gestresst|erschoepft|unmotiviert|traurig|frustriert|kaputt)|(?:heute )?(?:leider )?nicht (?:so )?gut|ich habe (?:heute |leider )*schlecht geschlafen`],
+  ['good', `(?:mir geht(?: es|s| s) |ich fuehle mich )(?:heute |auch |sehr |echt |richtig |ganz |wieder )*(?:gut|super|prima|toll|bestens|ok|okay|fit)|ich bin (?:heute |auch |sehr |echt |richtig )*(?:gut drauf|motiviert|zufrieden|gluecklich|fit)|alles (?:gut|bestens|super)|(?:auch )?gut und (?:dir|selbst)`],
+  ['sorry', `(?:entschuldigung|entschuldige|sorry|tut mir leid|verzeihung)(?: bitte)?`],
+  ['praise', `(?:das |du )(?:ist |war |bist |hast |machst )(?:du )?(?:das )?(?:wirklich |echt |sehr |richtig |so |ganz )*(?:gut|super|toll|klasse|prima|spitze|hilfreich|nett|lieb|freundlich|cool)(?: gemacht| geholfen| erklaert)?|gut gemacht|gute arbeit|(?:sehr )?hilfreich|ich mag dich|(?:du hast|das hat) mir (?:sehr |echt |wirklich )?(?:weiter)?geholfen|freut mich|schoen dich kennenzulernen|(?:sehr )?(?:cool|genial|wunderbar|grossartig)`],
+  ['thanks', `(?:(?:ok|okay|super|top|toll|prima|perfekt|klasse|alles klar|gut|ja|nein|sehr gut|schon gut) )?(?:(?:ich )?danke? (?:dir|euch)|(?:vielen |besten |herzlichen |tausend |recht herzlichen )?(?:lieben )?dank|dankeschoen|danke(?: schoen| sehr| vielmals)?|merci|thx|lieben dank)(?: dir| euch)?(?: vielmals)?(?: der nachfrage)?(?: (?:fuer|fuers) (?:die |deine |den |deinen |das |dein |alles |schnelle |tolle |gute |super |nette )*(?:hilfe|unterstuetzung|tipps?|antwort(?:en)?|info(?:s)?|erklaerung|muehe|rat|vorschlag|vorschlaege|helfen|zuhoeren|alles)| dass du mir (?:hilfst|geholfen hast))?|ich bin dir dankbar`],
+  ['farewell', `tschuess(?:i)?|tschau|ciao|bye(?: bye)?|auf wiedersehen|mach s? ?gut|machs gut|bis (?:spaeter|bald|dann|morgen|nachher|zum naechsten mal|gleich|die tage)|gute nacht|schlaf gut|(?:ich )?(?:wuensche dir )?(?:noch )?(?:einen )?schoene[nrs]? (?:abend|tag|nachmittag|feierabend|wochenende|sonntag)(?: noch)?(?: dir)?|das (?:war es|wars|war s)(?: fuer heute| erstmal| schon)?|ich (?:muss|gehe)(?: jetzt| dann)? (?:los|weg|schlafen|ins bett)|wir (?:sehen|hoeren|lesen) uns`],
+  ['greeting', `hallo(?:chen)?|hi|hey|hej|na|moin(?: moin)?|servus|gruess (?:gott|dich)|guten (?:morgen|tag|abend|mittag)|mahlzeit|gude|huhu|hallihallo|tach|schoen(?:en)? (?:guten )?(?:morgen|tag)|ich bin (?:wieder )?da|bist du (?:da|wach)|da bin ich(?: wieder)?|jemand da`],
+  [null, `james|berater|coach|zusammen|du|dir|euch|dir auch|ebenfalls|auch|gleichfalls|und|aber|also|dann|noch|nochmal|erstmal|sehr|bitte|ja|ok|okay|super|top|toll|prima|perfekt|klasse|gut|schoen|lieber?|mein|fuer heute|heute|jetzt|mal|schon|wieder|allerseits|ach|oh|so`],
+] as [TalkKind | null, string][]).map(([k, x]) => [k, new RegExp(`^(?:${x})(?= |$)`)])
+const RANK: TalkKind[] = ['plan_can', 'can', 'ai', 'who', 'bad', 'how', 'good', 'praise', 'thanks', 'sorry', 'farewell', 'greeting']
+function composed(t: string): TalkKind | null {
+  if (t.split(' ').length > 16) return null
+  const kinds = new Set<TalkKind>()
+  for (let rest = t; rest;) {
+    // längster passender Baustein zuerst, damit „gut“ nicht „gut gemacht“ verdeckt
+    let best = 0, kind: TalkKind | null = null
+    for (const [k, rx] of PARTS) { const n = rest.match(rx)?.[0].length ?? 0; if (n > best) { best = n; kind = k } }
+    if (!best) return null
+    if (kind) kinds.add(kind)
+    rest = rest.slice(best).trim()
+  }
+  return RANK.find(k => kinds.has(k)) ?? null
+}
 /** Erkennt NUR kurze, rein soziale Eingaben (≤ 9 Wörter). Alles mit Ernährungsinhalt bleibt unberührt. */
 export function talkKind(text: string): TalkKind | null {
   const t = fold(text).replace(/^(?:hallo|hi|hey|moin|servus|guten (?:morgen|tag|abend))(?: james)? (?=was kannst|wobei|wie kannst|kannst du|wer bist)/, '')
@@ -86,15 +117,37 @@ export function talkKind(text: string): TalkKind | null {
   if (/^(kannst du mir (bitte )?(mal )?helfen|ich brauche (deine )?hilfe|hilf mir( bitte)?)$/.test(t)) return 'can'
   if (/^(was kannst du (fuer mich )?(alles )?(planen|einplanen)|was kann ich (mit dir )?(alles )?planen)$/.test(t)) return 'plan_can'
   if (/^(was kannst du( fuer mich)?( alles)?( tun| machen)?|wobei kannst du (mir )?helfen|wie kannst du mir helfen|was kann ich dich fragen|was machst du( so)?)$/.test(t)) return 'can'
-  if (/^(wer bist du|was bist du|wie heisst du|stell dich vor)\b/.test(t)) return 'who'
-  if (/^(wie geht es dir|wie gehts|wie gehts dir)\b/.test(t)) return 'how'
   // Soziale Eingaben: führende Floskel + höchstens 3 weitere Wörter ohne Ziffern (sonst steckt ein Auftrag dahinter)
   const FLUFF = new Set(['zusammen', 'james', 'berater', 'coach', 'beraterin', 'dir', 'euch', 'ihnen', 'allerseits', 'schoen', 'sehr', 'nochmal', 'dann', 'auch', 'ebenfalls', 'dir', 'dafuer', 'dass', 'du', 'da', 'bist'])
   const lead = (rx: RegExp): boolean => { const m = t.match(rx); if (!m) return false; const rest = t.slice(m[0].length).trim().split(' ').filter(Boolean); return rest.length <= 3 && rest.every(w => FLUFF.has(w)) }
   if (lead(/^(danke|dankeschoen|vielen dank|besten dank|merci|danke dir|danke schoen|super danke|top danke)\b/) || /^(super|top|prima|perfekt|klasse|toll)( danke)?$/.test(t)) return 'thanks'
   if (lead(/^(tschuess|tschau|ciao|bis (spaeter|bald|morgen|dann)|auf wiedersehen|gute nacht|machs gut|bye)\b/)) return 'farewell'
   if (lead(/^(hallo|hi|hey|moin|servus|gruess gott|guten (morgen|tag|abend)|gude|huhu|hallihallo)\b/)) return 'greeting'
-  return null
+  // „Ist das gut?“/„Das war gut?“ fragen nach einer Bewertung – kein Lob
+  const k = composed(fold(text)); return k && /\?\s*$/.test(text) && /^(praise|good|bad|sorry)$/.test(k) ? null : k
+}
+
+/** Reine Zustimmung oder Ablehnung („Ja danke“, „Ok“, „Passt“) – keine Bestätigung einer Vorschau. */
+export function ackKind(text: string): 'yes' | 'no' | null {
+  if (/\?\s*$/.test(text)) return null
+  const t = fold(text), rest = '(?: (?:danke|vielen|besten|lieben|dank|bitte|gern|gerne|das|ist|klingt|so|passt|mach|machen|wir|ok|okay|gut|super|prima|toll|perfekt|genau|klar|sehr|dir|dann|es))*$'
+  if (new RegExp(`^(?:ja|jap|jawohl|jo|ok|okay|passt|genau|gern|gerne|einverstanden|mach das|in ordnung|alles klar|klar|verstanden|stimmt|richtig)${rest}`).test(t)) return 'yes'
+  return /^(?:nein|nee|noe|lieber nicht)(?: (?:danke|lieber|nicht|jetzt|doch))*$/.test(t) ? 'no' : null
+}
+
+export const ACK_CARD = { yes: 'Noch ist nichts geändert. Tippe bitte bei der passenden Karte oben auf „Bestätigen“, dann übernehme ich es.', no: 'In Ordnung, es bleibt alles, wie es ist. Sag mir gern, was ich stattdessen vorschlagen soll.' }
+const ACK_TEXT = { yes: 'Alles klar! Womit machen wir weiter? Du kannst zum Beispiel „Was gibt es heute?“ fragen oder „Tausche das Mittagessen“ sagen.', no: 'Kein Problem. Sag einfach Bescheid, wenn du etwas brauchst.' }
+export const ackText = (k: 'yes' | 'no') => ACK_TEXT[k]
+/**
+ * Worauf antwortet „Ja“/„Nein“? Offene Karte der letzten Nachricht → Gemma-Nachricht → ältere offene Karte im jüngeren Verlauf → nichts Offenes.
+ * Der eigene Hinweis (ACK_CARD) zählt nicht als Nachricht, damit ein zweites „Ja“ nicht wie eine Übernahme wirkt.
+ */
+export function ackTarget(chat: AppState['ai']['chat']): 'card' | 'model' | null {
+  const said = chat.filter(m => m.role === 'assistant' && m.content !== ACK_CARD.yes && m.content !== ACK_CARD.no), last = said[said.length - 1]
+  const open = (m: typeof last) => !!m?.actions?.some(a => a.status === 'pending')
+  if (open(last)) return 'card'
+  if (last && !last.error && /^Gemma/.test(last.model ?? '')) return 'model'
+  return said.slice(-6).some(open) ? 'card' : null
 }
 
 const part = (h: number) => (h < 5 ? 'Hallo' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Guten Tag' : 'Guten Abend')
@@ -110,6 +163,11 @@ export function smallTalk(text: string, state: AppState, ctx: PlanContext, today
     case 'farewell': return { text: now.getHours() >= 21 || /nacht/.test(fold(text)) ? 'Gute Nacht und gut erholen! Morgen machen wir mit deinem Plan weiter.' : 'Bis bald! Gutes Gelingen mit deinem Plan – ich bin da, wenn du etwas brauchst.' }
     case 'thanks': return { text: 'Sehr gern! Sag einfach Bescheid, wenn ich noch etwas am Plan anpassen oder erklären soll.' }
     case 'how': return { text: `Mir geht es gut, danke der Nachfrage – ich bin startklar für deinen Plan.${ctxLine} Und wie läuft es bei dir?` }
+    case 'ai': return { text: `Ich bin kein Mensch, sondern ${PERSONA_NAME}. Vieles beantworte ich nach festen Regeln, freie Fragen übernimmt eine KI direkt auf deinem Gerät, wenn sie eingerichtet ist. Kalorien und Nährwerte berechnet immer die App selbst.` }
+    case 'good': return { text: `Das freut mich!${ctxLine} Wollen wir etwas daran anpassen, oder hast du eine Frage?` }
+    case 'bad': return { text: 'Das tut mir leid. Wir können es heute einfach halten: Ich tausche dir gern eine Mahlzeit gegen etwas Schnelles – sag zum Beispiel „Tausche das Abendessen“. Bei anhaltenden Beschwerden sprich bitte mit deiner Ärztin oder deinem Arzt.' }
+    case 'praise': return { text: 'Das freut mich, danke! Wenn du möchtest, machen wir gleich mit deinem Plan weiter.' }
+    case 'sorry': return { text: 'Kein Problem! Womit machen wir weiter?' }
     case 'who': return { text: `Ich bin ${PERSONA_NAME}. Ich kenne dein Profil, deine Ernährungsweise und deinen Essensplan und helfe dir, deine Ziele zu erreichen. Die Nährwerte berechnet dabei immer die Ernährungs-Engine der App, nicht ich.` }
     case 'can': return { text: `Gern! Als ${PERSONA_NAME} unterstütze ich dich bei deinen Ernährungszielen.\n${CAN}` }
     case 'plan_can': return { text: `Ich kann dir einen Plan für 1–31 Tage erstellen und danach einzelne Mahlzeiten ändern.${ctxLine}\nDabei beachte ich deine Ernährungsweise, Vorlieben und Unverträglichkeiten. Beispiele:\n• „Plane 7 Tage ab Montag“\n• „Zum Frühstück täglich 2 Eier“\n• „Tausche das Mittagessen morgen gegen etwas Eiweißreiches“\n• „Heute 2.500 kcal“\nWas möchtest du?` }

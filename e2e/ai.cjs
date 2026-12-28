@@ -28,7 +28,7 @@ const results = []; const check = (name, ok, extra = '') => { results.push([name
   const after = await dayMeal('mittag'); check('lokaler Tausch hat den Plan geändert', after.recipeId !== before.recipeId, `${before.recipeId} → ${after.recipeId}`)
   // 2b) Lokal: kurze Antwort statt Standardtext; persönliche Angabe → Profiländerung erst nach Bestätigung
   const say = async t => { await p.getByRole('textbox', { name: 'Nachricht an den Berater' }).fill(t); await p.getByRole('button', { name: 'Senden' }).click() }
-  await say('Wetter heute?'); await p.getByText(/Das kann ich lokal nicht beantworten/).waitFor()
+  await say('Wetter heute?'); await p.getByText(/Dazu habe ich gerade keine passende Antwort/).waitFor()
   check('lokal: kurze kontextbezogene Antwort (kein langer Standardtext)', !(await p.getByText(/Ich kann dir lokal beim Planen helfen/).count()))
   await say('Erdnussöl und Olivenöl sind meine präferierten Öle')
   await p.getByText(/dauerhaften Angabe für dein Profil/).waitFor(); await p.getByRole('button', { name: 'Bestätigen' }).last().waitFor()

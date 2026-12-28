@@ -22,7 +22,7 @@ describe('Gespräch ohne Modell (Offline-Fallback mit Persona)', () => {
   for (const [t, k] of cases) it(`„${t}“ → ${k}`, () => {
     expect(talkKind(t)).toBe(k)
     const a = ask(t); expect(a.fallback).toBeFalsy(); expect(a.proposals).toEqual([]); expect(a.text.length).toBeGreaterThan(15)
-    expect(a.text).not.toMatch(/Cloud|lokal nicht beantworten|ohne KI/)
+    expect(a.text).not.toMatch(/Cloud|keine passende Antwort|ohne KI/)
   })
   it('Tageszeit wird beachtet, Plan-Kontext genannt, Persona genannt', () => {
     expect(smallTalk('Hallo', base, cx, T, new Date('2026-11-16T08:00:00'))!.text).toMatch(/^Guten Morgen/)

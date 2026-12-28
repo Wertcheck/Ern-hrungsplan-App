@@ -4,6 +4,7 @@
  * Mehrfachaktionen; bei fehlenden Angaben wird nachgefragt – es wird NICHT geraten.
  * Unscharfe Sprache, die hier nicht erkannt wird, bleibt für Tier 1/2 (lokales LLM / Cloud) liegen.
  */
+import { ackKind } from './persona'
 import type { AppState, MealSlot, Style } from '../domain/types'
 import { SLOT_LABEL, STYLE_LABEL } from '../domain/types'
 import { alternativesFor, buildContext, targetFor } from '../domain/planner'
@@ -411,10 +412,19 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
     }
     if (/(entfernte|geloschte|weggenommene).*(wiederherstellen|zuruck)|(stelle|hole).*(entfernte|geloschte).*(wieder|zuruck)/.test(c) && /(einkauf|liste)/.test(c)) return { kind: 'commands', commands: [{ type: 'shopping_reset', op: 'restore_removed' }], notes: [] }
     if (/(haken|abgehakte|markierungen).*(entfern|loesch|losch|zurucksetz)|(entferne|setze).*(alle )?(haken|abgehakte)/.test(c) && /(einkauf|liste|alle)/.test(c)) return { kind: 'commands', commands: [{ type: 'shopping_reset', op: 'clear_checked' }], notes: [] }
+    // Lebensmittel („Lachs“) oder Rezept? Ohne das Wort „Rezept“ entscheidet, was genau so heißt bzw. schon Favorit ist
+    const foodFav = (n: string, on: boolean): boolean => {
+      if (/\b(kein\w*|weder|nicht|nie)\b/.test(c)) return true   // Verneinung: fragt der Vorlieben-Block nach
+      if (/\brezept/.test(c)) return false
+      const names = n.replace(/\([^)]*\)/g, ' ').split(/,|\b(?:und|oder|sowie|noch)\b/).map(x => x.replace(/^\s*(?:kein\w*|weder|nicht|bitte|das|die|den|der|alle)\s+/, '').trim()).filter(Boolean)
+      if (state.recipes.some(x => fold(x.name) === n)) return false
+      const foods = names.map(x => foodFor(state, x) ?? foodFamily(state, x)[0])
+      return !foods.every(x => !x) && (on || foods.some(x => x && state.prefs.favoriteFoods.includes(x.id)) || !state.recipes.some(x => x.favorite && fold(x.name).includes(n)))
+    }
     const fav = c.match(/(?:markiere|setze|mach|mache)\s+(?:das\s+rezept\s+)?(.+?)\s+(?:als|zum)\s+favorit/)?.[1] ?? c.match(/(?:das\s+)?rezept\s+(.+?)\s+(?:ist|soll)\s+(?:ein\s+)?favorit/)?.[1]
-    if (fav) return { kind: 'commands', commands: [{ type: 'set_recipe_favorite', recipe_name: titleCase(fav.replace(/^rezept\s+/, '')), favorite: true }], notes: [] }
+    if (fav && !foodFav(fav, true)) return { kind: 'commands', commands: [{ type: 'set_recipe_favorite', recipe_name: titleCase(fav.replace(/^rezept\s+/, '')), favorite: true }], notes: [] }
     const unfav = c.match(/(?:entferne|nimm)\s+(?:das\s+rezept\s+)?(.+?)\s+(?:aus den|aus meinen|von den)\s+favoriten/)?.[1]
-    if (unfav) return { kind: 'commands', commands: [{ type: 'set_recipe_favorite', recipe_name: titleCase(unfav.replace(/^rezept\s+/, '')), favorite: false }], notes: [] }
+    if (unfav && !foodFav(unfav, false)) return { kind: 'commands', commands: [{ type: 'set_recipe_favorite', recipe_name: titleCase(unfav.replace(/^rezept\s+/, '')), favorite: false }], notes: [] }
     const delR = c.match(/(?:loesche|losche|entferne)\s+(?:das\s+)?rezept\s+(.+)$/)?.[1]
     if (delR) return { kind: 'commands', commands: [{ type: 'delete_recipe', recipe_name: titleCase(delR.trim()) }], notes: [] }
     if (/(loesche|losche|entferne)\b.*\b(gewichtseintrag|gewichtseintrage|gewicht vom|gewicht von)\b/.test(c) && when.kind === 'date' && when.date) return { kind: 'commands', commands: [{ type: 'delete_weight', date: when.date }], notes: [] }
@@ -549,13 +559,16 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
 
   // ---- Lebensmittel-Präferenzen
   const pref = ((c: string) => {
-    const rm = c.match(/(?:entferne|streiche|nimm|loesche|losche)\s+(.+?)\s+(?:aus|von)\s+(?:meinen|meiner|den|der|die)\s+(bevorzugt\w*|favorit\w*)/)
+    const rm = c.match(/(?:entferne|streiche|nimm|loesche|losche)\s+(.+?)\s+(?:aus|von|als)\s+(?:(?:meinen|meiner|den|der|die)\s+)?(bevorzugt\w*|favorit\w*)/)
     if (rm) return { p: (rm[2].startsWith('favorit') ? 'unfavorite' : 'not_preferred') as 'unfavorite' | 'not_preferred', name: rm[1] }
+    // „nicht mehr ausschließen“ = wieder erlauben (Klasse B, wird bestätigt)
+    const re = c.replace(/^(?:bitte|ich (?:moechte|mochte|will))\s+/, '').replace(/\s+bitte$/, '').match(/^(?:erlaube|erlaub|lass|lasse)\s+(?:mir\s+)?(?:(?!nicht\b|kein|weder|nie|(?:das|es|ihn|sie|mich|uns)\s+wieder)(.+?))\s+wieder(?:\s+zu)?$|^kein\w*\s+(.+?)\s+mehr\s+(?:ausschliessen|sperren)$|^(?:schliesse|schliess)\s+kein\w*\s+(.+?)\s+mehr\s+aus$|^(?:schliesse|schliess)\s+(.+?)\s+nicht\s+mehr\s+aus$|^(.+?)\s+nicht\s+mehr\s+ausschliessen$/)
+    const reName = re?.slice(1).find(Boolean); if (reName) return { p: 'allowed' as const, name: reName }
     const ex = c.match(/(?:schliesse|schliess)\s+(.+?)\s+aus\b|\bich (?:mag|esse) (?:kein|keine|keinen|keinem|weder)\s+(.+?)(?:\s+mehr)?$|\bohne\s+(.+)$|\b(?:streiche|sperre)\s+(.+?)\s+(?:aus dem plan|vom plan)/)
     if (ex) return { p: 'excluded' as const, name: ex[1] ?? ex[2] ?? ex[3] ?? ex[4] }
     const pf = c.match(/(?:bevorzuge|bevorzuge mehr|mehr von|ich mag)\s+(?:bitte\s+)?(?:mehr\s+)?(.+?)(?:\s+besonders|\s+gerne|\s+sehr)?$/)
     if (pf && !/kein|\b(weder|nicht|nie|niemals|ungern|ohne)\b/.test(c)) return { p: 'preferred' as const, name: pf[1] }
-    const fv = c.match(/(?:fuge|fuege|setze|nimm)\s+(.+?)\s+(?:zu|in|auf)\s+(?:die\s+|meine\s+|meinen\s+|den\s+)?favorit/)
+    const fv = c.match(/(?:fuge|fuege|setze|nimm|markiere|mach|mache|speichere)\s+(.+?)\s+(?:zu|in|auf|als|zum)\s+(?:die\s+|meine\s+|meinen\s+|den\s+)?favorit/)
     if (fv) return { p: 'favorite' as const, name: fv[1] }
     const al = c.replace(/^(?:ich\s+(?:moechte|mochte|will)\s+|bitte\s+)/, '').match(/(.+?)\s+wieder\s+(?:erlauben|zulassen)/)
     if (al) return { p: 'allowed' as const, name: al[1] }
@@ -567,7 +580,8 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
     if (endsAsked || pref.p === 'excluded' && (isQuestion(c) || /^(gibt es|hast du|zeig|nenn|such|was|welche|kannst)\b/.test(c))) return none
     // Verneinung im Befehl („Schließe keine Eier mehr aus“, „Nimm keinen Lachs in die Favoriten“) kehrt den Sinn um: nachfragen, nichts ändern
     const NEG = /\b(kein\w*|weder|nicht|nie|niemals|nichts)\b/
-    if (NEG.test(/^(?:.*\b)?ich (?:mag|esse) (?:kein\w*|weder)\b/.test(c) ? c.replace(/\b(kein\w*|weder)\b/g, ' ') : c)) return { kind: 'clarify', question: 'Ich bin nicht sicher, was du meinst, und habe nichts geändert. Sag bitte z. B. „Schließe Lachs aus“, „Ich möchte Lachs wieder erlauben“ oder „Bevorzuge Lachs“.', options: [], notes: [] }
+    const said = pref.p === 'allowed' ? pref.name : c.split(/\b(?:weil|denn|da ich)\b/)[0]   // Begründung („…, weil ich ihn nicht mag“) zählt nicht
+    if (NEG.test(/^(?:.*\b)?ich (?:mag|esse) (?:kein\w*|weder)\b/.test(said) ? said.replace(/\b(kein\w*|weder)\b/g, ' ') : said) || (pref.p === 'allowed' && /^(kein\w*|weder|nie|nicht)\b/.test(c) && !/\bmehr\b/.test(c))) return { kind: 'clarify', question: 'Ich bin nicht sicher, was du meinst, und habe dazu nichts geändert. Sag bitte z. B. „Schließe Lachs aus“, „Ich möchte Lachs wieder erlauben“ oder „Bevorzuge Lachs“.', options: [], notes: [] }
     // Jedes genannte Lebensmittel einzeln auflösen; bleibt eines offen, wird nichts ausgeführt
     const STOP = /^(alle|allen|und|oder|sowie|noch|auch|weder|kein|keine|keinen|keinem|keiner|das|die|den|der|dem|einen|eine|ein|bitte|mehr|dauerhaft|generell|immer|ab|jetzt|sofort|essen|gern|gerne|besonders|sehr|,)$/
     const slotName = firstSlot(c), day = when.kind !== 'none' && when.kind !== 'permanent'
@@ -581,7 +595,7 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
         // Eigenschaftswort allein ist kein Lebensmittel („rote Paprika“ ≠ Rote Bete)
         if (n === 1 && /^(rot|grun|gelb|weiss|schwarz|frisch|roh|reif|gekocht|gebraten|gerieben|getrocknet|natur|bio)(e|en|er|es|em)?$/.test(q)) break
         const full = n > 1 ? state.foods.filter(x => nameKey(x.name) === q) : []; if (full.length) { foods = full; break }
-        const one = foodFor(state, q); foods = family ? foodFamily(state, q) : one ? [one] : []; if (foods.length) break
+        const one = foodFor(state, q); foods = family ? foodFamily(state, q) : one ? [one] : []; if (pref.p === 'allowed') { const ex = foods.filter(f => state.prefs.excludedFoods.some(id => state.foods.find(x => x.id === id)?.name === f.name)); if (ex.length) foods = ex } if (foods.length) break
       }
       if (foods.length) { found.push({ q: words.slice(i, i + n).join(' '), foods }); i += n } else if (n === 1 && i < words.length - 1) i++; else { open.push(words[i]); i++ }
     }
@@ -641,6 +655,6 @@ export function followUp(pending: Pending, text: string, input: NluInput): NluRe
     const scope = when.kind === 'permanent' ? 'permanent' : when.kind === 'date' ? 'date' : pending.scope
     return { kind: 'commands', commands: [{ type: 'update_calorie_target', kcal: Math.round(kcal), scope, ...(scope === 'date' ? { date: when.date ?? pending.date } : {}) }], notes: [] }
   }
-  if (/^(ja|jap|genau|stimmt|richtig|pro 100)/.test(t)) return { kind: 'commands', commands: [{ type: 'add_food', name: pending.name, per100: pending.vals, user_stated: true }], notes: [] }
+  if (ackKind(text) === 'yes' || /^(ja|jap|genau|stimmt|richtig|pro 100)/.test(t)) return { kind: 'commands', commands: [{ type: 'add_food', name: pending.name, per100: pending.vals, user_stated: true }], notes: [] }
   return { kind: 'none' }
 }

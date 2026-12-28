@@ -108,7 +108,7 @@ Alle Punkte sind **noch nicht auf einem echten Gerät ausgeführt**.
 | Nr. | Schritt | Erwartung | Ergebnis |
 |---|---|---|---|
 | M1 | Berater öffnen ohne KI-Zustimmung | Chip „Lokal · keine Datenübertragung“, kein Fehlerbanner | |
-| M2 | „Wetter heute?“ im lokalen Modus | kurze Antwort „Das kann ich lokal nicht beantworten …“, kein langer Hilfetext; „Hilfe“ zeigt die Liste | |
+| M2 | „Wetter heute?“ im lokalen Modus | kurze Antwort „Dazu habe ich gerade keine passende Antwort …“, kein langer Hilfetext; „Hilfe“ zeigt die Liste | |
 | M3 | „Erdnussöl und Olivenöl sind meine präferierten Öle“ | Bestätigungskarte; erst nach „Bestätigen“ gespeichert; „Rückgängig“ funktioniert | |
 | M4 | KI aktivieren, Backend nicht erreichbar (z. B. WLAN aus/Server aus) | roter Chip „Cloud-KI nicht verfügbar · …“ + Banner, nicht „Lokal“ | |
 | M5 | Backend erreichbar, KI aktiv | „Cloud · Anbieter“; freie Frage und Planänderung über Vorschau/Bestätigung | |

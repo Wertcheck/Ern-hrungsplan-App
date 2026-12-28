@@ -156,6 +156,12 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Lokaler Berater ohne Gemma:** Fortschritt, „Was fehlt im Plan?“ und Rezepte aus dem Kühlschrank (Ausschlüsse/Allergien geprüft). Ein Test prüft alle Beispielsätze des Beraters und der Vorschlagsknöpfe.
 - **Offen:** physische S23-Abnahme (Antwortzeit, GPU, Speicherverhalten).
 
+## 0.13.11-test (automatisiert getestet, nicht auf dem S23 geprüft)
+- **Favoriten und Wieder-Erlauben:** „Entferne Lachs aus meinen Favoriten“, „Erlaube Lachs wieder“, „Keine Eier mehr ausschließen“ wirken auf das Lebensmittel (Wieder-Erlauben mit Bestätigung); Rezepte weiter mit dem Wort „Rezept“ oder ihrem genauen Namen. Eine Begründung mit „nicht“ löst keine Rückfrage mehr aus.
+- **Gespräch ohne Modell:** Alltagssätze werden aus Bausteinen erkannt („Hallo, wie geht es dir?“, „Danke für deine Hilfe“, „Bist du eine KI?“, „Ich bin heute müde“). Enthält der Satz irgendetwas anderes, geht er wie bisher an Regeln oder Modell.
+- **Zustimmung im Text:** „Ja danke“ beantwortet zuerst die offene Rückfrage; bei offener Vorschau sagt der Berater, dass noch nichts geändert ist und „Bestätigen“ nötig bleibt (auch beim zweiten „Ja“). Auf eine Rückfrage von Gemma geht „Ja“/„Nein“ direkt mit Verlauf ans Modell (im Browser mit simuliertem Plugin geprüft).
+- **Abnahmetests** `src/ai/advisorAcceptance.test.ts` und `e2e/advisor.cjs`: Gespräch ohne Netz und ohne Modell, gleiche Persona für Gemma (simuliertes Plugin) und Fallback, kcal/Makros nach Planänderung und Undo gegen eine eigene Rechnung – in Vorschau, gespeichertem Stand und Planansicht.
+
 ## 0.13.10-test (versionCode 36)
 - **Neuberechnung:** `regenerate_plan` hat ein optionales Feld `days` (1–31). „Berechne die nächsten 7 Tage neu“, „für 2 Wochen“, „ab Freitag“ und „nächste Woche“ treffen genau diesen Zeitraum; „Berechne den Plan neu“ fragt nach dem Zeitraum; reicht der Plan nicht so weit, warnt die Vorschau.
 - **Mengen:** ml, cl und Liter werden für Flüssigkeiten in Gramm umgerechnet (Näherungswerte in `gramsPerMl`, Umrechnung wird angezeigt); feste Lebensmittel in ml führen zur Rückfrage. „1.5 Bananen“, „anderthalb“, „½“, „1.500 g“ und Mehrzahlformen („Bananen“, „Äpfel“) werden erkannt.
