@@ -156,6 +156,10 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Lokaler Berater ohne Gemma:** Fortschritt, „Was fehlt im Plan?“ und Rezepte aus dem Kühlschrank (Ausschlüsse/Allergien geprüft). Ein Test prüft alle Beispielsätze des Beraters und der Vorschlagsknöpfe.
 - **Offen:** physische S23-Abnahme (Antwortzeit, GPU, Speicherverhalten).
 
+## 0.13.14-test (automatisiert getestet, nicht auf dem S23 geprüft)
+- **Einheitlicher Bildlook:** gemeinsames Color Grading aller 115 Rezeptbilder (`scripts/images/grade.py`); mittlere Helligkeit der mittleren 80 % der Bilder jetzt 51–59 statt 40–66 (Lab L).
+- Bilder unpassender Rezepte werden in der Liste nicht mehr abgedunkelt; der Grund steht weiter auf der Karte.
+
 ## 0.13.13-test (automatisiert getestet, nicht auf dem S23 geprüft)
 - **Jedes der 115 Rezepte hat ein Bild:** 15 Fotos von Wikimedia Commons (wie bisher), 84 neue Flickr-Fotos (CC BY 2.0, Nachweise aus „Open Images“) und 16 selbst in Blender gebaute 3D-Bilder, in der App als solche gekennzeichnet. Details: `docs/BILDKONZEPT_LIZENZEN.md`, Register: `docs/ASSET_LICENSES.md`.
 - **Offen:** Lizenzen der Flickr-Fotos vor einer Veröffentlichung einzeln auf Flickr bestätigen; viele Fotos zeigen ein ähnliches, nicht genau dasselbe Gericht (in der App so benannt).

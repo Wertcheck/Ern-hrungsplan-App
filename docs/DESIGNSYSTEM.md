@@ -62,7 +62,7 @@ Kein Darstellungsfehler. Der Planer (`src/domain/planner.ts`) begrenzt Portionsf
 - **Prüfung:** Cloud-Chromium 412×915 (Screenshots `/tmp/screens/step4` → `r4`), kein echter S23-Test (**offen**).
 
 ## Offene Punkte und Grenzen (Stand 0.9.3-test)
-- Fotos stammen aus vielen Quellen; Licht und Stil sind daher uneinheitlich.
+- Fotos stammen aus vielen Quellen; Helligkeit und Farben sind angeglichen, Perspektive und Stil bleiben unterschiedlich. Unpassende Rezepte werden nicht mehr abgedunkelt, der Hinweis „Passt nicht: …“ genügt.
 - Kühlschrank: nur manuelle Erfassung; keine Kamera-/Bilderkennung.
 - Sechs statt höchstens fünf Navigationspunkte (bewusste Abweichung, Berater als eigener Tab).
 - Kühlschrank-Abgleich „Fehlendes auf die Einkaufsliste“ überspringt Zutaten, die schon auf der Liste stehen (manuell oder aus dem Plan); Mengen werden nicht verrechnet.

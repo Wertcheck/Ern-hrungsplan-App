@@ -49,7 +49,7 @@ export function RecipesPage() {
           return (
             <Card key={r.id} className={`!p-0 overflow-hidden relative ${bad ? 'bg-paper/60' : ''}`}>
               <button className="block w-full text-left" onClick={() => { setOpen(r); setFactor(1) }}>
-                <div className={bad ? 'opacity-60 saturate-50' : ''}><RecipeHero r={r} className="h-28" /></div>
+                <RecipeHero r={r} className="h-28" />
                 <div className="p-3">
                   <div className="font-semibold leading-snug line-clamp-2 min-h-[2.6em]">{r.name}</div>
                   <div className="text-xs text-muted mt-1 tnum">≈ {fmt(m.kcal)} kcal · {fmt(m.protein)} g Eiweiß</div>

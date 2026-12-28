@@ -9,7 +9,7 @@ Stand: 2026-12-28 · Bilder gesamt: 115 (Wikimedia Commons 15, Pexels 0, Flickr 
 - CC BY / CC BY-SA: Titel, Urheber, Lizenz, Quelle und Änderungshinweis stehen in der App unter dem Foto und unter Mehr → Bildnachweise.
 - Flickr-Fotos: Urheber, Titel, Quelle und Lizenz stammen aus dem Datensatz „Open Images“ (Stand 2018, dort als CC BY 2.0 geführt). Die Flickr-Seiten selbst waren aus der Entwicklungsumgebung nicht erreichbar; **vor einer Veröffentlichung einzeln prüfen**.
 - Eigene 3D-Bilder: vollständig prozedural in Blender gebaut, ohne fremde Modelle, Texturen oder Fotos; in der App als „Eigenes 3D-Bild“ gekennzeichnet.
-- Bearbeitung: Zuschnitt und Verkleinerung (WebP, 720×450 und 192×192). SHA-256-Kurzsumme der verarbeiteten Quelldatei.
+- Bearbeitung: Zuschnitt, Verkleinerung und einheitliche Farb-/Helligkeitsanpassung (`grade.py`; WebP, 720×450 und 192×192). SHA-256-Kurzsumme der verarbeiteten Quelldatei.
 
 ## Bilder
 

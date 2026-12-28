@@ -56,7 +56,7 @@ export function MorePage({ go }: { go: (p: string) => void }) {
                 {imgs.map(([id, v]) => (
                   <li key={id} className="px-4 py-2.5">
                     <div className="font-medium">{state.recipes.find(r => r.id === id)?.name ?? id}{v.match === 'ähnlich' ? ' (ähnliches Gericht)' : ''}</div>
-                    {isOwnImage(v) ? <div className="text-muted">Eigenes 3D-Bild, kein Foto</div> : <div className="text-muted">„{photoTitle(v)}“ von {v.author} · <a className="underline" href={v.licenseUrl} target="_blank" rel="noopener noreferrer">{v.license}</a> · <a className="underline" href={v.page} target="_blank" rel="noopener noreferrer">Quelle</a> · zugeschnitten und verkleinert</div>}
+                    {isOwnImage(v) ? <div className="text-muted">Eigenes 3D-Bild, kein Foto</div> : <div className="text-muted">„{photoTitle(v)}“ von {v.author} · <a className="underline" href={v.licenseUrl} target="_blank" rel="noopener noreferrer">{v.license}</a> · <a className="underline" href={v.page} target="_blank" rel="noopener noreferrer">Quelle</a> · zugeschnitten, verkleinert, Farben angepasst</div>}
                   </li>
                 ))}
               </ul>
@@ -64,7 +64,7 @@ export function MorePage({ go }: { go: (p: string) => void }) {
           </Card>
         </section>
       )}
-      <p className="text-xs text-muted text-center pb-2">Version 0.13.13-test · Informations- und Planungshilfe, keine medizinische Beratung.</p>
+      <p className="text-xs text-muted text-center pb-2">Version 0.13.14-test · Informations- und Planungshilfe, keine medizinische Beratung.</p>
     </div>
   )
 }

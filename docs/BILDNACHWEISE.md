@@ -1,6 +1,6 @@
 # Bildnachweise (Rezeptfotos)
 
-Alle Fotos stammen von Wikimedia Commons und stehen unter Lizenzen, die kommerzielle Nutzung ausdrücklich erlauben (CC0/gemeinfrei, CC BY, CC BY-SA). Bearbeitung: Zuschnitt und Verkleinerung (WebP). Lizenztexte siehe Links. Bei CC BY-SA gelten die Bedingungen für das bearbeitete Foto weiter (Namensnennung, gleiche Lizenz für das Foto selbst; der App-Code ist davon nicht betroffen).
+Alle Fotos stammen von Wikimedia Commons und stehen unter Lizenzen, die kommerzielle Nutzung ausdrücklich erlauben (CC0/gemeinfrei, CC BY, CC BY-SA). Bearbeitung: Zuschnitt, Verkleinerung und einheitliche Farb-/Helligkeitsanpassung (WebP). Lizenztexte siehe Links. Bei CC BY-SA gelten die Bedingungen für das bearbeitete Foto weiter (Namensnennung, gleiche Lizenz für das Foto selbst; der App-Code ist davon nicht betroffen).
 
 | Rezept-ID | Passung | Urheber | Lizenz | Quelle |
 |---|---|---|---|---|

@@ -11,7 +11,7 @@ Keine Bilder ohne bestandene Lizenzprüfung: Einträge mit nicht erlaubter Lizen
 import hashlib, io, json, re, sys, time, urllib.parse, urllib.request, urllib.error, datetime
 from pathlib import Path
 from PIL import Image
-from common import other_ids, register
+from common import other_ids, register, save
 
 ROOT = Path(__file__).resolve().parents[2]
 UA = 'RecipeImageLicenseCheck/1.0 (nutrition-app dev; license audit)'
@@ -44,12 +44,6 @@ def get(url, binary=False, tries=12):
         except Exception:
             time.sleep(8 * (i + 1))
     raise SystemExit(f'Abruf fehlgeschlagen: {url[:120]}')
-
-def crop(im, w, h, fx=0.5, fy=0.5):
-    r = max(w / im.width, h / im.height)
-    im = im.resize((round(im.width * r), round(im.height * r)), Image.LANCZOS)
-    x = round((im.width - w) * fx); y = round((im.height - h) * fy)
-    return im.crop((x, y, x + w, y + h))
 
 def main():
     sel = json.loads((ROOT / 'scripts/images/selection.json').read_text(encoding='utf-8'))
@@ -90,11 +84,7 @@ def main():
         if im.width < 640: raise SystemExit(f"Bild zu klein: {s['title']}")
         fx, fy = s.get('focus', [0.5, 0.5])
         rid = s['recipeId']
-        hero = crop(im, 720, 450, fx, fy)
-        for q in (78, 72, 66, 60):   # Größenbudget: Hero <= 85 KB
-            hero.save(outdir / f'{rid}.webp', 'WEBP', quality=q, method=6)
-            if (outdir / f'{rid}.webp').stat().st_size <= 85_000: break
-        crop(im, 192, 192, fx, fy).save(outdir / f'{rid}-t.webp', 'WEBP', quality=76, method=6)
+        save(im, rid, fx, fy)
         out[rid] = dict(title=s['title'], page=ii['descriptionurl'], source=ii['url'].split('?')[0], author=artist, license=name, licenseUrl=url,
                         attribution=attr, match=s['match'], alt=s['alt'], sha256=hashlib.sha256(raw).hexdigest()[:16], retrieved=datetime.date.today().isoformat())
         time.sleep(3)
@@ -107,7 +97,7 @@ def main():
           'export interface RecipeImage { title: string; page: string; source: string; author: string; license: string; licenseUrl: string; attribution: boolean; authorUrl?: string; match: \'exakt\' | \'ähnlich\'; alt: string; sha256: string; retrieved: string }',
           'export const RECIPE_IMAGES: Record<string, RecipeImage> = ' + json.dumps(out, ensure_ascii=False, indent=1) + '\n']
     (ROOT / 'src/data/recipeImages.ts').write_text('\n'.join(ts), encoding='utf-8')
-    md = ['# Bildnachweise (Rezeptfotos)', '', 'Alle Fotos stammen von Wikimedia Commons und stehen unter Lizenzen, die kommerzielle Nutzung ausdrücklich erlauben (CC0/gemeinfrei, CC BY, CC BY-SA). Bearbeitung: Zuschnitt und Verkleinerung (WebP). Lizenztexte siehe Links. Bei CC BY-SA gelten die Bedingungen für das bearbeitete Foto weiter (Namensnennung, gleiche Lizenz für das Foto selbst; der App-Code ist davon nicht betroffen).', '',
+    md = ['# Bildnachweise (Rezeptfotos)', '', 'Alle Fotos stammen von Wikimedia Commons und stehen unter Lizenzen, die kommerzielle Nutzung ausdrücklich erlauben (CC0/gemeinfrei, CC BY, CC BY-SA). Bearbeitung: Zuschnitt, Verkleinerung und einheitliche Farb-/Helligkeitsanpassung (WebP). Lizenztexte siehe Links. Bei CC BY-SA gelten die Bedingungen für das bearbeitete Foto weiter (Namensnennung, gleiche Lizenz für das Foto selbst; der App-Code ist davon nicht betroffen).', '',
           '| Rezept-ID | Passung | Urheber | Lizenz | Quelle |', '|---|---|---|---|---|']
     for rid, v in sorted(out.items()):
         md.append(f"| {rid} | {v['match']} | {v['author']} | [{v['license']}]({v['licenseUrl']}) | [{v['title'].replace('File:', '')}]({v['page']}) |")

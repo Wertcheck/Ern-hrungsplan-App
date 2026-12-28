@@ -13,7 +13,7 @@ Wir nennen den Fotografen trotzdem (gute Praxis, steht auch in den Pexels-Richtl
 import hashlib, io, json, re, sys
 from pathlib import Path
 from PIL import Image
-from common import other_ids, register
+from common import other_ids, register, save
 
 ROOT = Path(__file__).resolve().parents[2]
 ORIG = ROOT / 'scripts/images/pexels_originals'
@@ -22,10 +22,6 @@ CHECKS = ['depictsRecipe', 'noIdentifiablePeople', 'noBrandsOrLogos', 'noThirdPa
 PAGE = re.compile(r'^https://www\.pexels\.com/(?:[a-z]{2}-[a-z]{2}/)?photo/[a-z0-9-]+-\d+/$')
 SRC = re.compile(r'^https://images\.pexels\.com/photos/\d+/[A-Za-z0-9._-]+\.(?:jpe?g|png)(?:\?.*)?$')
 PROFILE = re.compile(r'^https://www\.pexels\.com/(?:[a-z]{2}-[a-z]{2}/)?@[A-Za-z0-9._-]+/?$')
-def crop(im, w, h, fx=0.5, fy=0.5):
-    r = max(w / im.width, h / im.height); im = im.resize((round(im.width * r) + 1, round(im.height * r) + 1), Image.LANCZOS)
-    x = round((im.width - w) * fx); y = round((im.height - h) * fy); return im.crop((x, y, x + w, y + h))
-
 def main():
     intake = json.loads((ROOT / 'scripts/images/pexels_intake.json').read_text(encoding='utf-8'))
     recipes = set(re.findall(r"\['(r-[^']+)'", (ROOT / 'src/data/recipes.ts').read_text(encoding='utf-8')))
@@ -48,11 +44,7 @@ def main():
         if not f.is_file(): err(f'Originaldatei fehlt: {f.relative_to(ROOT)}')
         raw = f.read_bytes(); im = Image.open(io.BytesIO(raw)).convert('RGB')
         if im.width < 1200: err(f'Auflösung zu gering ({im.width} px)')
-        fx, fy = e.get('focus', [0.5, 0.5]); hero = crop(im, 720, 450, fx, fy)
-        for q in (78, 72, 66, 60):
-            hero.save(outdir / f'{rid}.webp', 'WEBP', quality=q, method=6)
-            if (outdir / f'{rid}.webp').stat().st_size <= 85_000: break
-        crop(im, 192, 192, fx, fy).save(outdir / f'{rid}-t.webp', 'WEBP', quality=76, method=6)
+        fx, fy = e.get('focus', [0.5, 0.5]); save(im, rid, fx, fy)
         out[rid] = dict(title=e['title'], page=e['photoUrl'], source=e['sourceUrl'].split('?')[0], author=e['photographer'].strip(), authorUrl=e['photographerUrl'],
                         license=LICENSE, licenseUrl=LICENSE_URL, attribution=False, match=e['match'], alt=e['alt'], sha256=hashlib.sha256(raw).hexdigest()[:16], retrieved=e['retrieved'])
     ts = ['// GENERIERT von scripts/images/ingest_pexels.py – nicht von Hand ändern. Jede Zeile stammt aus einem geprüften Intake-Eintrag.',

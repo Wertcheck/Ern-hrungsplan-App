@@ -25,7 +25,7 @@ export function PhotoCredit({ id, className = '' }: { id: string; className?: st
   if (isOwnImage(img)) return <p className={`text-xs text-muted leading-snug ${className}`}>Eigenes 3D-Bild, kein Foto</p>
   return (
     <p className={`text-xs text-muted leading-snug ${className}`}>
-      Foto{img.match === 'ähnlich' ? ' (ähnliches Gericht)' : ''}: „{photoTitle(img)}“ von {img.author} · <a href={img.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline">{img.license}</a> · <a href={img.page} target="_blank" rel="noopener noreferrer" className="underline">Quelle</a> · zugeschnitten und verkleinert
+      Foto{img.match === 'ähnlich' ? ' (ähnliches Gericht)' : ''}: „{photoTitle(img)}“ von {img.author} · <a href={img.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline">{img.license}</a> · <a href={img.page} target="_blank" rel="noopener noreferrer" className="underline">Quelle</a> · zugeschnitten, verkleinert, Farben angepasst
     </p>
   )
 }

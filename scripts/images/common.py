@@ -2,6 +2,7 @@
 import datetime, json, re
 from pathlib import Path
 from PIL import Image
+from grade import fit
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public/img/recipes'
@@ -12,13 +13,16 @@ def crop(im, w, h, fx=.5, fy=.5, zoom=1.):
     im = im.resize((round(im.width * r) + 1, round(im.height * r) + 1), Image.LANCZOS)
     x = round((im.width - w) * fx); y = round((im.height - h) * fy); return im.crop((x, y, x + w, y + h))
 
-def save(im, rid, fx=.5, fy=.5, zoom=1.):
-    """Hero 720x450 (höchstens 85 KB) und Vorschaubild 192x192"""
-    OUT.mkdir(parents=True, exist_ok=True); hero = crop(im, 720, 450, fx, fy, zoom)
-    for q in (78, 72, 66, 60, 52):
+def encode(hero, thumb, rid):
+    OUT.mkdir(parents=True, exist_ok=True)
+    for q in (80, 74, 68, 62, 54):
         hero.save(OUT / f'{rid}.webp', 'WEBP', quality=q, method=6)
         if (OUT / f'{rid}.webp').stat().st_size <= 85_000: break
-    crop(im, 192, 192, fx, fy, zoom).save(OUT / f'{rid}-t.webp', 'WEBP', quality=76, method=6)
+    thumb.save(OUT / f'{rid}-t.webp', 'WEBP', quality=76, method=6)
+
+def save(im, rid, fx=.5, fy=.5, zoom=1.):
+    """Hero 720x450 (höchstens 85 KB) und Vorschaubild 192x192, beide mit dem gemeinsamen Color Grading (grade.py)"""
+    hero = crop(im, 720, 450, fx, fy, zoom); g = fit(hero); encode(g(hero), g(crop(im, 192, 192, fx, fy, zoom)), rid)
 
 def read(name):
     p = ROOT / 'src/data' / name
@@ -46,6 +50,6 @@ def register():
     md = ['# Asset-Lizenzen (Rezeptbilder)', '', '_Generiert von `scripts/images/common.py` – nicht von Hand ändern._', '', f'Stand: {datetime.date.today().isoformat()} · Bilder gesamt: {len(rows)} (' + ', '.join(f'{k} {v}' for k, v in count.items()) + f') · Rezepte: {len(ids)}', '',
           '## Regeln', '- Fotos nur mit kommerziell nutzbarer Lizenz: CC0/gemeinfrei, CC BY, CC BY-SA, Pexels License. Keine NC/ND-Lizenzen.', '- CC BY / CC BY-SA: Titel, Urheber, Lizenz, Quelle und Änderungshinweis stehen in der App unter dem Foto und unter Mehr → Bildnachweise.',
           '- Flickr-Fotos: Urheber, Titel, Quelle und Lizenz stammen aus dem Datensatz „Open Images“ (Stand 2018, dort als CC BY 2.0 geführt). Die Flickr-Seiten selbst waren aus der Entwicklungsumgebung nicht erreichbar; **vor einer Veröffentlichung einzeln prüfen**.',
-          '- Eigene 3D-Bilder: vollständig prozedural in Blender gebaut, ohne fremde Modelle, Texturen oder Fotos; in der App als „Eigenes 3D-Bild“ gekennzeichnet.', '- Bearbeitung: Zuschnitt und Verkleinerung (WebP, 720×450 und 192×192). SHA-256-Kurzsumme der verarbeiteten Quelldatei.', '',
+          '- Eigene 3D-Bilder: vollständig prozedural in Blender gebaut, ohne fremde Modelle, Texturen oder Fotos; in der App als „Eigenes 3D-Bild“ gekennzeichnet.', '- Bearbeitung: Zuschnitt, Verkleinerung und einheitliche Farb-/Helligkeitsanpassung (`grade.py`; WebP, 720×450 und 192×192). SHA-256-Kurzsumme der verarbeiteten Quelldatei.', '',
           '## Bilder', '', '| Rezept-ID | Quelle | Passung | Urheber | Lizenz | Seite | Datei | Abruf | SHA-256 (16) |', '|---|---|---|---|---|---|---|---|---|', *sorted(rows), '', f'## Rezepte ohne Bild ({len(ids - covered)})', '', ', '.join(sorted(ids - covered)) or 'keine', '']
     (ROOT / 'docs/ASSET_LICENSES.md').write_text('\n'.join(md), encoding='utf-8'); print({**count, 'ohne Bild': len(ids - covered)})

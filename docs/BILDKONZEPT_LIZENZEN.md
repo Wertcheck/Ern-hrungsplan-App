@@ -1,6 +1,6 @@
 # Bildkonzept und Lizenznachweise (Rezeptbilder)
 
-Stand: 2026-12-28 · Version 0.13.13-test. **Nutzerentscheidung (ersetzt die frühere „nur Fotos“-Regel):** Jedes Rezept bekommt ein Bild; wo kein passendes, frei nutzbares Foto verfügbar ist, wird eines selbst gebaut.
+Stand: 2026-12-28 · Version 0.13.14-test. **Nutzerentscheidung (ersetzt die frühere „nur Fotos“-Regel):** Jedes Rezept bekommt ein Bild; wo kein passendes, frei nutzbares Foto verfügbar ist, wird eines selbst gebaut.
 
 ## Abdeckung: 115 von 115 Rezepten
 | Quelle | Anzahl | Skript | Manifest |
@@ -13,6 +13,7 @@ Stand: 2026-12-28 · Version 0.13.13-test. **Nutzerentscheidung (ersetzt die fr�
 - **Auswahl Flickr:** rund 1.500 Kandidaten nach Titel gesucht, als Kontaktbögen angesehen, die Auswahl nochmals im Zuschnitt. Verworfen wurden Fotos, die der Ernährungsweise widersprechen (z. B. Speck im vegetarischen Salat, Wurst in der Gemüsenudel-Sauce). Fotos, die nicht genau das Rezept zeigen, heißen in der App „ähnliches Gericht“.
 - **Offen vor einer Veröffentlichung:** Titel, Urheber und Lizenz stammen aus Open Images (Stand 2018). Die Flickr-Seiten waren aus der Entwicklungsumgebung nicht erreichbar; jede Lizenz dort einzeln bestätigen.
 - **Eigene 3D-Bilder:** vollständig prozedural, ohne fremde Modelle, Texturen oder Fotos; in der App steht darunter „Eigenes 3D-Bild, kein Foto“. Neu rendern: `pip install bpy` (Python 3.13), `python scripts/images/blender/render_recipes.py <Ordner>`, danach `python3 scripts/images/build_own.py <Ordner>`.
+- **Einheitliches Color Grading (`scripts/images/grade.py`):** Alle Bilder werden im Lab-Farbraum auf gemeinsame Zielwerte für Helligkeit, Kontrast und Sättigung zubewegt, dazu vorsichtiger Weißabgleich und leichte Randabdunklung; tiefe Schatten bleiben dunkel. Die drei Build-Skripte wenden es automatisch auf die unbearbeitete Quelle an. Die 15 Commons-Bilder wurden aus den WebP-Fassungen des Commits 8626e88 bearbeitet. Der Änderungshinweis („Farben angepasst“) steht in der App.
 - **Pexels:** Die API lehnte den hinterlegten Schlüssel ab (HTTP 401), daher ungenutzt.
 - Tests: `src/data/recipeImages.test.ts` (jedes Rezept genau ein Bild, Nachweise vollständig, Größenbudget, Kennzeichnung).
 
