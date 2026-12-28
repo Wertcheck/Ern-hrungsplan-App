@@ -15,6 +15,7 @@ import { IntentRouter, RulesIntentProvider } from './providers'
 import { aiAllowed } from './engineExt'
 import { verifyApplied } from './verify'
 import { talkKind } from './persona'
+import { errorText } from './localModel/bridge'
 import { LOCAL_PROVIDER_ID, LocalModelIntentProvider, chatLocal, localModelReady, localModelUnavailableReason } from './localModel/provider'
 import { lastUndoable } from '../domain/changelog'
 import { APP_BACK_EVENT } from '../native'
@@ -168,7 +169,12 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
       if (!reply.trim() || ctl.signal.aborted) return ctl.signal.aborted
       commit({ id: uid(), role: 'assistant', content: reply, ts: new Date().toISOString(), provider: 'local', model: 'Gemma 3 1B (lokal auf dem Gerät)' })
       return true
-    } catch { return ctl.signal.aborted } finally { setBusy(false); setDraft(null); abort.current = null }
+    } catch (e) {
+      if (ctl.signal.aborted) return true
+      // Ehrlich und konkret: warum das Modell nicht geantwortet hat (der regelbasierte Berater antwortet danach weiter)
+      commit({ id: uid(), role: 'assistant', content: `Das lokale Modell (Gemma) konnte gerade nicht antworten: ${errorText(e).slice(0, 280)}\nIch antworte mit dem regelbasierten Berater weiter.`, ts: new Date().toISOString(), provider: 'local', model: 'Gemma 3 1B (Fehler)' })
+      return false
+    } finally { setBusy(false); setDraft(null); abort.current = null }
   }, [analysis, target, commit])
 
   const send = useCallback(async (raw: string) => {
