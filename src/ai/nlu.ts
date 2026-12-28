@@ -105,12 +105,35 @@ export function parseWhen(t: string, today: string): When {
 }
 
 const STRONG_RECUR = /\b(jeden tag|taglich|taeglich|standardmassig|standardmaessig|immer|dauerhaft|jeden morgen|jeden mittag|jeden abend|alle tage)\b/
-/** Reichweite eines Satzes „… Lebensmittel zum Slot“: verneint? ausdrücklich nur ein Tag? Gilt für Regeln UND lokales Modell (dessen Vorschlag darf nicht weiter reichen als der Satz). */
-export function slotIntentScope(raw: string, today: string): { negated: boolean; onlyDate?: string } {
-  const t = fold(raw), negated = /\b(nicht|kein|keine|keinen|keiner|nie|niemals)\b/.test(t)
-  if (STRONG_RECUR.test(t) && !/\bnur (?:fur )?(heute|morgen|ubermorgen|am \w+tag)\b/.test(t)) return { negated }
-  const w = parseWhen(t.replace(new RegExp(STRONG_RECUR.source, 'g'), ' '), today)
+const DAY_RX = /\b(heute|morgen|ubermorgen|gestern|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|\d{1,2}\.\s?(?:\d{1,2}\b\.?|januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember))/g
+/**
+ * Reichweite eines Satzes „… Lebensmittel zum Slot“. Gilt für Regeln UND lokales Modell (dessen Vorschlag darf nicht weiter reichen als der Satz).
+ * `several`: mehrere Tage/Zeitraum/Ausnahme oder mehrere Mahlzeiten genannt – nie still auf eine Auswahl kürzen, sondern nachfragen.
+ */
+export function slotIntentScope(raw: string, today: string): { negated: boolean; onlyDate?: string; several?: 'tage' | 'mahlzeiten' } {
+  const t = fold(raw).replace(/\bheute (morgen|fruh|mittag|abend)\b/g, 'heute')
+  const negated = /\b(nicht|kein|keine|keinen|keiner|nie|niemals)\b/.test(t.replace(/\bnicht (mehr|weniger) als\b/g, ' '))
+  const strong = STRONG_RECUR.test(t) && !/\bnur (?:fur )?(heute|morgen|ubermorgen|am \w+tag)\b/.test(t)
+  const rest = t.replace(new RegExp(STRONG_RECUR.source, 'g'), ' ')
+  const days = new Set((rest.match(DAY_RX) ?? []).map(x => x.trim()))
+  const slots = [/fruhstuck/, /mittag/, /abend/, /snack|zwischenmahlzeit/].filter(x => x.test(rest)).length
+  if (slots > 1) return { negated, several: 'mahlzeiten' }
+  if (days.size > 1 || (/\b(ausser|bis)\b/.test(rest) && days.size) || /\b(jeden|jede|alle|immer) (montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)|\b(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)s\b|\bwochenende/.test(t) || /\bab (?:dem |ubermorgen|morgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|\d)/.test(rest) || (!strong && /\bab heute\b/.test(rest))) return { negated, several: 'tage' }
+  if (strong) return { negated }
+  const w = parseWhen(rest, today)
   return w.kind === 'today' ? { negated, onlyDate: today } : w.kind === 'date' && w.date ? { negated, onlyDate: w.date } : { negated }
+}
+export const SEVERAL_TEXT = {
+  tage: 'Das betrifft mehrere bestimmte Tage. Ich kann es für einen einzelnen Tag, die nächsten 7 Tage oder den ganzen Plan eintragen. Nenne mir bitte einen Tag nach dem anderen oder sag „jeden Tag“.',
+  mahlzeiten: 'Du hast mehrere Mahlzeiten genannt. Damit nichts durcheinandergerät: Sag mir bitte eine Mahlzeit nach der anderen, z. B. zuerst nur das Frühstück.',
+} as const
+/** Frage/Meinungsfrage statt Auftrag? („Kannst du … eintragen?“ ist ein Auftrag, „Kannst du mir sagen, ob …“ nicht.) */
+export function isQuestion(raw: string): boolean {
+  const t = fold(raw), order = /\b(trag\w*|eintragen|einplanen|anpassen|hinzufugen|aufnehmen)\b/.test(t)
+  if (/\b(ob ich|meinst du|findest du|soll(te)? ich|ich sollte|kann ich|darf ich)\b/.test(t)) return true
+  if (/^(ist|sind|ware|waere|wie|wann|wo|ob|warum|was|welche|lohnt|macht|hilft|bringt)\b/.test(t)) return true
+  if (/^(kannst|konntest|wurdest) du\b/.test(t)) return !order
+  return /\?\s*$/.test(t) && !order
 }
 
 // ---------------------------------------------------------------- Hilfen
@@ -311,15 +334,16 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
 
   // ---- „Jeden Tag zum Frühstück 2 Eier und 200 g Hackfleisch essen“ → wiederkehrende Mahlzeitenfestlegung (Rückfrage Zeitraum, Vorschau, Undo über die Engine)
   {
-    const cj = c.replace(/\b(fruhstuck|mittagessen|abendessen|snack)[.,]\s+(?=standardmassig|standardmaessig|taglich|jeden tag|immer)/g, '$1 ').replace(/\bstandardmaessig\b/g, 'standardmassig'), c1 = cj.split(/[.!?]\s/)[0], sl = slotOf(c1)
-    const scope1 = slotIntentScope(c, today), asked = !!endsAsked && !/\b(kannst|konntest|wurdest) du\b/.test(c)
-    const blocked = asked || /^(ist|sind|ware|waere|wie|wann|wo|ob|lohnt|macht|hilft|bringt)\b/.test(c1) || /\b(nicht|kein|keine|keinen|keiner|nie|niemals|ohne)\b/.test(c) || /\?/.test(c) || /\?|^(darf|soll|kann|sollte|wie viel|wieviel|was|warum|welche)\b/.test(c1) || /\b(plane|erstelle|tausche|ersetze|setze|loesche|entferne|streiche|berechne|aendere)\b/.test(c1)
+    const cj = c.replace(/\b(fruhstuck|mittagessen|abendessen|snack)[.,]\s+(?=standardmassig|standardmaessig|taglich|jeden tag|immer)/g, '$1 ').replace(/\bstandardmaessig\b/g, 'standardmassig'), c1 = cj.split(/(?<!\d)[.!?]\s/)[0], sl = slotOf(c1)
+    const scope1 = slotIntentScope(c, today), asked = isQuestion(c + (endsAsked ? '?' : ''))
+    const blocked = asked || /\b(nicht|kein|keine|keinen|keiner|nie|niemals|ohne)\b/.test(c) || /\?/.test(c) || /\?|^(darf|soll|kann|sollte|wie viel|wieviel|was|warum|welche)\b/.test(c1) || /\b(plane|erstelle|tausche|ersetze|setze|loesche|entferne|streiche|berechne|aendere)\b/.test(c1)
     const RECUR = /\b(jeden tag|taglich\w*|standardmassig|immer|jeden morgen|jeden mittag|jeden abend|alle tage)\b/
     const ENTRY = /\b(trag\w*|nimm|nehme|fuge|fuege|plane)\b.*\b(ein|auf|hinzu)\s*(?:(?:,|\s)\s*(?:das soll )?(?:fur )?(?:jeden tag|taglich|immer|alle tage)(?: gelten)?)?$/.test(c1) || /\b(eintragen|aufnehmen|hinzufugen)\b/.test(c1)
     if (sl && /\b(nicht|kein|keine|nie|niemals)\b/.test(c) && /\b(jeden tag|taglich|immer|alle tage|standardmassig)\b/.test(c) && /\b(trag\w*|nimm|nehme|plane|essen|haben|einplanen|eintragen)\b/.test(c1))
       return { kind: 'clarify', question: 'Alles klar – dann ändere ich nichts. Soll es nur für einen bestimmten Tag gelten? Sag z. B. „Trage heute zum Frühstück zwei Eier ein“.', options: [], notes: [] } as NluResult
-    const single = scope1.onlyDate && (/\btrag\w*\b/.test(c1) || /\b(essen|einplanen|eintragen)\b/.test(c1))
+    const single = (scope1.onlyDate || scope1.several) && (/\btrag\w*\b/.test(c1) || /\b(essen|einplanen|eintragen)\b/.test(c1))
     if (sl && !blocked && (single || RECUR.test(c1) || (ENTRY && RECUR.test(c))) && (ENTRY || /\b(essen|haben|einplanen|zu mir nehmen)\b/.test(c1))) {
+      if (scope1.several && /\d|\b(ein|eine|einen|zwei|drei|vier|funf)\b/.test(c1)) return { kind: 'clarify', question: SEVERAL_TEXT[scope1.several], options: [], notes: [] } as NluResult
       const m = c1.match(/\b(?:jeden tag|taglich|immer|jeden morgen|jeden mittag|jeden abend|alle tage|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:jeden tag|taglich|immer|fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:essen|haben|einplanen|zu mir nehmen)\b/)
         ?? c1.match(/\b(?:fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b(?!.*\b(?:fruhstuck|mittagessen|mittag|abendessen|abend|snack)\b)\s*(.*?)\s*\b(?:eintragen|aufnehmen|hinzufugen|ein|auf|hinzu)\s*(?:(?:,|\s)\s*(?:das soll )?(?:fur )?(?:jeden tag|taglich|immer|alle tage)(?: gelten)?)?$/)
       // „zwei hundert“ / „zweihundert“ / „zweihundertfünfzig“ → Ziffern (Zahlwörter vor den Mengen auflösen)

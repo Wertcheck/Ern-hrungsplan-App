@@ -128,3 +128,9 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Befunde behoben:** Zahlen-Schutz ersetzte die ganze Gemma-Antwort durch einen Standardtext → entfernt jetzt nur Mengen bzw. Sätze mit Zahlen; „Was gibt es noch“/„Und morgen?“ werden aus dem Verlauf aufgelöst (`planInfo`); reine Plan-Fragen ohne Umweg über Gemma; doppeltes „Frühstück: Frühstück:“.
 - **Neu:** Gemma kennt heutige Mahlzeiten, Ernährungsweise, Ziel, Vorlieben und Ausschlüsse (nur auf dem Gerät, ohne Zahlen); Warnhinweis, wenn eine Antwort laut Profil Ausgeschlossenes nennt (Näherung, keine Garantie).
 - **Ausgeführt:** tsc ohne Fehler, Vitest 687/687, E2E app 88, actions 15, advisor 11, ai 25, APK (versionCode 31). pytest/JVM nicht wiederholt (dort keine Änderung). Kein erneuter unabhängiger QA-Lauf.
+
+## 0.13.6-test – Befunde der unabhängigen QA zu 0.13.5 behoben
+- **Hoch (behoben):** Plan-Fragen mit Datum zeigten heute; `planInfo` fing Befehle und freie Fragen ab (jetzt nur Sätze aus reinem Plan-Vokabular); zwei Mahlzeiten in einem Satz → Rückfrage; `guardChatText` verwirft die ganze Antwort, wenn ein entfernter Satz eine Grenze/Warnung enthält; `forbiddenMentions` deutlich erweitert (Allergene, eigene Ausschlüsse, Ernährungsweise).
+- **Mittel (behoben):** mehrere Tage → Rückfrage statt Kürzung; Meinungsfragen ändern nichts; Zeitraum einer Serie wählt immer der Nutzer, nicht Gemma; Stopp während „busy“ startet nichts mehr; Ausschlüsse stehen in den Modell-Fakten vorn.
+- **Bekannt offen:** Mengen in ml („250 ml Milch“) werden nicht erkannt; Allergie-Hinweis bleibt eine Näherung.
+- **Ausgeführt:** tsc ohne Fehler, Vitest 738/738 (51 neue Tests in `src/ai/qa0135.test.ts`), E2E app 88, actions 15, advisor 11, ai 25, APK (versionCode 32). Die Korrekturen sind durch Tests geprüft, nicht durch einen weiteren QA-Lauf.

@@ -17,7 +17,7 @@ export class NativeLlmEngine implements LlmEngine {
       try {
         // Nach „Stopp“ rechnet das Plugin noch kurz weiter („busy“) → kurz warten statt als Modellfehler melden
         for (let i = 0; ; i++) {
-          try { r = await gen(); break } catch (e) { if (errorCode(e) !== 'busy' || i >= 40 || opts.signal?.aborted) throw e; await new Promise(res => setTimeout(res, 250)) }
+          try { r = await gen(); break } catch (e) { if (errorCode(e) !== 'busy' || i >= 40 || opts.signal?.aborted) throw e; await new Promise(res => setTimeout(res, 250)); if (opts.signal?.aborted) throw e }
         }
       } catch (e) {
         // Das Plugin gibt das Modell nach Inaktivität selbst frei → bei „not_loaded“ einmal nachladen und wiederholen

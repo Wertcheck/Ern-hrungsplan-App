@@ -12,7 +12,7 @@ import type { AppState } from '../../domain/types'
 import type { IntentProvider, IntentRequest, IntentResult } from '../providers'
 import { HostError, type ChatMessage } from '../local/host'
 import { buildSystemPrompt, parseModelOutput, resolveLlmAction, setSlotFoods, type LlmAction } from '../local/llmAction'
-import { findNumbers, fold, slotIntentScope } from '../nlu'
+import { SEVERAL_TEXT, findNumbers, fold, isQuestion, slotIntentScope } from '../nlu'
 import { toOutcome } from '../local/runner'
 import { activeFile, loadSettings, modelHealth } from './config'
 import { errorCode, errorText, isLocalModelSupported, plugin } from './bridge'
@@ -65,6 +65,7 @@ async function ensureLoaded(): Promise<void> {
 }
 
 const MAX_INTENT_CHARS = 500
+const NOT_WHEN_NEGATED = new Set(['set_slot_foods', 'ensure_food_in_slot', 'update_calorie_target', 'update_macros', 'set_portion', 'add_meal', 'create_plan', 'regenerate_plan'])
 const SERIES = new Set(['set_slot_foods', 'ensure_food_in_slot'])
 /** Antwort → NluResult. Aktionen immer mit Bestätigung. */
 export async function interpretLocal(text: string, state: AppState, today: string, signal?: AbortSignal): Promise<IntentResult> {
@@ -80,11 +81,15 @@ export async function interpretLocal(text: string, state: AppState, today: strin
     if (!p.ok && p.refused) return { kind: 'refuse', text: `${p.refused}\nEs wurde nichts geändert.` }
     if (!p.ok) { messages.push({ role: 'assistant', content: out.text.slice(0, 300) }, { role: 'user', content: `Ungültig: ${p.error} Antworte NUR mit einem JSON-Objekt für den Satz: ${text}` }); continue }
     if (!numbersGrounded(p.value, text)) { messages.push({ role: 'assistant', content: out.text.slice(0, 300) }, { role: 'user', content: `Ungültig: Zahlen müssen aus dem Satz stammen. Antworte NUR mit JSON für: ${text}` }); continue }
-    // Serien-Aktionen dürfen nie weiter reichen als der Satz: Verneinung → nichts, einzelner Tag → nur dieser Tag
-    const v = p.value, scope = slotIntentScope(text, today)
-    const series = v.type === 'multi' ? v.actions.some(x => SERIES.has(x.type)) : SERIES.has(v.type)
-    if (series && (scope.negated || (scope.onlyDate && v.type !== 'set_slot_foods'))) return { kind: 'none' }
-    const resolved = v.type === 'set_slot_foods' && scope.onlyDate ? setSlotFoods(v, state, today, scope.onlyDate) : resolveLlmAction(v, state, today)
+    // Der Vorschlag darf nie weiter reichen als der Satz: Frage/Verneinung → nichts, einzelner Tag → nur dieser Tag, mehrere Tage → Rückfrage
+    const v = p.value, scope = slotIntentScope(text, today), steps = v.type === 'multi' ? v.actions : [v]
+    const series = steps.some(x => SERIES.has(x.type)), t = fold(text)
+    if (scope.negated && steps.some(x => NOT_WHEN_NEGATED.has(x.type))) return { kind: 'none' }
+    if (steps.some(x => x.type === 'remove_meal') && /\b(nicht|kein\w*)\b[^,.]*\b(entfern|losch|streich)/.test(t)) return { kind: 'none' }
+    if (series && (isQuestion(text) || /\b(weg|weglassen|streich\w*|entfern\w*)\b/.test(t) || (scope.onlyDate && v.type !== 'set_slot_foods'))) return { kind: 'none' }
+    if (series && v.type !== 'multi' && scope.several) return { kind: 'clarify', question: SEVERAL_TEXT[scope.several], options: [], notes: [] }
+    // Zeitraum einer Serie wählt immer der Nutzer, nicht das Modell
+    const resolved = v.type === 'set_slot_foods' ? setSlotFoods({ ...v, scope: undefined }, state, today, scope.onlyDate) : resolveLlmAction(v, state, today)
     const o = toOutcome(resolved, state, today)
     switch (o.kind) {
       case 'commands': return { kind: 'commands', commands: o.commands as Cmds, notes: [...o.notes, 'Vom lokalen Modell erkannt (Gemma 3 1B, auf dem Gerät).'], confirm: true }
@@ -113,15 +118,24 @@ Regeln: Nenne KEINE Zahlen zu Kalorien, Nährstoffen oder Mengen in Gramm – di
 Rezept- und Mahlzeitenideen: nenne nur Gerichte und Zutaten in Worten, ohne Mengen.`
 
 /** Zahlen mit Nährwert-/Mengeneinheiten dürfen nicht aus dem Modell kommen. */
-const NUMERIC = /\d+(?:[.,]\d+)?\s*(?:kcal|kilokalorien|kalorien|kj|kg|g\b|gramm|mg|µg|mcg|ml|l\b|liter|el\b|tl\b|esslöffel|teelöffel|stück|prozent|%)|(?:kcal|kalorien|brennwert|eiweiß|kohlenhydrate|fett)\W{1,12}(?:ca\.?\s*)?\d|\b(?:ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|zwanzig|dreißig|vierzig|fünfzig|hundert|zweihundert|dreihundert|vierhundert|fünfhundert|sechshundert|tausend)\w*\s+(?:kcal|kalorien|kilokalorien|gramm)/i
+const NUMERIC = /(?:bedarf|tagesziel|kalorien\w*)\D{0,30}\d{3,}|\d+(?:[.,]\d+)?\s*(?:kilojoule|tassen?)|\d+(?:[.,]\d+)?\s*(?:kcal|kilokalorien|kalorien|kj|kg|g\b|gramm|mg|µg|mcg|ml|l\b|liter|el\b|tl\b|esslöffel|teelöffel|stück|prozent|%)|(?:kcal|kalorien|brennwert|eiweiß|kohlenhydrate|fett)\W{1,12}(?:ca\.?\s*)?\d|\b(?:ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|zwanzig|dreißig|vierzig|fünfzig|hundert|zweihundert|dreihundert|vierhundert|fünfhundert|sechshundert|tausend)\w*\s+(?:kcal|kalorien|kilokalorien|gramm)/i
+/** Grenzen/Warnungen: Fiele so ein Satz weg, könnte der Rest das Gegenteil aussagen → ganze Antwort verwerfen. */
+const LIMIT = /(?<![a-zäöüß])(nicht|kein\w*|nie|niemals|maximal|max\.|höchstens|mindestens|weniger|mehr als|nur|achtung|vorsicht|warnung|wichtig|bei|begrenz\w*|beschränk\w*|vermeid\w*|zu viel)(?![a-zäöüß])/i
+const FOLLOWS = /^(ansonsten|sonst|also|aber|dann|dadurch|damit|deshalb|daher|dies\w*|jedoch|allerdings|trotzdem)\b/i
 export function guardChatText(t: string): { ok: boolean; text: string } {
   const text = t.trim()
   if (!text) return { ok: false, text: '' }
   if (NUMERIC.test(text)) {
     // Nur die Angaben entfernen, nicht die ganze Antwort: Klammern mit Mengen, Mengen am Anfang von Listenpunkten, danach Sätze mit Zahlen
-    const slim = text.replace(/\s*\([^()]*\)/g, x => NUMERIC.test(x) ? '' : x).replace(/^(\s*(?:[-*•]|\d+\.)\s*)(?:ca\.?\s*)?\d+(?:[.,]\d+)?\s*(?:g|gramm|ml|el|tl)\s+(?=[A-ZÄÖÜ])/gim, '$1')
-    const parts = slim.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ„*•-])|\n+/), keep = parts.filter((x, i) => x.trim() && !NUMERIC.test(x) && !(/:\s*$/.test(x) && (i + 1 >= parts.length || NUMERIC.test(parts[i + 1]))))
-    const rest = keep.reduce((a, x) => a + (a ? (/^\s*(?:[-*•]|\d+\.)\s/.test(x) ? '\n' : ' ') : '') + x.trim(), '')
+    const refuse = (x: string) => NUMERIC.test(x) && LIMIT.test(x)
+    const slim = text.replace(/\s*\([^()]*\)/g, x => NUMERIC.test(x) && !LIMIT.test(x) ? '' : x).replace(/^(\s*(?:[-*•]|\d+\.)\s*)(?:ca\.?\s*)?\d+(?:[.,]\d+)?\s*(?:g|gramm|ml|el|tl)\s+(?=[A-ZÄÖÜ])/gim, '$1')
+    const isItem = (x: string) => /^\s*(?:[-*•]|\d+\.)\s/.test(x)
+    const parts = slim.split(/(?<=(?<!^\s*\d+)[.!?])\s+(?=[A-ZÄÖÜ„*•-])|\n+/m).filter(x => x.trim())
+    const drop = parts.map(x => NUMERIC.test(x))
+    parts.forEach((x, i) => { if (i && drop[i - 1] && FOLLOWS.test(x.trim())) drop[i] = true })
+    parts.forEach((x, i) => { if (/:\s*$/.test(x) && (i + 1 >= parts.length || drop[i + 1])) drop[i] = true })
+    const keep = parts.filter((_, i) => !drop[i])
+    const rest = parts.some(refuse) ? '' : keep.reduce((a, x, i) => a + (a ? (isItem(x) || isItem(keep[i - 1] ?? '') ? '\n' : ' ') : '') + x.trim(), '')
     if ((rest.match(/[a-zäöüß]{3,}/gi) ?? []).length >= 4) return { ok: true, text: rest }
   }
   if (NUMERIC.test(text)) return { ok: false, text: 'Konkrete Kalorien-, Nährwert- und Mengenangaben berechnet die Ernährungs-Engine der App, nicht das Sprachmodell. Frage z. B. „Wie viele Kalorien habe ich als Tagesziel?“ oder „Was fehlt im Plan?“.' }

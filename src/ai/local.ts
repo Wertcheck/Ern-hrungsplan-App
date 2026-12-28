@@ -25,43 +25,49 @@ export function fallbackText(mode?: { kind: 'local' | 'cloud' | 'error'; reason:
   return `Das kann ich lokal nicht beantworten. ${why} Lokal geht z. B.: „Tausche das Mittagessen“, „Was fehlt im Plan?“ oder „Wie läuft mein Fortschritt?“. Mit „Hilfe“ liste ich alles auf.`
 }
 
-const PLAN_Q = /\b(was (esse|gibt|steht|koche|habe)|welche mahlzeit|was ist geplant|was steht)\b/
-const NOT_READ = /\b(tausche|ersetze|aendere|andere|setze|trage|fuge|plane|losche|wenn|falls|mag|wochen|monat\w*)\b/
+const DAYW = 'heute|morgen|ubermorgen|gestern|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag'
+const SLOTW = 'fruhstuck|mittags?|mittagessen|abends?|abendessen|snacks?|zwischenmahlzeit(?:en)?'
+/** Nur Sätze, die ausschließlich aus diesen Wörtern bestehen, sind reine Plan-Fragen – jedes andere Wort (Befehl, Zusatzwunsch, Kühlschrank …) gehört Regeln oder Sprachmodell. */
+const PLAN_WORD = new RegExp(`^(?:was|welche|welches|mahlzeit|mahlzeiten|gericht|gerichte|gibt|gibts|es|esse|ich|steht|stehen|koche|kommt|ist|sind|geplant|habe|denn|eigentlich|bitte|am|an|zum|zu|zur|im|in|auf|dem|den|der|das|meinem|mein|plan|essensplan|essen|und|als|beim|fur|${DAYW}|${SLOTW}|januar|februar|marz|april|mai|juni|juli|august|september|oktober|november|dezember|\\d{1,2}\\.(?:\\d{1,2}\\.?)?)$`)
 /** Kurze Rückfragen im Gespräch: „Was gibt es noch?“, „Und morgen?“, „Und zum Abendessen?“ */
 const MORE_Q = /^(und )?(was (gibt es|gibts|esse ich|steht|kommt|habe ich)( (heute|morgen|da|denn|sonst))* (noch|danach|sonst|sonst noch)( (heute|morgen|zu essen|auf dem plan|im plan))*|was (noch|sonst|danach)|sonst noch( was| etwas)?)$/
-const AND_Q = /^und (was (gibt es |esse ich )?)?((zum|zu|am|als|beim) )?(heute|morgen|ubermorgen|fruhstuck|mittags?|mittagessen|abends?|abendessen|snacks?|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)( (heute|morgen))?$/
-const slotIn = (f: string): MealSlot | undefined => /fruhstuck/.test(f) ? 'fruehstueck' : /mittag/.test(f) ? 'mittag' : /abend/.test(f) ? 'abend' : /snack|zwischenmahlzeit/.test(f) ? 'snack' : undefined
-const isPlanQ = (f: string) => PLAN_Q.test(f) && !NOT_READ.test(f) && (!!slotIn(f) || /\bwas (esse ich|gibt es|gibts) (heute|morgen)\b/.test(f) || /\b(plan|essen|geplant|mahlzeit|mahlzeiten)\b/.test(f))
+const AND_Q = new RegExp(`^und (?:was (?:gibt es |esse ich )?)?(?:(?:zum|zu|am|als|beim) )?(?:${DAYW}|${SLOTW}|\\d{1,2}\\.\\d{1,2}\\.?)(?: (?:zum |am )?(?:${DAYW}|${SLOTW}))?$`)
+const slotsIn = (f: string): MealSlot[] => ([[/fruhstuck/, 'fruehstueck'], [/mittag/, 'mittag'], [/abend/, 'abend'], [/snack|zwischenmahlzeit/, 'snack']] as [RegExp, MealSlot][]).filter(([rx]) => rx.test(f)).map(([, x]) => x)
+const isPlanQ = (f: string) => /^(was|welche|welches)\b/.test(f) && f.split(' ').every(w => PLAN_WORD.test(w)) && /\b(gibt|gibts|esse|steht|stehen|koche|kommt|ist|sind|habe)\b/.test(f)
+  && (slotsIn(f).length > 0 || new RegExp(`\\b(?:${DAYW}|plan|essensplan|essen|geplant)\\b|\\d\\.`).test(f))
+/** Satzzeichen weg, Punkte in Datumsangaben („20.11.“) bleiben. */
+const plainQ = (t: string) => nfold(t).replace(/[?!,;]+/g, ' ').replace(/(?<!\d)\.+/g, ' ').replace(/\bheute (morgen|fruh)\b/g, 'heute').replace(/\s+/g, ' ').trim()
 
 /** Reine Plan-Auskunft inkl. Rückfragen aus dem Gesprächsverlauf (liest nur). null = keine Plan-Frage. */
 export function planInfo(text: string, state: AppState, ctx: PlanContext, today: string): string | null {
-  const f = nfold(text).replace(/[?!.,]+/g, ' ').replace(/\s+/g, ' ').trim()
-  const more = MORE_Q.test(f), and = AND_Q.test(f)
+  const f = plainQ(text), more = MORE_Q.test(f), and = AND_Q.test(f)
   if (!more && !and && !isPlanQ(f)) return null
-  let slot = slotIn(f), skip: MealSlot | undefined, whenText = f
+  let slots = slotsIn(f), skip: MealSlot[] = [], whenText = f
   if (more || and) {
-    // Bezug: letzte eigene Frage davor – nur wenn das eine Plan-Frage war
-    const mine = state.ai.chat.filter(m => m.role === 'user').map(m => nfold(m.content).replace(/[?!.,]+/g, ' ').replace(/\s+/g, ' ').trim())
+    // Bezug: zusammenhängende Kette eigener Plan-Fragen direkt davor
+    const mine = state.ai.chat.filter(m => m.role === 'user').map(m => plainQ(m.content))
     if (mine.at(-1) === f) mine.pop()
     let i = mine.length - 1; while (i >= 0 && (MORE_Q.test(mine[i]) || AND_Q.test(mine[i]))) i--
-    const prev = i >= 0 && isPlanQ(mine[i]) ? mine[i] : null
-    if (and && !prev) return null
-    if (prev && parseWhen(f, today).kind === 'none') whenText = prev
-    if (prev && more) skip = slotIn(prev)
-    if (prev && and && !slot) slot = slotIn(prev)
+    const root = i >= 0 && isPlanQ(mine[i])
+    let refWhen = '', refSlots: MealSlot[] = []
+    if (root) for (const q of mine.slice(i)) { if (parseWhen(q, today).kind !== 'none') refWhen = q; const x = slotsIn(q); if (x.length) refSlots = x }
+    if (and && !root) return null
+    if (more && !root && !/\b(heute|morgen|plan|essen)\b/.test(f)) return null
+    if (parseWhen(f, today).kind === 'none') whenText = refWhen
+    if (more) { skip = refSlots; slots = [] } else if (!slots.length) slots = refSlots
   }
   if (!state.plan) return 'Du hast noch keinen Plan. Soll ich dir einen erstellen? Sag z. B. „Plane 7 Tage“.'
   const de = (d: string) => `${d.slice(8)}.${d.slice(5, 7)}.`
   const w = parseWhen(whenText, today), date = w.kind === 'date' && w.date ? w.date : today
   const day = state.plan.days.find(d => d.date === date)
   if (!day) return `Für den ${de(date)} gibt es keinen Plan (dein Plan reicht vom ${de(state.plan.days[0].date)} bis ${de(state.plan.days.at(-1)!.date)}).`
-  const ms = day.meals.filter(m => (!slot || m.slot === slot) && m.slot !== skip)
+  const ms = day.meals.filter(m => (!slots.length || slots.includes(m.slot)) && !skip.includes(m.slot))
   const tm = new Date(today + 'T00:00:00Z'); tm.setUTCDate(tm.getUTCDate() + 1)
   const when = date === today ? 'Heute' : date === tm.toISOString().slice(0, 10) ? 'Morgen' : `Am ${de(date)}`
-  if (!ms.length) return slot ? `${when} ist kein ${SLOT_LABEL[slot]} geplant.` : skip ? `${when} steht sonst nichts mehr auf deinem Plan.` : `${when} ist nichts geplant.`
+  if (!ms.length) return slots.length ? `${when} ist nichts als ${slots.map(x => SLOT_LABEL[x]).join(' oder ')} geplant.` : skip.length ? `${when} steht sonst nichts mehr auf deinem Plan.` : `${when} ist nichts geplant.`
   const name = (id: string, l: string) => { const n = ctx.recipes.get(id)?.name ?? '?'; return n.startsWith(`${l}: `) ? n.slice(l.length + 2) : n }
   const ref = when === 'Heute' ? 'heute' : when === 'Morgen' ? 'morgen' : `am ${de(date)}`
-  return `${when} steht ${skip ? 'außerdem ' : ''}auf deinem Plan:\n${ms.map(m => `• ${SLOT_LABEL[m.slot]}: ${name(m.recipeId, SLOT_LABEL[m.slot])} (≈ ${Math.round(mealMacros(m, ctx.recipes, ctx.foods, ctx.oils).kcal)} kcal)`).join('\n')}\nÄndern geht z. B. mit „Tausche das ${SLOT_LABEL[slot ?? ms.find(m => m.slot === 'mittag')?.slot ?? ms[0].slot]} ${ref}“.`
+  return `${when} steht ${skip.length ? 'außerdem ' : ''}auf deinem Plan:\n${ms.map(m => `• ${SLOT_LABEL[m.slot]}: ${name(m.recipeId, SLOT_LABEL[m.slot])} (≈ ${Math.round(mealMacros(m, ctx.recipes, ctx.foods, ctx.oils).kcal)} kcal)`).join('\n')}\nÄndern geht z. B. mit „Tausche das ${SLOT_LABEL[slots[0] ?? ms.find(m => m.slot === 'mittag')?.slot ?? ms[0].slot]} ${ref}“.`
 }
 
 export function localAnswer(text: string, state: AppState, ctx: PlanContext, analysis: PlanAnalysis | null, target: number, today: string, mode?: { kind: 'local' | 'cloud' | 'error'; reason: string }): LocalAnswer {
