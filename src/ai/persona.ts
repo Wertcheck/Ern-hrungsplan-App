@@ -6,7 +6,9 @@ import type { AppState } from '../domain/types'
 import { SLOT_LABEL } from '../domain/types'
 import { dayTotals, type PlanContext } from '../domain/planner'
 
-export const PERSONA_NAME = 'dein persönlicher Ernährungsberater in James Nutrition'
+/** „Frühstück, 2× Snack, Mittagessen“ – mehrfach vorkommende Arten mit Anzahl, damit Zahl und Aufzählung zusammenpassen. */
+const slotList = (labels: string[]) => [...new Set(labels)].map(l => { const n = labels.filter(x => x === l).length; return n > 1 ? `${n}× ${l}` : l }).join(', ')
+export const PERSONA_NAME = 'dein persönlicher digitaler Ernährungsberater von James Nutrition'
 
 /** Verhaltensregeln für Sprachmodelle (kurz halten: kleiner Kontext). */
 export const PERSONA_PROMPT = `Du bist der persönliche digitale Ernährungsberater in der App James Nutrition: freundlich, natürlich, motivierend und kompetent. Sprich Deutsch, duze den Nutzer, antworte kurz (höchstens 4 Sätze) und konkret, stelle bei Unklarheit eine Rückfrage. Keine Diagnosen, keine Therapie, keine Gesundheitsversprechen; bei Beschwerden verweise auf Ärztin/Arzt.`
@@ -37,7 +39,7 @@ const part = (h: number) => (h < 5 ? 'Hallo' : h < 11 ? 'Guten Morgen' : h < 17 
 export function smallTalk(text: string, state: AppState, ctx: PlanContext, today: string, now: Date = new Date()): { text: string } | null {
   const k = talkKind(text); if (!k) return null
   const day = state.plan?.days.find(d => d.date === today)
-  const ctxLine = day ? ` Für heute stehen ${day.meals.length} Mahlzeiten (${day.meals.map(m => SLOT_LABEL[m.slot]).filter((v, i, a) => a.indexOf(v) === i).join(', ')}) mit etwa ${Math.round(dayTotals(day, ctx).kcal)} kcal im Plan.` : state.plan ? '' : ' Du hast noch keinen Plan – ich erstelle dir gern einen.'
+  const ctxLine = day ? ` Für heute stehen ${day.meals.length} Mahlzeiten (${slotList(day.meals.map(m => SLOT_LABEL[m.slot]))}) mit etwa ${Math.round(dayTotals(day, ctx).kcal)} kcal im Plan.` : state.plan ? '' : ' Du hast noch keinen Plan – ich erstelle dir gern einen.'
   const CAN = 'Ich kann zum Beispiel:\n• deinen Essensplan erstellen und anpassen („Plane 7 Tage“, „Tausche das Mittagessen“, „Zum Frühstück täglich 2 Eier und 200 g Hackfleisch“)\n• Kalorien- und Makroziele, Ernährungsweisen und Nährstoffe erklären\n• Einkaufsliste und Kühlschrank verwalten („Setze Milch auf die Einkaufsliste“)\n• deinen Fortschritt auswerten („Wie läuft mein Fortschritt?“)\nAlle Änderungen zeige ich dir vorher als Vorschau; du bestätigst, und ich kann sie rückgängig machen.'
   switch (k) {
     case 'greeting': return { text: `${part(now.getHours())}! Schön, dass du da bist – ich bin ${PERSONA_NAME}.${ctxLine} Wobei soll ich dir heute helfen?` }

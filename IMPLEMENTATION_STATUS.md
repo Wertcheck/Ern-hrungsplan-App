@@ -107,3 +107,7 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 
 ## 0.13.1-test – QA-Befunde Dark-Look
 - Unabhängige Browser-QA (412/360 px, Kontrastskript, alle Seiten): kein horizontales Scrollen, keine Seitenfehler, Berater-Regression bestanden (7/7 Plan-Tage, Undo). Befunde behoben: Kontrast „Alle Daten löschen“ (2,79:1 → dunkler Text), Legende Fortschritt („Grau“ statt „Beige“). Offen/niedrig: Kontrast deaktivierter Buttons (WCAG-Ausnahme), Hover/Focus nicht geprüft. S23-Sichtprüfung offen.
+
+## 0.13.2-test – Gerätebeleg und Begrüßungstext
+- Auf dem S23 (Nutzer-Screenshots 13:12/13:13, Version mit Dark-Look): Statuszeile „Lokales LLM aktiv“; „Hallo“ → Persona-Begrüßung offline; „Was esse ich morgen“ → korrekte Plan-Auskunft (5 Mahlzeiten mit kcal). Nicht belegt: Mengen-Satz mit Bestätigung/Undo auf dem Gerät, Gemma-Freitextantwort.
+- Korrektur: Begrüßung nennt Mehrfach-Snacks mit Anzahl („2× Snack“), Persona „digitaler Ernährungsberater von James Nutrition“. Vitest 657/657.

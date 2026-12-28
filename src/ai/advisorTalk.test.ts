@@ -162,3 +162,12 @@ describe('Restlücken 0.12.9', () => {
     expect(ask('Was esse ich morgen zum Frühstück?').text).toMatch(/^Morgen/)
   })
 })
+
+describe('Begrüßung: Mahlzeitenzahl passt zur Aufzählung', () => {
+  it('mehrfach vorkommende Mahlzeitenarten mit Anzahl', () => {
+    const s = structuredClone(base); const d = s.plan!.days.find(x => x.date >= T)!
+    d.meals.push({ ...d.meals.find(m => m.slot === 'snack') ?? d.meals[0], id: 'dup-snack', slot: 'snack' }, { ...d.meals[0], id: 'dup-snack2', slot: 'snack' })
+    const t = ask('Hallo', s).text
+    expect(t).toMatch(/\d+× Snack/); expect(t).toMatch(/digitaler Ernährungsberater von James Nutrition/)
+  })
+})
