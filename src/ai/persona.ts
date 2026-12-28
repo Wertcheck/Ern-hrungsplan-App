@@ -131,7 +131,7 @@ export function talkKind(text: string): TalkKind | null {
 export function ackKind(text: string): 'yes' | 'no' | null {
   if (/\?\s*$/.test(text)) return null
   const t = fold(text), rest = '(?: (?:danke|vielen|besten|lieben|dank|bitte|gern|gerne|das|ist|klingt|so|passt|mach|machen|wir|ok|okay|gut|super|prima|toll|perfekt|genau|klar|sehr|dir|dann|es))*$'
-  if (new RegExp(`^(?:ja|jap|jawohl|jo|ok|okay|passt|genau|gern|gerne|einverstanden|mach das|in ordnung|alles klar|klar|verstanden|stimmt|richtig)${rest}`).test(t)) return 'yes'
+  if (new RegExp(`^(?:(?:danke|super|gut|ok|okay) )?(?:ja|jap|jawohl|jo|ok|okay|passt|genau|gern|gerne|einverstanden|mach das|in ordnung|alles klar|klar|verstanden|stimmt|richtig)${rest}`).test(t)) return 'yes'
   return /^(?:nein|nee|noe|lieber nicht)(?: (?:danke|lieber|nicht|jetzt|doch))*$/.test(t) ? 'no' : null
 }
 
@@ -146,7 +146,7 @@ export function ackTarget(chat: AppState['ai']['chat']): 'card' | 'model' | null
   const said = chat.filter(m => m.role === 'assistant' && m.content !== ACK_CARD.yes && m.content !== ACK_CARD.no), last = said[said.length - 1]
   const open = (m: typeof last) => !!m?.actions?.some(a => a.status === 'pending')
   if (open(last)) return 'card'
-  if (last && !last.error && /^Gemma/.test(last.model ?? '')) return 'model'
+  if (last && !last.error && (/^Gemma/.test(last.model ?? '') || (!!last.provider && last.provider !== 'local'))) return 'model'
   return said.slice(-6).some(open) ? 'card' : null
 }
 

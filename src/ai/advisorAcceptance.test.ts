@@ -59,7 +59,7 @@ describe('Alltägliche Gespräche ohne Modell', () => {
 
 describe('Zustimmung und Folgefragen', () => {
   it('„Ja danke“ ist Zustimmung, keine Frage; „Und morgen?“ beantwortet der Plan', () => {
-    for (const t of ['Ja', 'Ja danke', 'Ja, das ist gut', 'Ja, vielen Dank', 'Einverstanden', 'Ok', 'Okay', 'Alles klar', 'Passt', 'Verstanden', 'Genau so']) { expect(ackKind(t), t).toBe('yes'); expect(followUp({ intent: 'food_per100', name: 'X', vals: {} } as never, t, { state: s0, today: T } as never).kind, t).toBe('commands') }
+    for (const t of ['Ja', 'Ja danke', 'Ja, das ist gut', 'Ja, vielen Dank', 'Danke, ja', 'Einverstanden', 'Ok', 'Okay', 'Alles klar', 'Passt', 'Verstanden', 'Genau so']) { expect(ackKind(t), t).toBe('yes'); expect(followUp({ intent: 'food_per100', name: 'X', vals: {} } as never, t, { state: s0, today: T } as never).kind, t).toBe('commands') }
     for (const t of ['Nein', 'Nein danke']) expect(ackKind(t), t).toBe('no')
     for (const t of ['Ok?', 'Ja, plane 7 Tage', 'Ja, 2 Eier', 'Klar, tausche das Mittagessen', 'Nein, lieber Lachs', 'Danke']) expect(ackKind(t), t).toBeNull()
     const chat = [{ id: '1', role: 'user', content: 'Was gibt es heute?', ts: '' }, { id: '2', role: 'assistant', content: 'Heute …', ts: '' }] as never, s = { ...s0, ai: { ...s0.ai, chat } } as AppState
@@ -73,6 +73,7 @@ describe('Worauf bezieht sich „Ja“?', () => {
     const t = (...c: unknown[]) => ackTarget(c as never)
     expect(t(m('Vorschau', '', 'pending'), u)).toBe('card'); expect(t(m('Vorschau', '', 'pending'), u, m(ACK_CARD.yes), u)).toBe('card')
     expect(t(m('Möchtest du ein Curry?', GEMMA), u)).toBe('model'); expect(t(m('Vorschau', '', 'pending'), m('Möchtest du ein Curry?', GEMMA), u)).toBe('model')
+    const cloud = { ...m('Möchtest du ein Curry?', 'x'), provider: 'mock' }; expect(t(cloud, u)).toBe('model'); expect(t(m('Vorschau', '', 'pending'), cloud, u)).toBe('model'); expect(t({ ...cloud, error: 'x' }, u)).toBeNull()
     expect(t(m('alt', '', 'pending'), m('neu', '', 'applied'), u)).toBe('card'); expect(t(m('neu', '', 'applied'), u)).toBeNull(); expect(t(m('x', '', 'dismissed'), u)).toBeNull(); expect(t(u)).toBeNull()
   })
 })

@@ -62,6 +62,8 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   const abort = useRef<AbortController | null>(null)
   const sendLock = useRef(false)   // sofort wirksame Sperre gegen parallele Sendungen (busy rendert erst später)
   const pendingNlu = useRef<Pending | null>(null)
+  /** Nachricht mit der offenen Rückfrage: nur ihre eigenen Karten schließen sie. */
+  const pendingMsg = useRef<string | null>(null)
   // Absichtserkennung über austauschbare Provider (AP2): Tier 0 Regeln, danach optional das lokale Modell (nur wenn heruntergeladen und aktiviert, nie off-device). Cloud-Chat läuft weiter über AiClient + Engine-Prüfung.
   const router = useMemo(() => new IntentRouter([new RulesIntentProvider(), new LocalModelIntentProvider()]), [])
   const stateRef = useRef(state); stateRef.current = state
@@ -115,7 +117,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   const handleRules = useCallback(async (text: string, signal?: AbortSignal): Promise<boolean> => {
     const st = stateRef.current, today = todayISO()
     let label = 'Regel-Erkennung (lokal, ohne KI)'
-    const say = (content: string, actions?: ChatAction[]) => commit({ id: uid(), role: 'assistant', content, ts: new Date().toISOString(), provider: 'local', model: label, actions })
+    const say = (content: string, actions?: ChatAction[], id = uid()) => commit({ id, role: 'assistant', content, ts: new Date().toISOString(), provider: 'local', model: label, actions })
     const pend = pendingNlu.current; pendingNlu.current = null
     const route = await router.route({ text, state: st, today, pending: pend, signal })
     if (route.providerId === LOCAL_PROVIDER_ID) label = 'Gemma 3 1B (lokal auf dem Gerät)'
@@ -134,9 +136,9 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
       case 'undo': { const l = lastUndoable(st); if (!l) { say('Es gibt nichts rückgängig zu machen.'); return true } const saved = update(s => engineUndo(s)?.state ?? s); say(`${saved ? 'Rückgängig gemacht' : '⚠ Rückgängig gemacht, aber nicht dauerhaft gespeichert (Speicher voll oder blockiert)'}: ${l.label}`); return true }
       case 'refuse': say(r.text); return true
       case 'clarify': {
-        if (r.pending) pendingNlu.current = r.pending
+        const qid = uid(); if (r.pending) { pendingNlu.current = r.pending; pendingMsg.current = qid }
         const acts = r.options.map(o => mkAction(o.label, o.commands)).filter(a => a.status === 'pending')
-        say([r.question, ...r.notes].join('\n'), acts.length ? acts : undefined); return true
+        say([r.question, ...r.notes].join('\n'), acts.length ? acts : undefined, qid); return true
       }
       case 'commands': {
         const b = evaluateBatch(r.commands, st, today)
@@ -191,17 +193,20 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     const ack = ackKind(text), asked = !!pendingNlu.current
     const tell = (content: string) => commit({ id: uid(), role: 'assistant', content, ts: new Date().toISOString(), provider: 'local', model: 'Ernährungsberater' })
     if (ack === 'no' && asked) { pendingNlu.current = null; tell(ACK_CARD.no); return }
+    let toModel = false   // „Ja danke“ auf eine Frage der Cloud-KI ist kein bloßer Dank
     if (ack && !asked) {
       const to = ackTarget(stateRef.current.ai.chat)
+      toModel = to === 'model'
       if (to === 'card') { tell(ACK_CARD[ack]); return }
       if (mode === 'local') {
         if (to === 'model' && await tryLocalModelChat(text, true)) return
-        if (talkKind(text)) answerLocally(text); else tell(ackText(ack))
+        const why = toModel ? await localModelUnavailableReason().catch(() => null) : null
+        if (why) tell(`${why} Deinen Plan kann ich weiterhin anzeigen und ändern.`); else if (talkKind(text)) answerLocally(text); else tell(ackText(ack))
         return
       }
     }
     // Begrüßung/Dank/Hilfe: immer sofort, offline, ohne Sprachmodell und ohne Cloud
-    if ((talkKind(text) && !(ack && asked)) || /^\s*hilfe\s*[!?.]*\s*$/i.test(text)) { answerLocally(text); return }
+    if ((talkKind(text) && !(ack && (asked || toModel))) || /^\s*hilfe\s*[!?.]*\s*$/i.test(text)) { answerLocally(text); return }
     // Reine Plan-Fragen: sofort aus dem gespeicherten Plan, ohne Umweg über das Sprachmodell
     if (mode === 'local') { const st = stateRef.current; if (planInfo(text, st, buildContext(st.foods, st.recipes, st.prefs), todayISO())) { answerLocally(text); return } }
     // Absichtserkennung (Regeln, dann lokales Modell) – abbrechbar, mit Ladeanzeige, weil das lokale Modell einige Sekunden brauchen kann
@@ -249,13 +254,13 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   }, [busy, mode, aiMode, ctx, analysis, target, cl, commit, handleRules, answerLocally, toActions, refreshStatus, tryLocalModelChat])
 
   const stop = useCallback(() => abort.current?.abort(), [])
-  const newConversation = useCallback(() => update(s => ({ ...s, ai: { ...s.ai, chat: [] } })), [update])
+  const newConversation = useCallback(() => { pendingNlu.current = null; return update(s => ({ ...s, ai: { ...s.ai, chat: [] } })) }, [update])
   const clearAll = newConversation
 
   const setActionState = (msgId: string, actionId: string, status: ChatAction['status'], note?: string) => (s: typeof state) => ({
     ...s, ai: { ...s.ai, chat: s.ai.chat.map(m => (m.id === msgId ? { ...m, actions: m.actions?.map(a => (a.id === actionId ? { ...a, status, note } : a)) } : m)) },
   })
-  const applyAction = useCallback((msgId: string, actionId: string) => { pendingNlu.current = null; update(s => {
+  const applyAction = useCallback((msgId: string, actionId: string) => { if (pendingMsg.current === msgId) pendingNlu.current = null; update(s => {
     const a = s.ai.chat.find(m => m.id === msgId)?.actions?.find(x => x.id === actionId)
     if (!a || a.status !== 'pending') return s
     if (a.proposal.type === 'batch') {
@@ -276,7 +281,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     const next = setActionState(msgId, actionId, 'applied')(r.state)
     return !mealId ? next : { ...next, ai: { ...next.ai, chat: next.ai.chat.map(m => (m.id !== msgId ? m : { ...m, actions: m.actions?.map(x => (x.id !== actionId && x.status === 'pending' && (x.proposal as { meal_id?: string }).meal_id === mealId ? { ...x, status: 'dismissed' as const, note: 'andere Variante gewählt' } : x)) })) } }
   }) }, [update])
-  const dismissAction = useCallback((msgId: string, actionId: string) => { pendingNlu.current = null; update(setActionState(msgId, actionId, 'dismissed')) }, [update])
+  const dismissAction = useCallback((msgId: string, actionId: string) => { if (pendingMsg.current === msgId) pendingNlu.current = null; update(setActionState(msgId, actionId, 'dismissed')) }, [update])
 
   const undoLabel = lastUndoable(state)?.label ?? null
   const undoChange = useCallback(() => update(s => engineUndo(s)?.state ?? s), [update])

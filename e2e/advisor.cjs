@@ -102,6 +102,13 @@ const results = []; const check = (n, ok, x = '') => { results.push(!!ok); conso
   const ask = async t => { const n = await q.evaluate(() => window.__gen.length); await q.getByRole('textbox', { name: 'Nachricht an den Berater' }).fill(t); await q.getByRole('button', { name: 'Senden' }).click(); await q.waitForTimeout(1500); return q.evaluate(k => window.__gen.slice(k), n) }
   const first = await ask('Ist Kaffee gesund?'); check('Gemma (simuliert) beantwortet eine freie Frage', first.length > 0 && await q.getByText(/schnelles Curry/).count() > 0, `${first.length} Aufrufe`)
   for (const t of ['Ja', 'Ja danke', 'Nein']) { const c = await ask(t); check(`„${t}“ auf die Rückfrage von Gemma: genau ein Aufruf, mit Verlauf`, c.length === 1 && c[0].some(x => /Curry/.test(x.content)) && c[0][c[0].length - 1].content === t, `${c.length} Aufrufe`) }
+  // Eine ältere Karte zu bestätigen oder zu verwerfen lässt eine andere offene Rückfrage bestehen
+  for (const btn of ['Bestätigen', 'Verwerfen']) {
+    await ask('Plane 7 Tage'); await ask('Ändere mein Kalorienziel'); await q.getByRole('button', { name: new RegExp(btn) }).first().click(); await q.waitForTimeout(400)
+    await ask('2000'); const l = await q.evaluate(() => { const c = JSON.parse(localStorage.getItem('ernaehrungsplan-state-v1')).ai.chat; return c[c.length - 1] })
+    check(`andere Karte: ${btn} – die Kalorien-Rückfrage bleibt offen, „2000“ ergibt eine Vorschau`, l.actions?.some(a => a.status === 'pending' && /2\.?000/.test(JSON.stringify(a))), l.content.slice(0, 90))
+    await q.getByRole('button', { name: /Verwerfen/ }).last().click(); await q.waitForTimeout(300)
+  }
   await g.close()
   check('keine Seitenfehler', errors.length === 0, errors.join(' | ').slice(0, 300))
   await b.close(); process.exit(results.every(Boolean) ? 0 : 1)

@@ -71,6 +71,13 @@ const results = []; const check = (name, ok, extra = '') => { results.push([name
   await p.getByRole('textbox', { name: 'Nachricht an den Berater' }).fill('Welches Frühstück würdest du heute tauschen und was sagt mein Gewicht?'); await p.getByRole('button', { name: 'Senden' }).click()
   await p.waitForFunction(() => document.querySelectorAll('[aria-live=polite] > div').length >= 6)
   const bad = await p.getByText(/Validierung|422|ungültig/i).count(); check('Backend-Schema akzeptiert den Kontext (kein 422)', bad === 0)
+  // offene Karten zuerst verwerfen – sonst gilt „Ja danke“ zu Recht der Karte
+  await p.getByRole('button', { name: 'Verwerfen' }).last().waitFor({ timeout: 15000 })
+  for (let n = await p.getByRole('button', { name: 'Verwerfen' }).count(); n > 0; n--) { await p.getByRole('button', { name: 'Verwerfen' }).last().click(); await p.waitForTimeout(150) }
+  const nMsg = (await state()).ai.chat.length
+  await p.getByRole('textbox', { name: 'Nachricht an den Berater' }).fill('Ja danke'); await p.getByRole('button', { name: 'Senden' }).click()
+  await p.waitForFunction(k => { const c = JSON.parse(localStorage.getItem('ernaehrungsplan-state-v1')).ai.chat; return c.length >= k + 2 }, nMsg, { timeout: 8000 }).catch(() => {})
+  const yes = (await state()).ai.chat.slice(-1)[0]; check('„Ja danke“ auf eine Antwort der Cloud-KI geht wieder dorthin, kein bloßer Dank', yes.role === 'assistant' && yes.provider !== 'local', `${yes.provider}: ${yes.content.slice(0, 60)}`)
   // 7) Backend aus → lokaler Fallback, Unterhaltung bleibt erhalten
   const convoBefore = (await state()).ai.chat.length
   if (KILL) { try { process.kill(Number(KILL)) } catch (e) {} ; await new Promise(r => setTimeout(r, 1500)) }
