@@ -8,6 +8,7 @@ import { SyncCard } from './SyncCard'
 import { saveConnection } from '../connection'
 import { recordChange } from '../domain/changelog'
 import { defaultState } from '../domain/defaults'
+import { backupPhotos, clearPhotos, restorePhotos, splitBackup } from '../recipePhotos'
 import { AiSettingsCard } from '../ai/AiSettings'
 import { DirectAiCard } from '../ai/direct/DirectAiCard'
 import { clearDirect } from '../ai/direct/config'
@@ -22,24 +23,32 @@ export function SettingsPage({ section, go }: { section?: string; go?: (p: strin
   const { state, replace, reset, saveError } = useStore()
   const file = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState<{ level: 'info' | 'error'; text: string } | null>(null)
-  const exportData = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
+  const exportData = async () => {
+    let photos: Record<string, string>
+    try { photos = await backupPhotos(state) } catch { return setMsg({ level: 'error', text: 'Export abgebrochen: Die Rezeptfotos konnten nicht gelesen werden.' }) }
+    const blob = new Blob([JSON.stringify(Object.keys(photos).length ? { ...state, photos } : state, null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob); a.download = `ernaehrungsplan-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
     setMsg({ level: 'info', text: 'Export erstellt.' })
   }
   const importData = async (f: File) => {
-    if (f.size > 20 * 1024 * 1024) return setMsg({ level: 'error', text: 'Datei ist zu groß (max. 20 MB).' })
-    const r = parseJsonText(await f.text(), 'import')
+    if (f.size > 200 * 1024 * 1024) return setMsg({ level: 'error', text: 'Datei ist zu groß (max. 200 MB).' })
+    // Fotos getrennt behandeln; die übrigen Daten prüft der strenge Import wie bisher
+    let text = await f.text(), photos: { id: string; blob: Blob }[] = [], bad = 0
+    try { const b = splitBackup(JSON.parse(text)); ({ photos, bad } = b); if (photos.length || bad) text = JSON.stringify(b.state) } catch { /* ungültiges JSON meldet der Import selbst */ }
+    const r = parseJsonText(text, 'import')
     if (!r.ok) return setMsg({ level: 'error', text: `Import abgelehnt: ${r.error} Deine aktuellen Daten wurden nicht verändert.` })
     if (!confirm('Aktuelle Daten durch die Sicherung ersetzen?')) return
-    replace(r.state); setMsg({ level: 'info', text: 'Sicherung importiert.' })
+    let lost = bad
+    try { await restorePhotos(photos) } catch { lost += photos.length }
+    replace(r.state); setMsg(lost ? { level: 'error', text: `Sicherung importiert, aber ${lost} Rezeptfoto(s) fehlen.` } : { level: 'info', text: 'Sicherung importiert.' })
   }
   const wipe = () => {
-    if (!confirm('Wirklich ALLE Daten auf diesem Gerät (Profil, Lebensmittel, Rezepte, Plan, Gewichtsverlauf, Server-Verbindung, Token und API-Schlüssel) unwiderruflich löschen?\n\nEine Kopie auf deinem Server bleibt bestehen – lösche sie vorher unter „Geräteabgleich → Server-Daten löschen“, wenn du das willst.')) return
+    if (!confirm('Wirklich ALLE Daten auf diesem Gerät (Profil, Lebensmittel, Rezepte mit Fotos, Plan, Gewichtsverlauf, Server-Verbindung, Token und API-Schlüssel) unwiderruflich löschen?\n\nEine Kopie auf deinem Server bleibt bestehen – lösche sie vorher unter „Geräteabgleich → Server-Daten löschen“, wenn du das willst.')) return
     const removed = reset()
     void clearDirect().catch(() => undefined)
+    void clearPhotos().catch(() => setMsg({ level: 'error', text: 'Die Rezeptfotos konnten nicht gelöscht werden. Bitte versuch es erneut.' }))
     void saveConnection(null, null) // Zugangsdaten gehören zu „allen Daten“; verhindert außerdem, dass ein Auto-Abgleich den gelöschten Stand sofort zurückholt
     setMsg({ level: 'info', text: `Alle Daten wurden gelöscht (${removed.length} Speichereinträge entfernt; Server-Verbindung, Token und API-Schlüssel entfernt).` })
   }
@@ -77,7 +86,7 @@ export function SettingsPage({ section, go }: { section?: string; go?: (p: strin
         <h2 className="text-2xl mb-1">Daten &amp; Datenschutz</h2>
         <p className="text-sm text-muted mb-3">Alle Nutzerdaten liegen standardmäßig nur auf diesem Gerät (nur eine Statusabfrage beim Server ohne Nutzerdaten ist möglich). Trägst du einen Claude-API-Schlüssel ein und stimmst zu, gehen Chat-Anfragen mit Minimal-Kontext direkt an Anthropic. Nur wenn du einen eigenen Server einrichtest, gehen Chat-Anfragen (mit Minimal-Kontext), Sprachaufnahmen (nur mit deiner Einwilligung) und – falls du den Abgleich nutzt – dein Datenstand an diesen Server und die dort eingestellten KI-Anbieter. Keine Konten bei uns, kein Tracking.</p>
         <div className="flex flex-wrap gap-2">
-          <Btn variant="soft" onClick={exportData}>Daten exportieren (JSON)</Btn>
+          <Btn variant="soft" onClick={() => void exportData()}>Daten exportieren (JSON)</Btn>
           <Btn variant="ghost" onClick={() => file.current?.click()}>Sicherung importieren</Btn>
           <Btn variant="ghost" onClick={restoreDb}>Datenbank zurücksetzen</Btn>
           <Btn variant="danger" onClick={wipe}>Alle Daten löschen</Btn>

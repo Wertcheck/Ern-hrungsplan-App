@@ -40,6 +40,13 @@
         </provider>
     </application>
 
+    <!-- Rezeptfoto: Kamera-App finden (ab Android 11 nötig). Keine Kamera-Berechtigung, die Aufnahme macht die Kamera-App. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

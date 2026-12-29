@@ -34,6 +34,7 @@ export const extSchemas = [
   z.object({ type: z.literal('update_food'), food_name: z.string().min(1).max(200), name: z.string().min(1).max(80).optional(), category: z.enum(CATEGORIES as [string, ...string[]]).optional(), reason }),
   z.object({ type: z.literal('save_food'), food: z.record(z.string(), z.unknown()), reason }),
   z.object({ type: z.literal('save_recipe'), recipe: z.record(z.string(), z.unknown()), reason }),
+  z.object({ type: z.literal('set_recipe_photo'), recipe_name: z.string().min(1).max(120), recipe_id: z.string().min(1).max(120), photo: z.string().regex(/^p-[a-z0-9]{8,40}$/).nullable(), reason }),
   z.object({ type: z.literal('update_oil_preferences'), preferred: z.array(z.string().max(60)).max(30).optional(), excluded: z.array(z.string().max(60)).max(30).optional(), main: z.string().max(60).nullable().optional(), warm: z.string().max(60).nullable().optional(), cold: z.string().max(60).nullable().optional(), reason }),
   z.object({ type: z.literal('set_custom_rule'), op: z.enum(['add', 'remove', 'toggle']), rule: z.record(z.string(), z.unknown()).optional(), id: z.string().max(80).optional(), reason }),
   z.object({ type: z.literal('set_restriction'), allergen: z.enum(ALLERGENS), severity: z.enum(['allergy', 'intolerance']).nullable(), reason }),
@@ -46,7 +47,7 @@ export const extSchemas = [
 
 /** Nur der Nutzer selbst darf diese Aktionen auslösen – nie KI/Gemma (sensible Profildaten, Allergien, Einwilligungen, Nährwerte, Löschen). */
 export const USER_ONLY: ReadonlySet<string> = new Set([
-  'save_food', 'save_recipe', 'set_restriction', 'set_strict_traces', 'custom_exclusion', 'set_consent', 'finish_onboarding',
+  'save_food', 'save_recipe', 'set_recipe_photo', 'set_restriction', 'set_strict_traces', 'custom_exclusion', 'set_consent', 'finish_onboarding',
   'add_food', 'remove_food', 'update_user_profile', 'set_calorie_mode',
 ])
 export const aiAllowed = (type: string): boolean => !USER_ONLY.has(type)
@@ -138,6 +139,13 @@ export function evaluateExt(p: Ext, state: AppState, today: string): Evaluation 
       const viol = recipeViolation(r, ctx.foods, state.prefs, ctx.oils); if (viol) return no(`Verstößt gegen deine Regeln: ${viol}`)
       const exists = state.recipes.some(x => x.id === r.id)
       return ok('B', { ...state, recipes: exists ? state.recipes.map(x => (x.id === r.id ? r : x)) : [...state.recipes, r] }, exists ? 'Rezept speichern' : 'Rezept anlegen', [r.name])
+    }
+    case 'set_recipe_photo': {
+      const r0 = state.recipes.find(x => x.id === p.recipe_id); if (!r0) return no(`Rezept „${p.recipe_name}“ nicht gefunden`)
+      if ((r0.photo ?? null) === p.photo) return no('Keine Änderung')
+      // Nur das Bild: gilt auch für Standardrezepte und ändert weder Zutaten noch Nährwerte
+      const { photo: _old, ...rest } = r0, next: Recipe = p.photo ? { ...rest, photo: p.photo } : rest
+      return ok('A', { ...state, recipes: state.recipes.map(x => (x.id === r0.id ? next : x)) }, p.photo ? 'Rezeptfoto ändern' : 'Rezeptfoto entfernen', [r0.name])
     }
     case 'update_oil_preferences': {
       const o = { ...state.prefs.oils }

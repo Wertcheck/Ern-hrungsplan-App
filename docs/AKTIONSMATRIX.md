@@ -45,6 +45,7 @@ Stand: 2026-12-09 (Version 0.12.0-test). Qualitätsstufe: automatisiert getestet
 | `create_plan` | A/B (siehe Engine) | ja | nein | ja |
 | `update_food` | A/B (siehe Engine) | ja | nein | ja (nur Name/Kategorie) |
 | `save_food` | A/B (siehe Engine) | nur Nutzer | nein | nie |
+| `set_recipe_photo` (eigenes Foto, nur Bild) | A | nur Nutzer | nein | nie |
 | `save_recipe` | A/B (siehe Engine) | nur Nutzer | nein | nie |
 | `update_oil_preferences` | A/B (siehe Engine) | ja | nein | ja |
 | `set_custom_rule` | A/B (siehe Engine) | ja | nein | ja |

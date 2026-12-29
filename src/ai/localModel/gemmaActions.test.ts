@@ -279,7 +279,7 @@ describe('Lebensmittel, Einkauf, Kühlschrank, Öle, Regeln, Navigation', () => 
 describe('Nur-Nutzer-Aktionen werden hart abgelehnt', () => {
   const userOnly = [...USER_ONLY]
   it('Liste entspricht der Engine (Allergien, Einwilligungen, Profil, Lebensmittel mit Nährwerten …)', () => {
-    expect(userOnly.sort()).toEqual(['add_food', 'custom_exclusion', 'finish_onboarding', 'remove_food', 'save_food', 'save_recipe', 'set_calorie_mode', 'set_consent', 'set_restriction', 'set_strict_traces', 'update_user_profile'])
+    expect(userOnly.sort()).toEqual(['add_food', 'custom_exclusion', 'finish_onboarding', 'remove_food', 'save_food', 'save_recipe', 'set_calorie_mode', 'set_consent', 'set_recipe_photo', 'set_restriction', 'set_strict_traces', 'update_user_profile'])
   })
   it.each(userOnly)('%s: Parser verweigert (mit Ablehnungstext), resolveLlmAction lehnt auch ein untergeschobenes Objekt ab', t => {
     const p = parse({ type: t, allergen: 'milch', severity: 'allergy', name: 'X', value: true, per100: { kcal: 1 } })

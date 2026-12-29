@@ -42,9 +42,10 @@ export function migrate(raw: Record<string, unknown>): Record<string, unknown> {
   if (dataVersion < BUILTIN_DATA_VERSION || !Array.isArray(raw.foods)) {
     out.foods = [...structuredClone(BUILTIN_FOODS), ...customFoods]
     const favs = new Set((Array.isArray(raw.recipes) ? (raw.recipes as Record<string, unknown>[]) : []).filter(r => r?.favorite).map(r => r.id))
+    const photos = new Map((Array.isArray(raw.recipes) ? (raw.recipes as Record<string, unknown>[]) : []).filter(r => typeof r?.photo === 'string').map(r => [r.id, r.photo as string]))
     const builtinRecipeIds = new Set(BUILTIN_RECIPES.map(r => r.id))
     const customRecipes = (Array.isArray(raw.recipes) ? (raw.recipes as Record<string, unknown>[]) : []).filter(r => isObj(r) && (r.custom === true || !builtinRecipeIds.has(String(r.id))))
-    out.recipes = [...structuredClone(BUILTIN_RECIPES).map((r: Recipe) => (favs.has(r.id) ? { ...r, favorite: true } : r)), ...customRecipes]
+    out.recipes = [...structuredClone(BUILTIN_RECIPES).map((r: Recipe) => ({ ...r, ...(favs.has(r.id) ? { favorite: true } : {}), ...(photos.has(r.id) ? { photo: photos.get(r.id) } : {}) })), ...customRecipes]
   } else out.foods = oldFoods
   out.dataVersion = BUILTIN_DATA_VERSION
   out.version = 2

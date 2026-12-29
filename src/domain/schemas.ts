@@ -54,7 +54,7 @@ export const foodSchema = z.object({
 
 export const recipeSchema = z.object({
   id: str(80), name: str(120), slots: z.array(z.enum(['fruehstueck', 'mittag', 'abend', 'snack'])).min(1), minutes: num(0, 1000),
-  ingredients: z.array(z.object({ foodId: str(80), grams: num(0, 5000) })), steps: z.array(str(600)), tags: z.array(z.string()),
+  ingredients: z.array(z.object({ foodId: str(80), grams: num(0, 5000) })), steps: z.array(str(600)), tags: z.array(z.string()), photo: z.string().regex(/^p-[a-z0-9]{8,40}$/).optional(),
 }).passthrough()
 
 export const prefsSchema = z.object({

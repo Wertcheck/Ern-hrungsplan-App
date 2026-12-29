@@ -1,4 +1,6 @@
-import { PhotoCredit, RecipePhoto } from '../ui/RecipePhoto'
+import { useState } from 'react'
+import { PhotoCredit, RecipePhoto, hasBuiltinPhoto } from '../ui/RecipePhoto'
+import { PhotoPicker } from '../ui/PhotoPicker'
 import { useStore } from '../store'
 import { Chip, fmt } from '../ui/kit'
 import { recipeVisual } from '../ui/foodVisual'
@@ -20,7 +22,7 @@ export function RecipeThumb({ r, size = 56 }: { r: Recipe; size?: number }) {
       <Icon name="pot" size={Math.round(size * 0.46)} className="text-forest/55" />
     </div>
   )
-  return <RecipePhoto id={r.id} kind="thumb" width={size} height={size} className="shrink-0 rounded-2xl" fallback={fallback} />
+  return <RecipePhoto id={r.id} photo={r.photo} kind="thumb" width={size} height={size} className="shrink-0 rounded-2xl" fallback={fallback} />
 }
 export function RecipeHero({ r, className = '' }: { r: Recipe; className?: string }) {
   const { ctx } = useStore()
@@ -31,10 +33,11 @@ export function RecipeHero({ r, className = '' }: { r: Recipe; className?: strin
       <span className="text-[11px] font-medium text-forest-dark/80 px-3 text-center leading-tight line-clamp-1">{v.names.slice(0, 2).join(' · ')}</span>
     </div>
   )
-  return <RecipePhoto id={r.id} kind="hero" className={`w-full ${className}`} fallback={fallback} />
+  return <RecipePhoto id={r.id} photo={r.photo} kind="hero" className={`w-full ${className}`} fallback={fallback} />
 }
 
-export function RecipeDetail({ recipe, factor, onFactor }: { recipe: Recipe; factor: number; onFactor?: (f: number) => void }) {
+export function RecipeDetail({ recipe, factor, onFactor, onPhoto }: { recipe: Recipe; factor: number; onFactor?: (f: number) => void; onPhoto?: (photo: string | null) => void }) {
+  const [pick, setPick] = useState(false)
   const { ctx, state } = useStore()
   const persons = state.profile.persons
   const m = recipeMacros(recipe, ctx.foods, ctx.oils, factor)
@@ -45,7 +48,14 @@ export function RecipeDetail({ recipe, factor, onFactor }: { recipe: Recipe; fac
   const viol = ctx.rejected.get(recipe.id)
   return (
     <div className="space-y-4">
-      <div><RecipeHero r={recipe} className="h-52 rounded-3xl" /><PhotoCredit id={recipe.id} className="mt-1 px-1" /></div>
+      <div>
+        <div className="relative">
+          <RecipeHero r={recipe} className="h-52 rounded-3xl" />
+          {onPhoto && <button aria-expanded={pick} onClick={() => setPick(!pick)} className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-paper/90 text-ink px-3.5 min-h-11 text-sm font-medium shadow-sm"><Icon name="camera" size={18} />{recipe.photo || hasBuiltinPhoto(recipe.id) ? 'Foto ändern' : 'Foto hinzufügen'}</button>}
+        </div>
+        <PhotoCredit id={recipe.id} photo={recipe.photo} className="mt-1 px-1" />
+        {onPhoto && pick && <div className="mt-3"><PhotoPicker recipeId={recipe.id} photo={recipe.photo} onChange={x => { onPhoto(x); setPick(false) }} /></div>}
+      </div>
       <div className="flex flex-wrap gap-2 items-center text-sm text-muted">
         {recipe.slots.map(s => <Chip key={s}>{SLOT_LABEL[s]}</Chip>)}<span className="inline-flex items-center gap-1"><Icon name="clock" size={15} />{recipe.minutes} Min.</span>
       </div>

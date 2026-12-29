@@ -156,6 +156,14 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Lokaler Berater ohne Gemma:** Fortschritt, „Was fehlt im Plan?“ und Rezepte aus dem Kühlschrank (Ausschlüsse/Allergien geprüft). Ein Test prüft alle Beispielsätze des Beraters und der Vorschlagsknöpfe.
 - **Offen:** physische S23-Abnahme (Antwortzeit, GPU, Speicherverhalten).
 
+## 0.13.17-test (2026-12-29): eigene Rezeptfotos
+
+- Foto per Kamera oder Galerie für neue und bestehende Rezepte (auch Standardrezepte), austauschbar, entfernbar („Originalbild“) und rückgängig machbar. Aktion `set_recipe_photo` (Klasse A, nur Nutzer).
+- Bilddaten in IndexedDB (`src/recipePhotos.ts`), im Zustand nur die Foto-ID. Verkleinert auf max. 1280 px, JPEG, ohne Metadaten. Kein Geräteabgleich, keine Übergabe an KI. In der JSON-Sicherung enthalten.
+- Android: `<queries>` für die Kamera-App, keine Kamera-Berechtigung; alte Vollbild-Aufnahmen im App-Ordner werden beim Start gelöscht.
+- **Nachweise:** Vitest 893/893, pytest 212/212, JVM-Tests bestanden, E2E app 89, actions 15, advisor 30, ai 26, direct 17, photos 17.
+- **Nicht geprüft:** Kamera und Galerie auf dem echten S23. **Verdacht (Code-Lektüre):** Der Datei-Export (JSON) dürfte in der Android-App wirkungslos sein, weil die WebView keinen Download-Empfänger hat; im Browser funktioniert er.
+
 ## 0.13.16-test (2026-12-29): lokale KI repariert, Claude direkt per API-Schlüssel
 
 S23-Befund: „Failed to apply template: Conversation roles must alternate“ und nutzlose Rückfrage „Was soll ich ändern?“.

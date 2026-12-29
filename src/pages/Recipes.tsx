@@ -7,6 +7,8 @@ import { SLOT_LABEL, type Ingredient, type MealSlot, type Recipe } from '../doma
 import { OIL_COLD, OIL_WARM } from '../domain/types'
 import { RecipeDetail, RecipeHero } from './RecipeDetail'
 import { Icon } from '../ui/Icon'
+import { PhotoPicker } from '../ui/PhotoPicker'
+import { RecipePhoto } from '../ui/RecipePhoto'
 
 export function RecipesPage() {
   const { state, act, ctx } = useStore()
@@ -25,6 +27,8 @@ export function RecipesPage() {
   }, [state.recipes, q, slot, fav, onlyOk, ctx])
   const run = (cmd: Record<string, unknown>): boolean => { const r = act([cmd]); setErr(r.ok ? '' : r.reason); return r.ok }
   const toggleFav = (r: Recipe) => run({ type: 'set_recipe_favorite', recipe_name: r.name, recipe_id: r.id, favorite: !r.favorite })
+  const cur = open && (state.recipes.find(r => r.id === open.id) ?? open)
+  const setPhoto = (r: Recipe, photo: string | null) => run({ type: 'set_recipe_photo', recipe_name: r.name, recipe_id: r.id, photo })
   const del = (r: Recipe) => {
     const inPlan = state.plan?.days.some(d => d.meals.some(m => m.recipeId === r.id))
     if (!confirm(inPlan ? `„${r.name}“ ist im Plan enthalten. Beim Löschen verschwinden diese Mahlzeiten aus dem Plan. Löschen?` : `„${r.name}“ löschen?`)) return
@@ -63,11 +67,12 @@ export function RecipesPage() {
         })}
       </div>
       {list.length === 0 && <p className="text-center text-muted py-10">Keine Rezepte gefunden.</p>}
-      {open && (
-        <Sheet title={open.name} onClose={() => setOpen(null)}>
+      {open && cur && (
+        <Sheet title={cur.name} onClose={() => setOpen(null)}>
           {ctx.rejected.get(open.id) && <Notice level="warn">Passt nicht zu deinen Einstellungen: {String(ctx.rejected.get(open.id))}. Der Planer verwendet dieses Rezept nicht.</Notice>}
-          <RecipeDetail recipe={state.recipes.find(r => r.id === open.id) ?? open} factor={factor} onFactor={setFactor} />
-          <div className="flex gap-2 mt-4"><Btn variant="soft" onClick={() => { setEdit(open); setOpen(null) }}>Bearbeiten</Btn><Btn variant="ghost" onClick={() => del(open)}>Löschen</Btn></div>
+          <RecipeDetail recipe={cur} factor={factor} onFactor={setFactor} onPhoto={x => setPhoto(cur, x)} />
+          {err && <div className="mt-4"><Notice level="error">{err}</Notice></div>}
+          <div className="flex gap-2 mt-4"><Btn variant="soft" onClick={() => { setEdit(cur); setOpen(null) }}>Bearbeiten</Btn><Btn variant="ghost" onClick={() => del(open)}>Löschen</Btn></div>
         </Sheet>
       )}
       {edit && <RecipeEditor recipe={edit} onClose={() => setEdit(null)} onSave={r => {
@@ -89,6 +94,10 @@ function RecipeEditor({ recipe, onClose, onSave }: { recipe: Recipe; onClose: ()
     <Sheet title={recipe.id ? 'Rezept bearbeiten' : 'Rezept erstellen'} onClose={onClose} wide>
       <div className="space-y-3">
         <Field label="Name"><input className={inputCls} value={r.name} maxLength={80} onChange={e => setR({ ...r, name: e.target.value })} /></Field>
+        <div className="space-y-2">
+          <RecipePhoto id={r.id} photo={r.photo} kind="hero" className="w-full h-44 rounded-3xl" fallback={null} />
+          <PhotoPicker recipeId={r.id} photo={r.photo} onChange={x => setR(o => ({ ...o, photo: x ?? undefined }))} />
+        </div>
         <div><p className="text-sm font-medium mb-1">Geeignet für</p><div className="flex flex-wrap gap-2">{(Object.keys(SLOT_LABEL) as MealSlot[]).map(s => <Chip key={s} active={r.slots.includes(s)} onClick={() => setR({ ...r, slots: r.slots.includes(s) ? r.slots.filter(x => x !== s) : [...r.slots, s] })}>{SLOT_LABEL[s]}</Chip>)}</div></div>
         <Field label="Zubereitungszeit (Min.)"><NumInput value={r.minutes} onChange={v => setR({ ...r, minutes: v ?? 0 })} min={1} /></Field>
         <div>

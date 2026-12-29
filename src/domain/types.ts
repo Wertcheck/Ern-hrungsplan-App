@@ -134,6 +134,8 @@ export interface Recipe {
   tags: Style[]
   favorite?: boolean
   custom?: boolean
+  /** ID eines eigenen Fotos (Bilddaten in IndexedDB, siehe `src/recipePhotos.ts`); fehlt = mitgeliefertes Bild */
+  photo?: string
 }
 
 export type Sex = 'f' | 'm' | 'd'

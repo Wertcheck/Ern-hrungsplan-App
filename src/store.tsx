@@ -1,4 +1,4 @@
-import { Component, createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { defaultState } from './domain/defaults'
 import { clearAllStorage, loadFromStorage, saveAndVerify, type KV } from './domain/persistence'
 import { analyzePlan, buildContext, type PlanAnalysis, type PlanContext } from './domain/planner'
@@ -6,6 +6,7 @@ import { kcalTarget } from './domain/nutrition'
 import type { AppState } from './domain/types'
 import { commit as engineCommit, localToday } from './ai/engine'
 import { undo as engineUndoState } from './ai/engine'
+import { cleanupPhotos } from './recipePhotos'
 
 const storage = (): KV | null => { try { return window.localStorage } catch { return null } }
 
@@ -60,6 +61,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ref.current = defaultState(); setState(ref.current); setSaveError(false); setWarnings([])   // schreibt bewusst nichts zurück
     return removed
   }, [])
+  // Nicht mehr benutzte Rezeptfotos beim Start entfernen – nur wenn die Daten einwandfrei geladen wurden
+  useEffect(() => { if (!initial.warnings.length && typeof indexedDB !== 'undefined') void cleanupPhotos(ref.current).catch(() => undefined) }, [initial])
   const ctx = useMemo(() => buildContext(state.foods, state.recipes, state.prefs), [state.foods, state.recipes, state.prefs])
   const analysis = useMemo(() => (state.plan ? analyzePlan(state.plan, ctx, state.profile.mealCount) : null), [state.plan, ctx, state.profile.mealCount])
   const target = useMemo(() => kcalTarget(state.profile), [state.profile])
