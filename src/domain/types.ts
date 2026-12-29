@@ -148,6 +148,9 @@ export type Goal = 'halten' | 'reduzieren' | 'aufbauen' | 'ausgewogen'
 /** Eigene Makroziele in Gramm pro Tag (optional; fehlende Werte folgen der Ernährungsweise) */
 export interface MacroGoals { proteinG?: number; carbsG?: number; fatG?: number }
 
+/** Intervallfasten: tägliches Essensfenster, Beginn „HH:MM“ (Ortszeit) und Dauer in Stunden */
+export interface Fasting { start: string; hours: number }
+
 export interface Profile {
   age: number
   heightCm: number
@@ -162,6 +165,8 @@ export interface Profile {
   mealCount: number
   /** Hauptmahlzeiten, die nicht geplant werden (nicht gesetzt = alle drei). Snacks = mealCount − geplante Hauptmahlzeiten. */
   skipMeals?: MainSlot[]
+  /** Intervallfasten (nicht gesetzt = aus) */
+  fasting?: Fasting
   /** Zwischenmahlzeiten bei hohem Kalorienziel automatisch ergänzen (nicht gesetzt = ja). */
   extraMeals?: boolean
   persons: number

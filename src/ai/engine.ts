@@ -7,8 +7,9 @@
 import { z } from 'zod'
 import type { AppState, Food, MealSlot, Profile, Recipe, Style } from '../domain/types'
 import { MAIN_SLOTS, SLOT_LABEL, STYLE_LABEL } from '../domain/types'
-import { buildContext, dayTotals, effectiveMacroShare, mealSetup, regenerateDays, targetFor } from '../domain/planner'
+import { AUTO_MEALS, buildContext, dayTotals, effectiveMacroShare, mealSetup, regenerateDays, targetFor } from '../domain/planner'
 import { kcalTarget, ingredientsMacros } from '../domain/nutrition'
+import { FASTING_CAUTION, fastingText } from '../domain/fasting'
 import { profileSchema, foodInputSchema } from '../domain/schemas'
 import { analyzePrefs, foodViolation, nameViolation, recipeViolation } from '../domain/rules'
 import { getDiet } from '../domain/diets'
@@ -33,7 +34,7 @@ export const newSchemas = [
   z.object({ type: z.literal('update_macros'), protein_g: z.number().min(0).max(600).optional(), carbs_g: z.number().min(0).max(1000).optional(), fat_g: z.number().min(0).max(500).optional(), reset: z.boolean().optional(), reason }),
   z.object({ type: z.literal('update_nutrition_goal'), goal: z.enum(['halten', 'reduzieren', 'aufbauen', 'ausgewogen']), reason }),
   z.object({ type: z.literal('update_activity_level'), activity: z.enum(['sitzend', 'leicht', 'moderat', 'hoch']), reason }),
-  z.object({ type: z.literal('update_user_profile'), age: z.number().optional(), height_cm: z.number().optional(), weight_kg: z.number().optional(), sex: z.enum(['f', 'm', 'd']).optional(), persons: z.number().optional(), meal_count: z.number().optional(), skip_meals: z.array(z.enum(MAIN_SLOTS)).max(2).optional(), extra_meals: z.boolean().optional(), reason }),
+  z.object({ type: z.literal('update_user_profile'), age: z.number().optional(), height_cm: z.number().optional(), weight_kg: z.number().optional(), sex: z.enum(['f', 'm', 'd']).optional(), persons: z.number().optional(), meal_count: z.number().optional(), skip_meals: z.array(z.enum(MAIN_SLOTS)).max(2).optional(), fasting: z.object({ start: z.string().max(5), hours: z.number() }).nullable().optional(), extra_meals: z.boolean().optional(), reason }),
   z.object({ type: z.literal('update_weight'), kg: z.number().min(30).max(300), date: date.optional(), reason }),
   z.object({ type: z.literal('update_target_weight'), kg: z.number().min(30).max(300), reason }),
   z.object({ type: z.literal('add_food'), name: z.string().min(1).max(80), category: z.string().max(30).optional(), per100: z.object({ kcal: z.number(), protein: z.number(), carbs: z.number(), fat: z.number(), fiber: z.number().optional() }), user_stated: z.literal(true), reason }),
@@ -110,7 +111,7 @@ function applyProfile(state: AppState, newProfile: Profile, today: string): { st
   const next: AppState = { ...state, profile: newProfile }
   if (!state.plan) return { state: next, notes: [], lines }
   const share = effectiveMacroShare(newProfile.macroGoals, state.prefs.styles, newT)
-  const need = newT !== state.plan.kcalTarget || JSON.stringify(mealSetup(newProfile)) !== JSON.stringify(mealSetup(state.profile)) || (mealSetup(newProfile).snacks < 2 && (newProfile.extraMeals !== false) !== (state.profile.extraMeals !== false)) || JSON.stringify(share) !== JSON.stringify(state.plan.macroShare)
+  const need = newT !== state.plan.kcalTarget || JSON.stringify(mealSetup(newProfile)) !== JSON.stringify(mealSetup(state.profile)) || (mealSetup(newProfile).count < AUTO_MEALS && (newProfile.extraMeals !== false) !== (state.profile.extraMeals !== false)) || JSON.stringify(share) !== JSON.stringify(state.plan.macroShare)
   if (!need) return { state: { ...next, plan: { ...state.plan, persons: newProfile.persons } }, notes: [], lines }
   const r = regenFrom(next, today, { kcalTarget: newT, persons: newProfile.persons, macroShare: share })
   if (newT !== oldT) lines.push(`Dauerhaftes Kalorienziel: ${kcal(oldT)} → ${kcal(newT)}`)
@@ -189,15 +190,16 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
     }
     case 'update_nutrition_goal': case 'update_activity_level': case 'update_user_profile': {
       const patch: Partial<Profile> = p.type === 'update_nutrition_goal' ? { goal: p.goal } : p.type === 'update_activity_level' ? { activity: p.activity }
-        : { ...(p.age !== undefined ? { age: p.age } : {}), ...(p.height_cm !== undefined ? { heightCm: p.height_cm } : {}), ...(p.weight_kg !== undefined ? { weightKg: p.weight_kg } : {}), ...(p.sex ? { sex: p.sex } : {}), ...(p.persons !== undefined ? { persons: p.persons } : {}), ...(p.meal_count !== undefined ? { mealCount: p.meal_count } : {}), ...(p.skip_meals ? { skipMeals: MAIN_SLOTS.filter(x => p.skip_meals!.includes(x)) } : {}), ...(p.extra_meals !== undefined ? { extraMeals: p.extra_meals } : {}) }
+        : { ...(p.age !== undefined ? { age: p.age } : {}), ...(p.height_cm !== undefined ? { heightCm: p.height_cm } : {}), ...(p.weight_kg !== undefined ? { weightKg: p.weight_kg } : {}), ...(p.sex ? { sex: p.sex } : {}), ...(p.persons !== undefined ? { persons: p.persons } : {}), ...(p.meal_count !== undefined ? { mealCount: p.meal_count } : {}), ...(p.skip_meals ? { skipMeals: MAIN_SLOTS.filter(x => p.skip_meals!.includes(x)) } : {}), ...(p.fasting !== undefined ? { fasting: p.fasting ?? undefined } : {}), ...(p.extra_meals !== undefined ? { extraMeals: p.extra_meals } : {}) }
       if (!Object.keys(patch).length) return no('Keine Änderung angegeben')
-      const np: Profile = { ...state.profile, ...patch }; if (!np.skipMeals?.length) delete np.skipMeals
+      const np: Profile = { ...state.profile, ...patch }; if (!np.skipMeals?.length) delete np.skipMeals; if (!np.fasting) delete np.fasting
       const v = profileSchema.safeParse(np)
       if (!v.success) return no(`Ungültiger Wert: ${v.error.issues[0]?.message ?? 'außerhalb des zulässigen Bereichs'}`)
       const oldT = kcalTarget(state.profile), r = applyProfile(state, np, today)
-      const lines = Object.entries(patch).filter(([k]) => k !== 'mealCount' && k !== 'skipMeals').map(([k, val]) => `${k}: ${String((state.profile as unknown as Record<string, unknown>)[k])} → ${String(val)}`)
+      const lines = Object.entries(patch).filter(([k]) => !['mealCount', 'skipMeals', 'fasting'].includes(k)).map(([k, val]) => `${k}: ${String((state.profile as unknown as Record<string, unknown>)[k])} → ${String(val)}`)
+      if (fastingText(np.fasting) !== fastingText(state.profile.fasting)) lines.push(`Intervallfasten: ${fastingText(state.profile.fasting)} → ${fastingText(np.fasting)}`)
       if (mealsText(np) !== mealsText(state.profile)) lines.push(`Mahlzeiten pro Tag: ${mealsText(state.profile)} → ${mealsText(np)}`)
-      const warnings = [...r.notes]
+      const warnings = [...(np.fasting && !state.profile.fasting ? [FASTING_CAUTION] : []), ...r.notes]
       if (state.profile.kcalMode === 'auto' && kcalTarget(np) !== oldT) warnings.push(`Das automatisch geschätzte Kalorienziel ändert sich von ${kcal(oldT)} auf ${kcal(kcalTarget(np))}`)
       if (state.profile.kcalMode === 'manual') lines.push('Dein manuell gesetztes Kalorienziel bleibt unverändert')
       return { ok: true, cls: 'B', next: r.state, preview: { title: p.type === 'update_user_profile' ? 'Profil ändern' : p.type === 'update_nutrition_goal' ? 'Ernährungsziel ändern' : 'Aktivitätsniveau ändern', lines: [...lines, ...r.lines], warnings } }

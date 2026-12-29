@@ -3,6 +3,8 @@ import { useStore } from '../store'
 import { PlanStatusButton } from '../ui/PlanStatus'
 import { Btn, Card, InfoTip, Notice, Ring, SectionHead, Tile, fmt, todayISO, WEEKDAYS_LONG, parseISO, dateLabel } from '../ui/kit'
 import { Icon, Logo } from '../ui/Icon'
+import { FastingCard } from '../ui/FastingCard'
+import { fastingText, mealTimes } from '../domain/fasting'
 import { dayTotals } from '../domain/planner'
 import { mealMacros } from '../domain/nutrition'
 import { ALLERGEN_LABEL, SLOT_LABEL, STYLE_LABEL } from '../domain/types'
@@ -21,6 +23,7 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
   const [err, setErr] = useState<string | null>(null)
   const restr = state.prefs.restrictions
   const nextDay = plan?.days.find(d => d.date > todayISO())
+  const times = day && state.profile.fasting ? mealTimes(state.profile.fasting, day.meals.map(m => m.slot)) : null
   const pct = (v: number, t: number) => (t ? Math.round((v / t) * 100) : 0)
   const hour = new Date().getHours(), greet = hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Guten Tag' : 'Guten Abend'
   return (
@@ -57,6 +60,7 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
           </div>
         </Card>
       )}
+      {state.profile.fasting && <FastingCard fasting={state.profile.fasting} onEdit={() => go('einstellungen/profil')} />}
       <section aria-label="Schnellaktionen">
         <div className="grid grid-cols-2 gap-2.5">
           <Tile icon="fridge" label="Kühlschrank" onClick={() => go('kuehlschrank')} />
@@ -70,10 +74,10 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
           <SectionHead title="Heute auf dem Plan" action={{ label: 'Alle', onClick: () => go('plan') }} />
           {err && <div role="alert" className="mb-2"><Notice level="error">{err}</Notice></div>}
           <Card className="!p-0 divide-y divide-line overflow-hidden">
-            {day.meals.map(m => { const r = ctx.recipes.get(m.recipeId); if (!r) return null; const mm = mealMacros(m, ctx.recipes, ctx.foods, ctx.oils); return (
+            {day.meals.map((m, i) => { const r = ctx.recipes.get(m.recipeId); if (!r) return null; const mm = mealMacros(m, ctx.recipes, ctx.foods, ctx.oils); return (
               <div key={m.id} className="flex items-center gap-3 p-3">
                 <RecipeThumb r={r} size={56} />
-                <div className="flex-1 min-w-0"><div className="text-xs font-semibold text-forest">{SLOT_LABEL[m.slot]}</div><div className="font-semibold leading-snug line-clamp-2">{r.name}</div>
+                <div className="flex-1 min-w-0"><div className="text-xs font-semibold text-forest">{SLOT_LABEL[m.slot]}{times && ` · ${times[i]} Uhr`}</div><div className="font-semibold leading-snug line-clamp-2">{r.name}</div>
                   <div className="text-xs text-muted tnum">{fmt(mm.kcal)} kcal · {fmt(mm.protein)} g Eiweiß</div></div>
                 <button aria-pressed={!!state.eaten[m.id]} aria-label={`${r.name} als gegessen markieren`} onClick={() => { const r = act([{ type: 'set_eaten', meal_id: m.id, eaten: !state.eaten[m.id] }]); setErr(r.ok ? null : r.reason) }}
                   className={`h-11 w-11 rounded-full border grid place-items-center shrink-0 transition ${state.eaten[m.id] ? 'bg-forest text-[#04210f] border-forest' : 'bg-paper border-sand text-forest'}`}><Icon name="check" size={20} /></button>
@@ -106,8 +110,9 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
             ['Ernährungsart', state.prefs.styles.map(x => STYLE_LABEL[x] ?? x).join(', ')],
             ['Bevorzugtes Öl', state.foods.find(f => f.id === state.prefs.oils.main)?.name ?? 'kein Hauptöl'],
             ['Kalorienziel', `${fmt(target)} kcal (${state.profile.kcalMode === 'auto' ? 'geschätzt' : 'manuell'})`],
+            ['Intervallfasten', fastingText(state.profile.fasting)],
           ].map(([k, v]) => (
-            <button key={k} onClick={() => go('einstellungen/ernaehrung')} className="w-full flex justify-between gap-3 px-4 min-h-12 items-center text-left active:bg-moss/50"><span className="font-medium">{k}</span><span className="text-muted text-right">{v}</span></button>
+            <button key={k} onClick={() => go(k === 'Intervallfasten' ? 'einstellungen/profil' : 'einstellungen/ernaehrung')} className="w-full flex justify-between gap-3 px-4 min-h-12 items-center text-left active:bg-moss/50"><span className="font-medium">{k}</span><span className="text-muted text-right">{v}</span></button>
           ))}
         </Card>
       </section>

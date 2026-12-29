@@ -5,6 +5,7 @@ import { macroCommands, macroEnergy, profileCommands, type EngineCommand, type M
 import { lastUndoable } from '../domain/changelog'
 import { ActionPreviewSheet } from './ActionPreview'
 import { ACTIVITY_LABEL, estimateKcal } from '../domain/nutrition'
+import { DEFAULT_FASTING, FASTING_CAUTION, FASTING_PRESETS, WINDOW_MAX, WINDOW_MIN, fastingEnd, withFasting } from '../domain/fasting'
 import { mealSetup } from '../domain/planner'
 import { profileSchema } from '../domain/schemas'
 import { analyzePrefs } from '../domain/rules'
@@ -44,6 +45,43 @@ function MealsField({ p, set, error }: { p: Profile; set: (patch: Partial<Profil
   )
 }
 
+/** Intervallfasten: Form (oder eigene Stundenzahl) und Beginn des Essensfensters. */
+function FastingField({ p, set, error }: { p: Profile; set: (patch: Partial<Profile>) => void; error?: string }) {
+  const f = p.fasting, [own, setOwn] = useState(false)
+  const save = (x: Profile['fasting']) => { const n = withFasting(p, x); set({ fasting: n.fasting, skipMeals: n.skipMeals, mealCount: n.mealCount }) }
+  const hours = (h: number) => save({ ...(f ?? DEFAULT_FASTING), hours: h })
+  const custom = !!f && (own || !(FASTING_PRESETS as readonly number[]).includes(f.hours))
+  const step = 'h-11 w-11 rounded-full bg-moss text-xl disabled:opacity-40'
+  return (
+    <fieldset className="col-span-full" data-testid="fasting-field">
+      <legend className="text-sm font-medium mb-1.5">Intervallfasten</legend>
+      <div className="flex flex-wrap gap-2">
+        <Chip active={!f} onClick={() => { setOwn(false); save(undefined) }}>Aus</Chip>
+        {FASTING_PRESETS.map(h => <Chip key={h} active={!custom && f?.hours === h} onClick={() => { setOwn(false); hours(h) }}>{24 - h}:{h}</Chip>)}
+        <Chip active={custom} onClick={() => { setOwn(true); if (!f) save(DEFAULT_FASTING) }}>Eigene</Chip>
+      </div>
+      {f && custom && (
+        <div className="flex items-center gap-3 mt-3">
+          <span className="text-sm">Essensfenster</span>
+          <button type="button" aria-label="Fenster kürzer" className={step} disabled={f.hours <= WINDOW_MIN} onClick={() => hours(f.hours - 1)}>−</button>
+          <span className="font-semibold w-14 text-center tnum" aria-live="polite">{f.hours} Std.</span>
+          <button type="button" aria-label="Fenster länger" className={step} disabled={f.hours >= WINDOW_MAX} onClick={() => hours(f.hours + 1)}>+</button>
+        </div>
+      )}
+      {f && (
+        <>
+          <label className="flex flex-wrap items-center gap-3 mt-3 text-sm">Essen ab
+            <input type="time" aria-label="Beginn des Essensfensters" value={f.start} onChange={e => { if (e.target.value) save({ ...f, start: e.target.value.slice(0, 5) }) }} className="rounded-2xl border border-sand bg-field px-3.5 py-2.5 min-h-11 text-base" />
+            <span className="text-muted">bis {fastingEnd(f)} Uhr</span></label>
+          <p className="text-xs text-muted mt-2">Die Hauptmahlzeiten oben passen sich dem Fenster an. Du kannst sie danach selbst ändern.</p>
+          <p className="text-xs text-muted mt-1.5">{FASTING_CAUTION}</p>
+        </>
+      )}
+      {error && <p className="text-xs text-danger mt-1">{error}</p>}
+    </fieldset>
+  )
+}
+
 /** Eingabefelder des Profils (rein darstellend). Wer sie speichert, entscheidet der Aufrufer: direkt (Ersteinrichtung) oder über die Action Engine. */
 function ProfileFields({ p, set }: { p: Profile; set: (patch: Partial<Profile>) => void }) {
   const err = profileErrors(p)
@@ -74,6 +112,7 @@ function ProfileFields({ p, set }: { p: Profile; set: (patch: Partial<Profile>) 
           </select>
         </Field>
         <MealsField p={p} set={set} error={err.mealCount ?? err.skipMeals} />
+        <FastingField p={p} set={set} error={err.fasting} />
         <label className="col-span-full flex items-start gap-3 min-h-11 py-1 text-sm text-ink">
           <input type="checkbox" className="mt-0.5 h-5 w-5 accent-forest shrink-0" checked={p.extraMeals !== false} onChange={e => set({ extraMeals: e.target.checked })} />
           <span>Zwischenmahlzeiten bei hohem Kalorienziel ergänzen<span className="block text-xs text-muted">Nur wenn das Ziel sonst sehr große Portionen bräuchte.</span></span>

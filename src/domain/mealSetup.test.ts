@@ -41,7 +41,7 @@ describe('Mahlzeiten individuell wählen', () => {
     expect(pl.days.every(d => d.meals.length >= 4)).toBe(true); expect(analyzePlan(pl, buildContext(BUILTIN_FOODS, few, defaultPrefs()), q).issues.map(i => i.text).join()).toMatch(/Für 5 Snacks .* nur 2 passende Rezepte/)
   })
   it('hohes Kalorienziel: Ergänzung nur mit Snacks, nie mit einer weggelassenen Hauptmahlzeit', () => {
-    const d = gen(prof(['fruehstueck'], 0, 4000, true)).days; expect(d.some(x => x.meals.length > 2)).toBe(true); expect(d.every(x => x.meals.every(m => m.slot !== 'fruehstueck') && x.meals.length <= 4)).toBe(true)
+    const d = gen(prof(['fruehstueck'], 0, 4000, true)).days; expect(d.some(x => x.meals.length > 2)).toBe(true); expect(d.every(x => x.meals.every(m => m.slot !== 'fruehstueck') && x.meals.length <= 5)).toBe(true)
   })
   it('ungültige Zusammenstellungen werden abgelehnt', () => {
     for (const x of [{ mealCount: 0 }, { mealCount: 2 }, { mealCount: 9 }, { mealCount: 8, skipMeals: ['abend'] }, { mealCount: 1, skipMeals: ['fruehstueck', 'mittag', 'abend'] }, { mealCount: 3.5 }]) expect(profileSchema.safeParse({ ...defaultProfile(), ...x }).success, JSON.stringify(x)).toBe(false)

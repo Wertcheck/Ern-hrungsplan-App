@@ -9,6 +9,8 @@ import type { AppState, MealSlot, Style } from '../domain/types'
 import { SLOT_LABEL, STYLE_LABEL } from '../domain/types'
 import { alternativesFor, buildContext, targetFor } from '../domain/planner'
 import { kcalTarget, mealMacros } from '../domain/nutrition'
+import { DEFAULT_FASTING, WINDOW_MAX, WINDOW_MIN, withFasting } from '../domain/fasting'
+import { profileCommands } from './profileCommands'
 import { findFood } from './actions'
 import { ensureFoodInSlot, foodFamily, foodFor, setSlotFoods, spokenFood } from './local/llmAction'   // zirkulär, aber nur zur Laufzeit in Funktionen genutzt
 
@@ -213,6 +215,26 @@ export const PLAN_WISH_TEXT = 'Zusätzliche Wünsche kann ich nicht im selben Sa
 const PLAN_CMDS = new Set(['create_plan', 'regenerate_plan'])
 const GREETING = /^(?:(?:hallo|hi|hey|moin|servus|guten (?:morgen|tag|abend)|danke|bitte|james|ok|okay|ja|super|gut)\s*)+$/
 
+/** Intervallfasten einstellen, ändern, beenden. Fragen und Unklares bleiben dem Berater überlassen; ohne Angabe wird nachgefragt. */
+function fastingClause(c: string, { state, asked }: NluInput): NluResult | null {
+  const ratio = c.match(/\b(\d{1,2}) ?(?::|\/|zu) ?(\d{1,2})\b(?! ?uhr)/)
+  if (!/intervall ?fasten|intermittierend\w* fasten|essensfenster/.test(c) && !(/\bfasten\b/.test(c) && (ratio || /\b(beende|stoppe?|deaktiviere|ausschalten)\b/.test(c)))) return null
+  if (asked || isQuestion(c)) return { kind: 'none' }
+  const p = state.profile, set = (start: string, hours: number): NluResult => { const cmds = profileCommands(p, withFasting(p, { start, hours })); return cmds.length ? { kind: 'commands', commands: cmds, notes: [] } : { kind: 'refuse', text: 'Genau so ist dein Intervallfasten bereits eingestellt.' } }
+  if (/\b(aus|ausschalten|abschalten|beende|beenden|stoppe?|stoppen|deaktiviere|deaktivieren|losche|entferne|aufhoren|kein|nicht mehr)\b/.test(c)) return p.fasting ? { kind: 'commands', commands: profileCommands(p, withFasting(p, undefined)), notes: [] } : { kind: 'refuse', text: 'Intervallfasten ist bereits ausgeschaltet.' }
+  const time = (h: string, m?: string) => (Number(h) < 24 && Number(m ?? 0) < 60 ? `${h.padStart(2, '0')}:${m ?? '00'}` : null)
+  const range = c.match(/\b(\d{1,2})(?::(\d\d))? ?(?:uhr)? ?bis ?(\d{1,2})(?::(\d\d))?\b/), from = c.match(/\b(?:ab|um) (\d{1,2})(?::(\d\d))?\b/)
+  let hours = p.fasting?.hours, start = from ? time(from[1], from[2]) : p.fasting?.start ?? DEFAULT_FASTING.start
+  if (range) { const a = time(range[1], range[2]), b = time(range[3] === '24' ? '0' : range[3], range[4]); start = a; hours = a && b ? ((Number(b.slice(0, 2)) * 60 + Number(b.slice(3)) - Number(a.slice(0, 2)) * 60 - Number(a.slice(3)) + 1440) % 1440) / 60 : NaN }
+  else if (ratio) hours = Number(ratio[1]) + Number(ratio[2]) === 24 ? Number(ratio[2]) : NaN
+  else if (!from || hours === undefined) {
+    const s = start ?? DEFAULT_FASTING.start
+    return { kind: 'clarify', question: `Welche Form möchtest du? Das Essensfenster beginnt um ${s} Uhr, das kannst du später im Profil ändern.`, options: [10, 8, 6].map(h => ({ label: `${24 - h}:${h}`, commands: profileCommands(p, withFasting(p, { start: s, hours: h })) })).filter(o => o.commands.length), notes: [] }
+  }
+  if (!start || hours === undefined || !Number.isInteger(hours) || hours < WINDOW_MIN || hours > WINDOW_MAX) return { kind: 'refuse', text: `Das kann ich so nicht einstellen. Möglich ist ein Essensfenster von ${WINDOW_MIN} bis ${WINDOW_MAX} vollen Stunden, zum Beispiel „Intervallfasten 16:8 ab 12 Uhr“ oder „Essensfenster von 11 bis 19 Uhr“.` }
+  return set(start, hours)
+}
+
 export function parseCommands(input0: string, input: NluInput): NluResult {
   const raw = normAmounts(input0)
   const whole = fold(raw)
@@ -335,6 +357,8 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
 
   // Fragen sind keine Befehle
   if (/^(was|wie|welche[rs]?|wann|warum|wieso|wo|erklare|zeig)\b/.test(c)) return none
+
+  const fast = fastingClause(c, { state, today, asked: endsAsked }); if (fast) return fast
 
   // ---- „wieder auf den bisherigen Wert“: nur eindeutig, sonst Rückfrage (nie raten)
   if (/(kalorienziel|tagesziel|kalorien|kcal)/.test(c) && /(wieder|zuruck)/.test(c) && /(bisherig|vorherig|fruher|alten|ursprunglich)/.test(c)) {

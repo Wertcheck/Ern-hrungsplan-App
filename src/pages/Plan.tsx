@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { mealTimes } from '../domain/fasting'
 import { useStore } from '../store'
 import { Btn, Card, Chip, Notice, PageTitle, Segmented, Sheet, fmt, todayISO, WEEKDAYS, WEEKDAYS_LONG, dateLabel, parseISO, cx } from '../ui/kit'
 import { PlanStatusButton } from '../ui/PlanStatus'
@@ -60,6 +61,7 @@ export function PlanPage() {
   const idx = plan.days.indexOf(day)
   const go = (d: number) => { const n = plan.days[idx + d]; if (n) setSel(n.date) }
   const totals = dayTotals(day, ctx)
+  const times = state.profile.fasting ? mealTimes(state.profile.fasting, day.meals.map(m => m.slot)) : null
   const sh = macroShares(totals)
   const dayTarget = targetFor(plan, day.date), oneOff = plan.dayTargets?.[day.date] !== undefined
   const devPct = ((totals.kcal - dayTarget) / dayTarget) * 100
@@ -98,7 +100,7 @@ export function PlanPage() {
           <div className="grid lg:grid-cols-3 gap-4 [&>*]:min-w-0">
             <div className="lg:col-span-2 space-y-3">
               {day.meals.length === 0 && <Notice level="warn">Für diesen Tag gibt es keine Mahlzeiten.</Notice>}
-              {day.meals.map(m => {
+              {day.meals.map((m, i) => {
                 const r = ctx.recipes.get(m.recipeId)
                 if (!r) return null
                 const bad = ctx.rejected.get(r.id)
@@ -107,7 +109,7 @@ export function PlanPage() {
                     <button className="flex gap-3 items-center text-left w-full min-w-0" onClick={() => setOpen({ date: day.date, id: m.id })}>
                       <RecipeThumb r={r} size={56} />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2"><span className="text-xs text-forest font-semibold uppercase tracking-wide">{SLOT_LABEL[m.slot]}</span>
+                        <div className="flex items-center justify-between gap-2"><span className="text-xs text-forest font-semibold uppercase tracking-wide">{SLOT_LABEL[m.slot]}{times && ` · ${times[i]} Uhr`}</span>
                           <span className="rounded-full bg-moss px-2.5 py-0.5 text-sm font-medium text-forest-dark whitespace-nowrap tnum">≈ {fmt(mealKcal(m))} kcal</span></div>
                         <div className="font-semibold leading-snug break-words">{r.name}</div>
                         <div className="text-xs text-muted truncate">{r.ingredients.slice(0, 4).map(i => ctx.foods.get(i.foodId)?.name.replace(/ \(.*$/, '')).filter(Boolean).join(', ')}</div>

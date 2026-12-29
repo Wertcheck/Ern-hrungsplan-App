@@ -18,13 +18,14 @@
     "e2e:direct": "node e2e/direct.cjs",
     "e2e:photos": "node e2e/photos.cjs",
     "e2e:meals": "node e2e/meals.cjs",
+    "e2e:fasting": "node e2e/fasting.cjs",
     "e2e:touch": "node e2e/touch.cjs http://localhost:4173",
     "e2e:ai": "node e2e/ai.cjs http://localhost:4173 /tmp/e2e/ai",
     "android:web": "npm run build && node scripts/prepare-android-web.mjs && cap sync android",
     "android:apk": "npm run android:web && cd android && ./gradlew assembleDebug",
     "android:lint": "cd android && ./gradlew lintDebug",
     "e2e:android": "node e2e/android.cjs http://localhost:4173 /tmp/e2e/android",
-    "android:release": "npm run android:web && cd android && ./gradlew assembleRelease && mkdir -p ../dist-android && cp app/build/outputs/apk/release/app-release.apk ../dist-android/James-Nutrition-0.13.18-test.apk"
+    "android:release": "npm run android:web && cd android && ./gradlew assembleRelease && mkdir -p ../dist-android && cp app/build/outputs/apk/release/app-release.apk ../dist-android/James-Nutrition-0.13.19-test.apk"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

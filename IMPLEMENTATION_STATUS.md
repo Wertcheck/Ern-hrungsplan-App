@@ -156,6 +156,15 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Lokaler Berater ohne Gemma:** Fortschritt, „Was fehlt im Plan?“ und Rezepte aus dem Kühlschrank (Ausschlüsse/Allergien geprüft). Ein Test prüft alle Beispielsätze des Beraters und der Vorschlagsknöpfe.
 - **Offen:** physische S23-Abnahme (Antwortzeit, GPU, Speicherverhalten).
 
+## 0.13.19-test (2026-12-29): Intervallfasten
+
+- Profil: 12:12, 14:10, 16:8, 18:6, 20:4 oder eigenes Essensfenster (4 bis 14 Std.) mit frei wählbarem Beginn; Profilfeld `fasting` (optional, keine Migration nötig). Hauptmahlzeiten außerhalb des Fensters werden abgewählt, eine eigene Auswahl bleibt erhalten. Hinweistext, erst ab 18 Jahren.
+- Übersicht: Karte mit laufendem Stand und nächstem Wechsel; Uhrzeiten je Mahlzeit in Übersicht und Plan (Vorschläge, gleichmäßig im Fenster).
+- Berater (Regeln, ohne KI): einstellen, ändern, beenden (mit Bestätigung) und Auskunft „Wie lange muss ich noch fasten?“. Cloud-Kontext beidseitig um `profile.fasting` ergänzt.
+- Planer: automatische Snacks bei hohem Kalorienziel jetzt bis insgesamt 5 Mahlzeiten, auch wenn Hauptmahlzeiten fehlen; Snacks nie vor der ersten geplanten Hauptmahlzeit.
+- Nicht enthalten: Benachrichtigungen, Protokoll einzelner Fastentage.
+- **Nachweise:** Vitest 910/910, pytest 212/212, JVM-Tests bestanden, E2E app 89, actions 15, advisor 30, ai 26, direct 17, photos 17, meals 7, fasting 12. Auf dem echten S23 nicht geprüft.
+
 ## 0.13.18-test (2026-12-29): Mahlzeiten pro Tag frei zusammenstellen
 
 - Statt „3/4/5“: Frühstück, Mittag- und Abendessen einzeln an-/abwählbar (mindestens eine), dazu 0–5 Snacks (1–8 Mahlzeiten). Profilfeld `skipMeals`; `mealCount` bleibt die Gesamtzahl, alte Profile brauchen keine Migration.

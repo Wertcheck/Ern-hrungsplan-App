@@ -16,10 +16,12 @@ export const profileSchema = z.object({
   kcalManual: num(1200, 4500),
   mealCount: z.number().int().min(1).max(MAIN_SLOTS.length + MAX_SNACKS),
   skipMeals: z.array(z.enum(MAIN_SLOTS)).max(2, 'Mindestens eine Hauptmahlzeit wird gebraucht').optional(),
+  fasting: z.object({ start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Uhrzeit fehlt'), hours: z.number().int().min(4, 'Essensfenster mindestens 4 Stunden').max(14, 'Essensfenster höchstens 14 Stunden') }).optional(),
   extraMeals: z.boolean().optional(),
   persons: z.number().int().min(1).max(10),
   macroGoals: z.object({ proteinG: num(0, 1000).optional(), carbsG: num(0, 2000).optional(), fatG: num(0, 1000).optional() }).optional(),
 }).superRefine((p, c) => {
+  if (p.fasting && p.age < 18) c.addIssue({ code: 'custom', path: ['fasting'], message: 'Intervallfasten bietet die App erst ab 18 Jahren an' })
   const snacks = p.mealCount - (MAIN_SLOTS.length - new Set(p.skipMeals ?? []).size)
   if (snacks < 0 || snacks > MAX_SNACKS) c.addIssue({ code: 'custom', path: ['mealCount'], message: `Mahlzeitenzahl passt nicht zur Auswahl (0 bis ${MAX_SNACKS} Snacks)` })
 })

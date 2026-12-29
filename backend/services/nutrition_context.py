@@ -38,6 +38,7 @@ class Profile(_M):
     kcal_target: int | None = Field(None, ge=0, le=20000)
     persons: int | None = Field(None, ge=1, le=50)
     meal_count: int | None = Field(None, ge=1, le=20)
+    fasting: S200 | None = None
     age: int | None = Field(None, ge=0, le=130)
     height_cm: float | None = Field(None, ge=20, le=300, allow_inf_nan=False)
     weight_kg: float | None = Field(None, ge=1, le=700, allow_inf_nan=False)
@@ -221,7 +222,7 @@ def _other_sections(ctx: NutritionContext) -> list[Section]:
     if ctx.profile:
         p = ctx.profile
         line = _kv([("Ziel", p.goal, ""), ("Aktivitaet", p.activity, ""), ("Kalorienziel", p.kcal_target, " kcal"),
-                    ("Personen", p.persons, ""), ("Mahlzeiten/Tag", p.meal_count, ""), ("Alter", p.age, ""),
+                    ("Personen", p.persons, ""), ("Mahlzeiten/Tag", p.meal_count, ""), ("Intervallfasten", p.fasting, ""), ("Alter", p.age, ""),
                     ("Groesse", p.height_cm, " cm"), ("Gewicht", p.weight_kg, " kg")])
         if line:
             out.append(("Profil", [line]))

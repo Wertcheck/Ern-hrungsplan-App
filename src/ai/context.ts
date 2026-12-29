@@ -4,6 +4,7 @@
  *  - Alles andere nur, wenn der Nutzer es freigegeben hat UND die Frage es tatsächlich braucht.
  *  - Keine Namen, E-Mail-Adressen oder Freitexte außer vom Nutzer selbst benannten Lebensmitteln/Rezepten.
  */
+import { fastingText } from '../domain/fasting'
 import type { AppState } from '../domain/types'
 import { ALLERGEN_LABEL, STYLE_LABEL, type Style } from '../domain/types'
 import { dayTotals, type PlanContext } from '../domain/planner'
@@ -67,6 +68,7 @@ export function buildAiContext(state: AppState, ctx: PlanContext, text: string, 
   const mg = state.profile.macroGoals
   if (mg && (mg.proteinG !== undefined || mg.carbsG !== undefined || mg.fatG !== undefined)) payload.macro_goals_g = { ...(mg.proteinG !== undefined ? { protein_g: mg.proteinG } : {}), ...(mg.carbsG !== undefined ? { carbs_g: mg.carbsG } : {}), ...(mg.fatG !== undefined ? { fat_g: mg.fatG } : {}) }
   const profile: Record<string, unknown> = { goal: GOAL_LABEL[state.profile.goal], kcal_target: Math.round(kcalTarget), meal_count: state.profile.mealCount, persons: state.profile.persons }
+  if (state.profile.fasting) profile.fasting = fastingText(state.profile.fasting)
   included.push('Kalorienziel & Makroziele', 'Ernährungsziel')
   if (sh.body && sc.body) { profile.age = state.profile.age; profile.height_cm = state.profile.heightCm; profile.weight_kg = state.profile.weightKg; included.push('Alter, Größe, Gewicht') }
   payload.profile = profile

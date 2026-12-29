@@ -11,6 +11,7 @@ import { analyzeGaps } from '../domain/nutrients'
 import { macroTarget, recipeViolation } from '../domain/rules'
 import { matchRecipes } from '../domain/pantry'
 import type { Proposal } from './types'
+import { fastingNowText, fastingText } from '../domain/fasting'
 import { smallTalk } from './persona'
 import { fold as nfold, parseWhen } from './nlu'
 
@@ -46,6 +47,10 @@ const plainQ = (t: string, today: string) => nfold(t).replace(/[?!,;]+/g, ' ').r
 
 /** Reine Plan-Auskunft inkl. Rückfragen aus dem Gesprächsverlauf (liest nur). null = keine Plan-Frage. */
 export function planInfo(text: string, state: AppState, ctx: PlanContext, today: string): string | null {
+  // Intervallfasten: Stand aus Uhrzeit und Einstellung
+  const q = nfold(text)
+  if (/^(?:und )?(?:wann|ab wann|bis wann|wie lange) (?:darf|kann|muss|soll|faste|geht|endet|beginnt|startet|lauft|ist)\b.*\b(?:essen|fasten|faste|fastenzeit|essensfenster|intervallfasten)\b|^(?:faste ich (?:gerade|noch|jetzt)|(?:darf|kann) ich (?:jetzt|gerade|schon|noch) (?:was |etwas )?essen|wie (?:ist|steht|lauft) (?:es mit )?(?:mein|meinem|das|dem) (?:intervall)?fasten)\b/.test(q) && (state.profile.fasting || /fast|essensfenster/.test(q)))
+    return state.profile.fasting ? `${fastingNowText(state.profile.fasting, new Date())} Eingestellt ist ${fastingText(state.profile.fasting)}.` : 'Intervallfasten ist gerade nicht eingestellt. Du kannst es unter Einstellungen › Profil einschalten oder mir zum Beispiel sagen: „Stelle Intervallfasten 16:8 ab 12 Uhr ein“.'
   const f = plainQ(text, today), more = MORE_Q.test(f), and = AND_Q.test(f)
   if (!more && !and && !isPlanQ(f)) return null
   let slots = slotsIn(f), skip: MealSlot[] = [], whenText = f

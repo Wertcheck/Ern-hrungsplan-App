@@ -65,19 +65,20 @@ export function mealSetup(x: MealSetup): { mains: MainSlot[]; snacks: number; co
   const mains = MAIN_SLOTS.filter(s => !skipMeals.includes(s)), snacks = Math.min(MAX_SNACKS, Math.max(0, mealCount - mains.length))
   return { mains, snacks, count: mains.length + snacks }
 }
-/** Bis zu dieser Snackzahl darf der Planer bei hohem Kalorienziel selbst ergänzen. */
-const AUTO_SNACKS = 2
+/** Bis zu dieser Mahlzeitenzahl darf der Planer bei hohem Kalorienziel selbst Snacks ergänzen. */
+export const AUTO_MEALS = 5
 /** Energieanteile der Hauptmahlzeiten ohne/mit einem/mit mehreren Snacks und Anteil je Snack */
 const SHARES: Record<MainSlot, number>[] = [{ fruehstueck: 0.25, mittag: 0.4, abend: 0.35 }, { fruehstueck: 0.25, mittag: 0.35, abend: 0.3 }, { fruehstueck: 0.22, mittag: 0.32, abend: 0.3 }]
-/** Reihenfolge, in der Snacks auf die Lücken nach Mittag-, Frühstück und Abendessen verteilt werden */
+/** Reihenfolge, in der Snacks hinter die geplanten Hauptmahlzeiten gelegt werden (nie vor die erste) */
 const SNACK_AFTER: MainSlot[] = ['mittag', 'fruehstueck', 'abend', 'mittag', 'fruehstueck']
 
 export function slotsFor(x: MealSetup): { slot: MealSlot; share: number }[] {
   const { mains, snacks } = mealSetup(x), w = SHARES[Math.min(snacks, 2)], snack = snacks === 1 ? 0.1 : 0.08
   const sum = mains.reduce((a, s) => a + w[s], 0), k = mains.length === 3 && snacks <= 2 ? 1 : (1 - snacks * snack) / sum
+  const after = SNACK_AFTER.filter(s => mains.includes(s)), at = Array.from({ length: snacks }, (_, i) => after[i % after.length])
   return MAIN_SLOTS.flatMap(s => [
     ...(mains.includes(s) ? [{ slot: s as MealSlot, share: w[s] * k }] : []),
-    ...SNACK_AFTER.slice(0, snacks).filter(x => x === s).map(() => ({ slot: 'snack' as MealSlot, share: snack })),
+    ...at.filter(x => x === s).map(() => ({ slot: 'snack' as MealSlot, share: snack })),
   ])
 }
 
@@ -247,7 +248,7 @@ function solveSubset(slots: { slot: MealSlot; share: number }[], pools: Cand[][]
   const lo = new Array<number>(n), hi = new Array<number>(n), b = new Array<number>(n)
   const flexi = ctx.prefs.styles.includes('flexitarisch')
   // Ab drei Snacks: gemeinsame Kandidatenliste und nur aufsteigende Auswahl – gleiche Kombinationen in anderer Reihenfolge würden die Suche vervielfachen
-  const snackAt = slots.flatMap((s, i) => (s.slot === 'snack' ? [i] : [])), many = snackAt.length > AUTO_SNACKS, prevSnack = new Map<number, number>()
+  const snackAt = slots.flatMap((s, i) => (s.slot === 'snack' ? [i] : [])), many = snackAt.length > 2, prevSnack = new Map<number, number>()
   if (many) { pools = [...pools]; snackAt.forEach((i, k) => { pools[i] = pools[snackAt[0]]; if (k) prevSnack.set(i, snackAt[k - 1]) }) }
   const rec = (k: number) => {
     if (k === n) {
@@ -339,19 +340,19 @@ function dayCost(meals: PlannedMeal[], T: number, ctx: PlanContext, tgt: MacroSh
 const MIN_GAIN = 1.0
 
 /**
- * Löst einen Tag. Mit `escalate` werden Zwischenmahlzeiten (bis 2 Snacks) ergänzt, wenn dadurch das Kalorienziel
+ * Löst einen Tag. Mit `escalate` werden Zwischenmahlzeiten (bis 5 Mahlzeiten) ergänzt, wenn dadurch das Kalorienziel
  * genauer erreicht wird oder die Portionen näher an den empfohlenen Bereich (0,75–1,5×) rücken – z. B. bei 4.000 kcal.
  * Es wird nur gewechselt, wenn sich die Kosten (Kalorienabweichung, Portionsbereich, Makros) um mindestens MIN_GAIN verbessern;
  * Ziele im Normalbereich bleiben daher unverändert bei der gewählten Mahlzeitenzahl.
  */
 function solveWithEscalation(T: number, setup: MealSetup, ctx: PlanContext, env: ScoreEnv, rand: () => number, tgt: MacroShare, escalate: boolean, custom = false): { meals: PlannedMeal[]; mealCount: number } {
-  const { mains, snacks, count } = mealSetup(setup), skipMeals = MAIN_SLOTS.filter(s => !mains.includes(s))
+  const { mains, count } = mealSetup(setup), skipMeals = MAIN_SLOTS.filter(s => !mains.includes(s))
   let best = solveDay(setup, T, ctx, env, rand, tgt, custom), used = count
-  if (!escalate || snacks >= AUTO_SNACKS || !ctx.eligible.some(r => r.slots.includes('snack'))) return { meals: best, mealCount: used }
+  if (!escalate || count >= AUTO_MEALS || !ctx.eligible.some(r => r.slots.includes('snack'))) return { meals: best, mealCount: used }
   const first = dayCost(best, T, ctx, tgt)
   if (!first.needy) return { meals: best, mealCount: used }
   let bestCost = first.cost
-  for (let mc = count + 1; mc <= mains.length + AUTO_SNACKS; mc++) {
+  for (let mc = count + 1; mc <= AUTO_MEALS; mc++) {
     const cand = solveDay({ mealCount: mc, skipMeals }, T, ctx, env, rand, tgt, custom)
     const c = dayCost(cand, T, ctx, tgt).cost
     if (c < bestCost - MIN_GAIN) { best = cand; bestCost = c; used = mc }
