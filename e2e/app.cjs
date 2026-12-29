@@ -150,7 +150,13 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
     const keysAfter = await p2.evaluate(() => Object.keys(localStorage)); check('Löschen entfernt ALLE App-Schlüssel (localStorage leer)', keysAfter.length === 0, JSON.stringify(keysAfter))
     await p2.reload(); await p2.waitForTimeout(500); check('nach Neuladen: Willkommen/Onboarding, weiterhin nichts gespeichert', (await p2.getByRole('heading', { name: 'Willkommen' }).count()) === 1 && (await p2.evaluate(() => Object.keys(localStorage).length)) === 0)
     // A11y-Kurzprüfung
-    await onboard(p2); const unnamed = await p2.evaluate(() => [...document.querySelectorAll('button,[role=button],input,select,textarea')].filter(e => !(e.getAttribute('aria-label') || e.textContent.trim() || (e.labels && e.labels.length) || e.getAttribute('title') || e.getAttribute('placeholder'))).length)
+    await onboard(p2); // Statusleiste (Android, simuliert): beim Scrollen verdeckt eine feste Leiste den Inhalt hinter Uhrzeit und Akku
+    { const vp = p2.viewportSize(); await p2.setViewportSize({ width: 412, height: 915 }); const cdp = await c2.newCDPSession(p2); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 40, bottom: 24 } })
+      await p2.goto(BASE + '/#/rezepte'); await p2.waitForTimeout(500); await p2.evaluate(() => window.scrollTo(0, 1200)); await p2.waitForTimeout(400); await p2.screenshot({ path: path.join(OUT, 'statusleiste.png') })
+      const bar = await p2.evaluate(() => { const c = getComputedStyle(document.body, '::before'); return { y: scrollY, pos: c.position, h: c.height, top: c.top, bg: c.backgroundColor, z: c.zIndex } })
+      check('Statusleiste: feste, deckende Leiste beim Scrollen', bar.y > 500 && bar.pos === 'fixed' && bar.h === '40px' && bar.top === '0px' && /^rgb\(/.test(bar.bg) && bar.z === '45', JSON.stringify(bar))
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} }); await p2.setViewportSize(vp) }
+    const unnamed = await p2.evaluate(() => [...document.querySelectorAll('button,[role=button],input,select,textarea')].filter(e => !(e.getAttribute('aria-label') || e.textContent.trim() || (e.labels && e.labels.length) || e.getAttribute('title') || e.getAttribute('placeholder'))).length)
     check('A11y: alle Bedienelemente haben einen zugänglichen Namen', unnamed === 0, unnamed)
     await c2.close()
   })

@@ -156,6 +156,9 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Lokaler Berater ohne Gemma:** Fortschritt, „Was fehlt im Plan?“ und Rezepte aus dem Kühlschrank (Ausschlüsse/Allergien geprüft). Ein Test prüft alle Beispielsätze des Beraters und der Vorschlagsknöpfe.
 - **Offen:** physische S23-Abnahme (Antwortzeit, GPU, Speicherverhalten).
 
+## 0.13.15-test (automatisiert getestet, nicht auf dem S23 geprüft)
+- **Statusleiste:** Beim Scrollen läuft der Seiteninhalt nicht mehr hinter Uhrzeit und Akku durch (feste Leiste in Hintergrundfarbe, `src/index.css`).
+
 ## 0.13.14-test (automatisiert getestet, nicht auf dem S23 geprüft)
 - **Einheitlicher Bildlook:** gemeinsames Color Grading aller 115 Rezeptbilder (`scripts/images/grade.py`); mittlere Helligkeit der mittleren 80 % der Bilder jetzt 51–59 statt 40–66 (Lab L).
 - Bilder unpassender Rezepte werden in der Liste nicht mehr abgedunkelt; der Grund steht weiter auf der Karte.

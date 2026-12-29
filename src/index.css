@@ -43,6 +43,8 @@ body[data-typing] .bottom-nav, body[data-typing] .coach-fab { display: none; }
 .safe-b { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
 /* Android (Edge-to-Edge ab Ziel-SDK 35): Statusleiste/Notch/seitliche Ränder – im Browser ohne Wirkung */
 #root { padding-top: env(safe-area-inset-top, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+/* Statusleiste: beim Scrollen läuft kein Inhalt hinter Uhrzeit und Akku durch (unter Dialogen und Berater, z-50) */
+body::before { content: ''; position: fixed; inset: 0 0 auto 0; height: env(safe-area-inset-top, 0px); background: var(--color-cream); z-index: 45; pointer-events: none; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .28s ease-out both; }
