@@ -59,6 +59,7 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
     const focusable = () => [...(box.current?.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? [])].filter(e => e.offsetParent !== null)
     box.current?.focus({ preventScroll: true })
     const h = (e: KeyboardEvent) => {
+      if ([...document.querySelectorAll('[role=dialog]')].at(-1) !== box.current?.parentElement) return   // darüber liegt ein weiteres Blatt
       if (e.key === 'Escape') return onClose()
       if (e.key !== 'Tab') return
       const f = focusable(); if (!f.length) return e.preventDefault()

@@ -31,7 +31,7 @@ python -m pytest scripts/bls/test_bls_import.py
 2. Archiv prüfen: Größenlimit, ZIP-Test, **SHA-256 gegen `SOURCE.json`** (Abweichung = Abbruch, neue Version nur mit `--accept-new-hash`), unsichere Pfade/ausführbare Endungen = Abbruch. **Es wird nichts entpackt oder ausgeführt**; die XLSX wird aus dem ZIP gelesen.
 3. Tabelle prüfen (Kopfzeile, Einheiten je Spalte, Codeformat, keine Dubletten, keine negativen Werte).
 4. Normalisieren: kcal ganzzahlig, sonst 4 signifikante Stellen; Sonderwerte gemäß Dokumentation; `flags` je Wert (`t`, `l`, `m`).
-5. Ausgabe: `src/data/bls/bls40.json` (vollständig, 1,25 MB / 413 KB gzip, eigener Lazy-Chunk) und `mapped.json` (Zuordnung `scripts/bls/mapping.json`, 99 Einträge, **manuell geprüft**).
+5. Ausgabe: `src/data/bls/bls40.json` (vollständig, 1,25 MB / 413 KB gzip, eigener Lazy-Chunk) und `mapped.json` (Zuordnung `scripts/bls/mapping.json`, 103 Einträge, **manuell geprüft**).
 Zweiter Lauf liefert **byte-identische** Dateien (geprüft).
 
 ## Datenstruktur in der App

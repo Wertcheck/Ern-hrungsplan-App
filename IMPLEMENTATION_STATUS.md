@@ -156,6 +156,14 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Lokaler Berater ohne Gemma:** Fortschritt, „Was fehlt im Plan?“ und Rezepte aus dem Kühlschrank (Ausschlüsse/Allergien geprüft). Ein Test prüft alle Beispielsätze des Beraters und der Vorschlagsknöpfe.
 - **Offen:** physische S23-Abnahme (Antwortzeit, GPU, Speicherverhalten).
 
+## 0.13.20-test (2026-12-29): Dinkelspaghetti, eigene Lebensmittel
+
+- Katalog: Dinkelspaghetti (BLS E632000), Dinkel-Vollkornspaghetti (E632200), Spaghetti (E401000); `mapped.json` byte-identisch mit einem frischen Import aus dem Originalarchiv. Datenstand 7 ergänzt nur diese drei, angepasste oder gelöschte Standard-Lebensmittel bleiben unverändert.
+- Eigene Lebensmittel direkt bei der Suche anlegen: „Meine Lebensmittel“, Kühlschrank, Rezept-Editor (Name übernommen, Datenbank-Vorschläge). Formular gekürzt, Seltenes unter „Weitere Angaben“.
+- Behoben: Bei neuen Lebensmitteln folgten Gruppe und tierische Herkunft nicht der Kategorie (Fleisch konnte als pflanzlich gelten); leere Nährwerte galten als 0; „Zurück“ schloss bei gestapelten Blättern beide.
+- Lebensmittel erscheinen erst über ein Rezept im automatischen Plan.
+- **Nachweise:** Vitest 917/917, pytest 212/212, BLS-Import 10/10, JVM-Tests bestanden, E2E app 89, actions 15, advisor 30, ai 26, direct 17, photos 17, meals 7, fasting 12, foods 10. Auf dem echten S23 nicht geprüft.
+
 ## 0.13.19-test (2026-12-29): Intervallfasten
 
 - Profil: 12:12, 14:10, 16:8, 18:6, 20:4 oder eigenes Essensfenster (4 bis 14 Std.) mit frei wählbarem Beginn; Profilfeld `fasting` (optional, keine Migration nötig). Hauptmahlzeiten außerhalb des Fensters werden abgewählt, eine eigene Auswahl bleibt erhalten. Hinweistext, erst ab 18 Jahren.

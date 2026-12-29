@@ -57,7 +57,7 @@ const sec = async (name, fn) => { try { await fn() } catch (e) { check(name + ' 
     await p.screenshot({ path: OUT + '/desktop-plan-nutrients.png' })
   })
   await sec('Lebensmittel: neu, bearbeiten, Favorit, ausschließen, löschen; BLS-Übernahme', async () => {
-    await p.goto(BASE + '/#/lebensmittel'); await p.getByRole('button', { name: '+ Neu' }).click(); await p.getByLabel('Bezeichnung').fill('Testriegel'); await p.getByLabel('Kalorien (kcal)').fill('375')
+    await p.goto(BASE + '/#/lebensmittel'); await p.getByRole('button', { name: '+ Eigenes' }).click(); await p.getByLabel('Bezeichnung').fill('Testriegel'); await p.getByLabel('Kalorien (kcal)').fill('375')
     await p.getByLabel('Eiweiß (g)').fill('10'); await p.getByLabel('Kohlenhydrate, verfügbar (g)').fill('50'); await p.getByLabel('Fett (g)').fill('15'); await p.getByRole('button', { name: 'Speichern' }).click()
     await p.getByPlaceholder('Lebensmittel suchen…').fill('Testriegel'); check('eigenes Lebensmittel angelegt (Eigene Angabe, Allergene unbekannt)', (await p.getByText('Eigene Angabe').count()) > 0 && (await p.getByText('Allergene unbekannt').count()) > 0)
     await p.getByRole('button', { name: 'Favorit', exact: true }).click(); await p.getByRole('button', { name: 'Ausschließen', exact: true }).click()

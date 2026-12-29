@@ -337,7 +337,7 @@ function foodAddClause(c: string, nums: Num[]): NluResult {
       if (/(pro|je) 100 ?(g|gramm)/.test(c)) return { kind: 'commands', commands: [cmd], notes: [] }
       return { kind: 'clarify', question: `Beziehen sich die Werte (${kc} kcal, ${pr} g Eiweiß, ${ch} g Kohlenhydrate, ${ft} g Fett) auf 100 g?`, options: [{ label: 'Ja, pro 100 g', commands: [cmd] }], pending: { intent: 'food_per100', name: titleCase(name), vals }, notes: [] }
     }
-    return { kind: 'clarify', question: 'Nenne bitte Name und Nährwerte pro 100 g (Kalorien, Eiweiß, Kohlenhydrate, Fett). Ich erfinde keine Werte.', options: [], notes: [] }
+    return { kind: 'clarify', question: 'Nenne bitte Name und Nährwerte pro 100 g (Kalorien, Eiweiß, Kohlenhydrate, Fett). Ich erfinde keine Werte. Einfacher geht es im Formular: „Meine Lebensmittel“ › „+ Eigenes“.', options: [], notes: [] }
 }
 
 function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): NluResult {
@@ -686,7 +686,7 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
     const all = [...new Set(found.flatMap(x => x.foods.map(f => f.name)))], short = (a: string[]) => a.length > 4 ? `${a.slice(0, 4).join(', ')} …` : a.join(', ')
     if (open.length || !found.length) {
       if (!family && words.length === 1) { const cands = state.foods.filter(x => fold(x.name).startsWith(words[0]) || fold(x.name).includes(` ${words[0]}`)).slice(0, 4); if (cands.length > 1) return { kind: 'clarify', question: `Welches Lebensmittel ist „${words[0]}“ gemeint?`, options: cands.map(x => ({ label: x.name, commands: [cmdOf(x.name)] })), notes: [] } }
-      return { kind: 'clarify', question: `„${titleCase((open.length ? open : words).join(' '))}“ finde ich nicht in deiner Lebensmittelliste. Wie heißt es dort genau? Es wurde noch nichts geändert.`, options: [], notes: [] }
+      return { kind: 'clarify', question: `„${titleCase((open.length ? open : words).join(' '))}“ finde ich nicht in deiner Lebensmittelliste. Wie heißt es dort genau? Neue Lebensmittel legst du unter „Meine Lebensmittel“ mit „+ Eigenes“ an. Es wurde noch nichts geändert.`, options: [], notes: [] }
     }
     const verb = { excluded: 'ausschließen', allowed: 'wieder erlauben', preferred: 'bevorzugen', favorite: 'als Favorit speichern', unfavorite: 'aus den Favoriten nehmen', not_preferred: 'nicht mehr bevorzugen' }[pref.p]
     const amb = found.filter(x => x.foods.length > 1)

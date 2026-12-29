@@ -1,7 +1,8 @@
-import { BUILTIN_DATA_VERSION, BUILTIN_FOODS } from '../data/foods'
+import { ADDED_IN_7, BUILTIN_DATA_VERSION, BUILTIN_FOODS } from '../data/foods'
 import { BUILTIN_RECIPES } from '../data/recipes'
 import { defaultAi, defaultPrefs, defaultProfile, defaultState } from './defaults'
 import { SECTION_SCHEMAS } from './schemas'
+import { normalize } from './bls'
 import type { AppState, Category, Food, FoodGroup, Recipe } from './types'
 
 export const STORAGE_PREFIX = 'ernaehrungsplan-'
@@ -39,7 +40,11 @@ export function migrate(raw: Record<string, unknown>): Record<string, unknown> {
     custom: true,
   }))
   // Standarddaten werden aufgefrischt, wenn sie veraltet sind (eigene Einträge bleiben unverändert)
-  if (dataVersion < BUILTIN_DATA_VERSION || !Array.isArray(raw.foods)) {
+  if (dataVersion === 6 && Array.isArray(raw.foods)) {
+    // Nur neue Lebensmittel ergänzen: angepasste oder gelöschte Standard-Lebensmittel bleiben, wie sie sind; gleichnamige eigene haben Vorrang
+    const ids = new Set(oldFoods.map(f => f?.id)), names = new Set(oldFoods.map(f => normalize(String(f?.name ?? ''))))
+    out.foods = [...oldFoods, ...structuredClone(BUILTIN_FOODS).filter(f => ADDED_IN_7.includes(f.id) && !ids.has(f.id) && !names.has(normalize(f.name)))]
+  } else if (dataVersion < BUILTIN_DATA_VERSION || !Array.isArray(raw.foods)) {
     out.foods = [...structuredClone(BUILTIN_FOODS), ...customFoods]
     const favs = new Set((Array.isArray(raw.recipes) ? (raw.recipes as Record<string, unknown>[]) : []).filter(r => r?.favorite).map(r => r.id))
     const photos = new Map((Array.isArray(raw.recipes) ? (raw.recipes as Record<string, unknown>[]) : []).filter(r => typeof r?.photo === 'string').map(r => [r.id, r.photo as string]))

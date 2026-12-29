@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store'
-import { Btn, Card, Chip, Field, NumInput, Notice, PageTitle, Sheet, fmt, inputCls, cx, CatIcon } from '../ui/kit'
+import { Btn, Card, Chip, Notice, PageTitle, fmt, inputCls, cx, CatIcon } from '../ui/kit'
 import { BlsBrowser } from './BlsBrowser'
-import { foodInputSchema } from '../domain/schemas'
+import { AddFoodHelp, FoodEditor, blankFood } from './FoodEditor'
 import { foodViolation } from '../domain/rules'
-import { ALLERGENS, ALLERGEN_LABEL, CATEGORIES, CATEGORY_LABEL, GROUP_LABEL, MICRO_INFO, MICRO_KEYS, PREP_LABEL, QUALITY_LABEL, type Allergen, type AnimalOrigin, type Category, type Food, type FoodGroup, type MicroKey, type Prep } from '../domain/types'
+import { ALLERGEN_LABEL, CATEGORIES, CATEGORY_LABEL, PREP_LABEL, QUALITY_LABEL, type Category, type Food } from '../domain/types'
 
 type Filter = 'alle' | 'favoriten' | 'bevorzugt' | 'ausgeschlossen' | 'eigene'
-const blank = (): Food => ({ id: '', name: '', category: 'gemuese', kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, allergens: [], traces: [], allergenInfoKnown: false, animal: 'none', group: 'gemuese', prep: 'roh', source: 'Eigene Angabe', dataQuality: 'user', custom: true })
+
+const savedText = (f: Food) => `„${f.name}“ ist gespeichert. Du kannst es jetzt in Rezepten, im Kühlschrank und im Berater verwenden.`
 
 export function FoodsPage() {
   const { state, act } = useStore()
   const [err, setErr] = useState('')
+  const [info, setInfo] = useState('')
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<Category | 'alle'>('alle')
   const [filter, setFilter] = useState<Filter>('alle')
@@ -27,7 +29,7 @@ export function FoodsPage() {
     ).sort((a, b) => a.name.localeCompare(b.name, 'de'))
   }, [state.foods, q, cat, filter, prefs])
 
-  const run = (cmd: Record<string, unknown>): boolean => { const r = act([cmd]); setErr(r.ok ? '' : r.reason); return r.ok }
+  const run = (cmd: Record<string, unknown>): boolean => { const r = act([cmd]); setErr(r.ok ? '' : r.reason); setInfo(''); return r.ok }
   const PREF = { favoriteFoods: ['favorite', 'unfavorite'], preferredFoods: ['preferred', 'not_preferred'], excludedFoods: ['excluded', 'allowed'] } as const
   const toggle = (key: 'favoriteFoods' | 'preferredFoods' | 'excludedFoods', f: Food) =>
     run({ type: 'update_food_preferences', food_name: f.name, food_id: f.id, preference: PREF[key][prefs[key].includes(f.id) ? 1 : 0] })
@@ -37,17 +39,17 @@ export function FoodsPage() {
     if (!used.length && !confirm(`„${f.name}“ löschen?`)) return
     run({ type: 'remove_food', food_name: f.name, food_id: f.id })
   }
-  const save = (f: Food): boolean => run({ type: 'save_food', food: f })
 
   return (
     <div>
-      <PageTitle title="Meine Lebensmittel" sub={`${state.foods.length} Lebensmittel`} right={<Btn className="shrink-0 whitespace-nowrap" onClick={() => setEdit(blank())}>+ Neu</Btn>} />
+      <PageTitle title="Meine Lebensmittel" sub={`${state.foods.length} Lebensmittel`} right={<Btn className="shrink-0 whitespace-nowrap" onClick={() => setEdit(blankFood(q))}>+ Eigenes</Btn>} />
       <div className="flex gap-2 mb-3" role="tablist" aria-label="Datenbestand">
         <Chip active={tab === 'meine'} onClick={() => setTab('meine')}>Meine Lebensmittel</Chip>
         <Chip active={tab === 'bls'} onClick={() => setTab('bls')}>BLS-Datenbank (7.140)</Chip>
       </div>
       {tab === 'bls' ? <BlsBrowser /> : <>
       {err && <div className="mb-3"><Notice level="error">{err}</Notice></div>}
+      {info && <div className="mb-3" role="status"><Notice level="info">{info}</Notice></div>}
       <input className={cx(inputCls, 'mb-3')} placeholder="Lebensmittel suchen…" value={q} onChange={e => setQ(e.target.value)} aria-label="Lebensmittel suchen" />
       <div className="flex gap-2 overflow-x-auto pb-2 items-start">
         <Chip active={cat === 'alle'} onClick={() => setCat('alle')}>Alle</Chip>
@@ -88,72 +90,9 @@ export function FoodsPage() {
           )
         })}
       </div>
-      {list.length === 0 && <p className="text-center text-muted py-10">Keine Lebensmittel gefunden.</p>}
+      {list.length === 0 && (q.trim() ? <AddFoodHelp name={q} onAdded={f => { setCat('alle'); setFilter('alle'); setQ(f.name); setInfo(savedText(f)) }} /> : <p className="text-center text-muted py-10">Keine Lebensmittel gefunden.</p>)}
       </>}
-      {edit && <FoodEditor food={edit} onClose={() => setEdit(null)} onSave={f => { if (save(f)) setEdit(null) }} />}
+      {edit && <FoodEditor food={edit} onClose={() => setEdit(null)} onSaved={f => { if (!edit.id) { setTab('meine'); setCat('alle'); setFilter('alle'); setQ(f.name); setInfo(savedText(f)) } setEdit(null) }} />}
     </div>
-  )
-}
-
-function FoodEditor({ food, onClose, onSave }: { food: Food; onClose: () => void; onSave: (f: Food) => void }) {
-  const isNew = !food.id
-  const [f, setF] = useState<Food>(food)
-  const [known, setKnown] = useState(food.allergenInfoKnown)
-  const [unitG, setUnitG] = useState<number | undefined>(food.unit?.grams)
-  const [micros, setMicros] = useState<Partial<Record<MicroKey, number>>>(food.micros ?? {})
-  const [unitL, setUnitL] = useState(food.unit?.label ?? 'Stück')
-  const r = foodInputSchema.safeParse({ name: f.name, category: f.category, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, fiber: f.fiber })
-  const errs = r.success ? [] : [...new Set(r.error.issues.map(i => i.message))]
-  const num = (k: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fiber', label: string) => <Field label={label}><NumInput value={f[k]} onChange={v => setF({ ...f, [k]: v ?? 0, dataQuality: 'user' })} min={0} step={0.1} /></Field>
-  const toggleA = (a: Allergen) => setF({ ...f, allergens: f.allergens.includes(a) ? f.allergens.filter(x => x !== a) : [...f.allergens, a] })
-  const toggleT = (a: Allergen) => setF({ ...f, traces: (f.traces ?? []).includes(a) ? (f.traces ?? []).filter(x => x !== a) : [...(f.traces ?? []), a] })
-  const numChanged = (['kcal', 'protein', 'carbs', 'fat', 'fiber'] as const).some(k => f[k] !== food[k])
-  return (
-    <Sheet title={isNew ? 'Lebensmittel anlegen' : 'Lebensmittel bearbeiten'} onClose={onClose}>
-      <div className="space-y-3">
-        <Field label="Bezeichnung"><input className={inputCls} value={f.name} maxLength={80} onChange={e => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="Kategorie"><select className={inputCls} value={f.category} onChange={e => setF({ ...f, category: e.target.value as Category })}>{CATEGORIES.map(c => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select></Field>
-        <p className="text-sm font-medium">Nährwerte pro 100 g</p>
-        <div className="grid grid-cols-2 gap-2">{num('kcal', 'Kalorien (kcal)')}{num('protein', 'Eiweiß (g)')}{num('carbs', 'Kohlenhydrate, verfügbar (g)')}{num('fat', 'Fett (g)')}{num('fiber', 'Ballaststoffe (g)')}</div>
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Zustand der Mengenangabe"><select className={inputCls} value={f.prep} onChange={e => setF({ ...f, prep: e.target.value as Prep })}>{(Object.keys(PREP_LABEL) as Prep[]).map(p => <option key={p} value={p}>{PREP_LABEL[p]}</option>)}</select></Field>
-          <Field label="Lebensmittelgruppe (für Ernährungsweisen)"><select className={inputCls} value={f.group} onChange={e => setF({ ...f, group: e.target.value as FoodGroup })}>{(Object.keys(GROUP_LABEL) as FoodGroup[]).map(g => <option key={g} value={g}>{GROUP_LABEL[g]}</option>)}</select></Field>
-        </div>
-        <Field label="Tierische Herkunft (für vegan/vegetarisch)">
-          <select className={inputCls} value={f.animal} onChange={e => setF({ ...f, animal: e.target.value as AnimalOrigin })}>
-            <option value="none">pflanzlich</option><option value="unknown">unbekannt (zusammengesetzt)</option><option value="meat">Fleisch</option><option value="fish">Fisch/Meeresfrüchte</option><option value="dairy">Milchprodukt</option><option value="egg">Ei</option><option value="honey">Honig</option>
-          </select>
-        </Field>
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Haushaltseinheit (optional)"><input className={inputCls} value={unitL} onChange={e => setUnitL(e.target.value)} placeholder="Stück" /></Field>
-          <Field label="Gramm pro Einheit"><NumInput value={unitG} onChange={setUnitG} min={1} /></Field>
-        </div>
-        <div>
-          <p className="text-sm font-medium mb-1">Allergene / Inhaltsstoffe</p>
-          <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked={known} onChange={e => setKnown(e.target.checked)} /> Allergeninformation ist mir bekannt und vollständig</label>
-          {!known && <Notice level="warn">Ohne Angabe gilt das Lebensmittel als „Allergene unbekannt“ und wird bei Allergien konsequent nicht verwendet.</Notice>}
-          <div className="flex flex-wrap gap-2 mt-2">{ALLERGENS.map(a => <Chip key={a} active={f.allergens.includes(a)} onClick={() => toggleA(a)}>{ALLERGEN_LABEL[a]}</Chip>)}</div>
-        </div>
-        <div>
-          <p className="text-sm font-medium mb-1">Mögliche Spuren (Kreuzkontamination)</p>
-          <div className="flex flex-wrap gap-2">{ALLERGENS.map(a => <Chip key={a} active={(f.traces ?? []).includes(a)} onClick={() => toggleT(a)}>{ALLERGEN_LABEL[a]}</Chip>)}</div>
-          <p className="text-xs text-muted mt-1">Bei Allergien werden Spuren standardmäßig ebenfalls ausgeschlossen (einstellbar).</p>
-        </div>
-        <details className="rounded-2xl border border-sand/70 bg-white/[.06] px-3 py-2">
-          <summary className="cursor-pointer text-sm font-medium">Mikronährstoffe pro 100 g (optional)</summary>
-          <p className="text-xs text-muted my-2">Leer = „keine Daten“, nie als 0 gerechnet.</p>
-          <div className="grid grid-cols-2 gap-2">
-            {MICRO_KEYS.map(k => <Field key={k} label={`${MICRO_INFO[k].label} (${MICRO_INFO[k].unit})`}><NumInput value={micros[k]} min={0} step={0.1} onChange={v => setMicros(m => { const n = { ...m }; if (v === undefined) delete n[k]; else n[k] = v; return n })} /></Field>)}
-          </div>
-        </details>
-        <Field label="Quelle der Nährwerte"><input className={inputCls} value={f.source} onChange={e => setF({ ...f, source: e.target.value, dataQuality: 'user' })} maxLength={200} /></Field>
-        <p className="text-xs text-muted">Manuell eingegebene oder geänderte Werte gelten als „Eigene Angabe“, nie als „verifiziert“.</p>
-        {errs.map(e => <Notice key={e} level="error">{e}</Notice>)}
-        <div className="flex gap-2 pt-2">
-          <Btn disabled={!r.success} onClick={() => onSave({ ...f, id: f.id || `custom-${Date.now().toString(36)}`, name: f.name.trim(), allergenInfoKnown: known, unit: unitG && unitG > 0 ? { label: unitL || 'Stück', grams: unitG } : undefined, micros: Object.keys(micros).length ? micros : undefined, dataQuality: f.custom || numChanged || f.dataQuality === 'user' ? 'user' : f.dataQuality, custom: f.custom ?? false })}>Speichern</Btn>
-          <Btn variant="ghost" onClick={onClose}>Abbrechen</Btn>
-        </div>
-      </div>
-    </Sheet>
   )
 }

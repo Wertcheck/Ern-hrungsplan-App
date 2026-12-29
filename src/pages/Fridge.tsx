@@ -6,6 +6,7 @@ import { matchRecipes, missingToShoppingActions } from '../domain/pantry'
 import { normalize } from '../domain/bls'
 import { shoppingNames } from '../domain/shopping'
 import { RecipeDetail, RecipeThumb } from './RecipeDetail'
+import { AddFoodHelp } from './FoodEditor'
 import type { Recipe } from '../domain/types'
 
 /**
@@ -55,7 +56,7 @@ export function FridgePage() {
           <input id="fridge-q" className={cx(inputCls, 'pl-10')} placeholder="z. B. Skyr, Brokkoli, Hähnchen …" value={q} onChange={e => setQ(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && suggestions[0]) add(suggestions[0].name) }} autoComplete="off" />
         </div>
-        {q.trim() && suggestions.length === 0 && <p className="text-sm text-muted mt-2">Kein passendes Lebensmittel in deiner Liste. Eigene Lebensmittel legst du unter „Meine Lebensmittel“ an – Nährwerte denke ich mir nicht aus.</p>}
+        {q.trim() && suggestions.length === 0 && <AddFoodHelp name={q} onAdded={f => add(f.name)} />}
         {suggestions.length > 0 && <ul className="flex flex-wrap gap-2 mt-3" aria-label="Vorschläge">{suggestions.map(f => <li key={f.id}><Chip onClick={() => add(f.name)}><CatIcon category={f.category} size={16} /> {f.name} <Icon name="plus" size={14} /></Chip></li>)}</ul>}
       </Card>
 

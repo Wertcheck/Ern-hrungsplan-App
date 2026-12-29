@@ -1,3 +1,6 @@
+import type { Food } from '../domain/types'
+import { createPortal } from 'react-dom'
+import { AddFoodHelp, FoodEditor, blankFood } from './FoodEditor'
 import { useMemo, useState } from 'react'
 import { useStore } from '../store'
 import { Btn, Card, Chip, Field, NumInput, Notice, PageTitle, Sheet, fmt, inputCls } from '../ui/kit'
@@ -86,6 +89,8 @@ function RecipeEditor({ recipe, onClose, onSave }: { recipe: Recipe; onClose: ()
   const { state } = useStore()
   const [r, setR] = useState<Recipe>({ ...recipe, steps: recipe.steps.length ? recipe.steps : [''] })
   const [add, setAdd] = useState('')
+  const [newFood, setNewFood] = useState<Food | null>(null)
+  const takeFood = (f: Food) => { setR(o => ({ ...o, ingredients: [...o.ingredients, { foodId: f.id, grams: 100 }] })); setAdd(''); setNewFood(null) }
   const parsed = recipeInputSchema.safeParse({ name: r.name, slots: r.slots, ingredients: r.ingredients })
   const errs = parsed.success ? [] : [...new Set(parsed.error.issues.map(i => i.message))]
   const options = state.foods.filter(f => !r.ingredients.some(i => i.foodId === f.id) && (!add || f.name.toLowerCase().includes(add.toLowerCase()))).slice(0, 6)
@@ -114,9 +119,12 @@ function RecipeEditor({ recipe, onClose, onSave }: { recipe: Recipe; onClose: ()
           <input className={`${inputCls} mt-2`} placeholder="Zutat suchen und hinzufügen…" value={add} onChange={e => setAdd(e.target.value)} />
           <div className="flex flex-wrap gap-2 mt-2">
             {options.map(f => <Chip key={f.id} onClick={() => { setR({ ...r, ingredients: [...r.ingredients, { foodId: f.id, grams: 100 }] }); setAdd('') }}>+ {f.name}</Chip>)}
+            {add.trim() && options.length > 0 && !state.foods.some(f => f.name.toLowerCase() === add.trim().toLowerCase()) && <Chip onClick={() => setNewFood(blankFood(add))}>„{add.trim()}“ selbst anlegen</Chip>}
             <Chip onClick={() => setR({ ...r, ingredients: [...r.ingredients, { foodId: OIL_WARM, grams: 10 }] })}>+ Öl (warm)</Chip>
             <Chip onClick={() => setR({ ...r, ingredients: [...r.ingredients, { foodId: OIL_COLD, grams: 10 }] })}>+ Öl (kalt)</Chip>
           </div>
+          {add.trim() && options.length === 0 && <AddFoodHelp name={add} onAdded={takeFood} />}
+          {newFood && createPortal(<FoodEditor food={newFood} onClose={() => setNewFood(null)} onSaved={takeFood} />, document.body)}
         </div>
         <Field label="Zubereitung (ein Schritt pro Zeile)"><textarea className={inputCls} rows={4} value={r.steps.join('\n')} onChange={e => setR({ ...r, steps: e.target.value.split('\n') })} /></Field>
         {errs.map(e => <Notice key={e} level="error">{e}</Notice>)}

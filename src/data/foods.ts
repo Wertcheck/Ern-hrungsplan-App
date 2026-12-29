@@ -2,7 +2,9 @@ import blsMapped from './bls/mapped.json'
 import type { Allergen, AnimalOrigin, Category, Food, FoodGroup, OilProps, Prep } from '../domain/types'
 
 /** Bei jeder Änderung der eingebauten Daten erhöhen – frischt gespeicherte Standarddaten auf. */
-export const BUILTIN_DATA_VERSION = 6
+export const BUILTIN_DATA_VERSION = 7
+/** Mit Datenstand 7 nur ergänzt (sonst nichts geändert) – gespeicherte Lebensmittel bleiben dabei unberührt */
+export const ADDED_IN_7 = ['dinkelspaghetti', 'dinkelvollkornspaghetti', 'spaghetti']
 
 export const SOURCE_NOTE =
   'Gerundeter Richtwert in Anlehnung an USDA FoodData Central (Public Domain / CC0). Nicht einzeln gegen die Quelle geprüft.'
@@ -77,6 +79,9 @@ const ROWS: Row[] = [
   ['hirse', 'Hirse (roh)', 'getreide', 378, 11, 73, 4, 8.5, A(), 'none', { basic: true }],
   ['buchweizen', 'Buchweizen (roh)', 'getreide', 343, 13, 72, 3.4, 10, A(), 'none', { basic: true }],
   ['vollkornnudeln', 'Vollkornnudeln (roh)', 'getreide', 350, 13, 66, 2.5, 8, A('gluten'), 'none'],
+  ['dinkelspaghetti', 'Dinkelspaghetti (roh)', 'getreide', 358, 13.4, 76.2, 1.4, 6.6, A('gluten'), 'none'],
+  ['dinkelvollkornspaghetti', 'Dinkel-Vollkornspaghetti (roh)', 'getreide', 347, 13.9, 72.7, 2.4, 10.5, A('gluten'), 'none'],
+  ['spaghetti', 'Spaghetti (Hartweizen, roh)', 'getreide', 346, 12.4, 72.2, 1.6, 3.4, A('gluten'), 'none'],
   ['cornflakes', 'Cornflakes (ungesüßt)', 'getreide', 376, 7.2, 87, 0.8, 4.1, A('gluten'), 'none'],
   ['vollkornbrot', 'Vollkornbrot', 'getreide', 215, 8, 38, 2, 7, A('gluten'), 'none', { unit: { label: 'Scheibe', grams: 45 } }],
   ['linsen', 'Rote Linsen (roh)', 'getreide', 352, 24, 60, 1.1, 11, A('fruktose'), 'none', { basic: true }],
@@ -141,7 +146,7 @@ const ROWS: Row[] = [
 
 
 const LEGUMES = new Set(['linsen', 'kichererbsen', 'kidneybohnen', 'tofu', 'sojadrink', 'erdnussmus', 'sojasauce'])
-const GRAINS = new Set(['haferflocken', 'quinoa', 'naturreis', 'hirse', 'buchweizen', 'vollkornnudeln', 'vollkornbrot', 'haferdrink', 'cornflakes'])
+const GRAINS = new Set(['haferflocken', 'quinoa', 'naturreis', 'hirse', 'buchweizen', 'vollkornnudeln', 'dinkelspaghetti', 'dinkelvollkornspaghetti', 'spaghetti', 'vollkornbrot', 'haferdrink', 'cornflakes'])
 const SUGARS = new Set(['honig', 'ahornsirup'])
 const NUT_DRINK = new Set(['mandeldrink'])
 const PROCESSED = new Set(['vollkornbrot', 'cornflakes', 'kochschinken', 'speck', 'tofu', 'haferdrink', 'sojadrink', 'mandeldrink', 'honig', 'ahornsirup', 'tomatenmark',
@@ -171,7 +176,7 @@ function groupOf(id: string, cat: Category, animal: AnimalOrigin): FoodGroup {
 
 function prepOf(id: string, cat: Category, name: string): Prep {
   if (name.includes('(Dose')) return 'konserviert'
-  if (name.includes('(roh)') || name.includes('(TK)')) return 'roh'
+  if (name.includes('roh)') || name.includes('(TK)')) return 'roh'
   if (DRIED.has(id)) return 'getrocknet'
   if (PROCESSED.has(id) || cat === 'oele') return 'verarbeitet'
   return 'roh'
