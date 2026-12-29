@@ -156,6 +156,13 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Lokaler Berater ohne Gemma:** Fortschritt, „Was fehlt im Plan?“ und Rezepte aus dem Kühlschrank (Ausschlüsse/Allergien geprüft). Ein Test prüft alle Beispielsätze des Beraters und der Vorschlagsknöpfe.
 - **Offen:** physische S23-Abnahme (Antwortzeit, GPU, Speicherverhalten).
 
+## 0.13.21-test (2026-12-29): Berater kennt den Lebensmittelkatalog
+
+- Anlass: S23-Screenshot, die Cloud-KI antwortete auf „Sind Dinkelspaghetti im Katalog“ mit „kann ich nicht einsehen“. Ursache: Die Frage ging ohne Lebensmittelliste an das Sprachmodell; die Liste enthält ohnehin nur erlaubte Lebensmittel.
+- Katalogfragen beantwortet jetzt die App selbst (`src/ai/catalogInfo.ts`), in jeder Betriebsart und ohne Anfrage an den Anbieter: vorhanden/nicht vorhanden, Nährwerte, Sperrgrund (z. B. Unverträglichkeit), Hinweis zum Anlegen.
+- Bei anderen Fragen mit „Katalog“/„Lebensmittel“ geht die Liste erlaubter Lebensmittel als Kontext mit.
+- **Nachweise:** Vitest 935/935, pytest 212/212, JVM-Tests bestanden, E2E app 89, actions 15, advisor 30, ai 26, direct 18, photos 17, meals 7, fasting 12, foods 10. Auf dem echten S23 nicht geprüft.
+
 ## 0.13.20-test (2026-12-29): Dinkelspaghetti, eigene Lebensmittel
 
 - Katalog: Dinkelspaghetti (BLS E632000), Dinkel-Vollkornspaghetti (E632200), Spaghetti (E401000); `mapped.json` byte-identisch mit einem frischen Import aus dem Originalarchiv. Datenstand 7 ergänzt nur diese drei, angepasste oder gelöschte Standard-Lebensmittel bleiben unverändert.

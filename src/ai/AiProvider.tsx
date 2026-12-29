@@ -5,6 +5,7 @@ import { buildAiContext, type BuiltContext } from './context'
 import { confirmProposal } from './actions'
 import { isCloudAllowed } from './cloudPolicy'
 import { localAnswer, planInfo } from './local'
+import { catalogInfo } from './catalogInfo'
 import { deriveAiMode, type AiMode } from './mode'
 import type { AiStatus, ProposalLike } from './types'
 import type { ChatAction, ChatMessage } from '../domain/types'
@@ -220,6 +221,8 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     }
     // Begrüßung/Dank/Hilfe: immer sofort, offline, ohne Sprachmodell und ohne Cloud
     if ((talkKind(text) && !(ack && (asked || toModel))) || /^\s*hilfe\s*[!?.]*\s*$/i.test(text)) { answerLocally(text); return }
+    // „Ist … im Katalog?“: in jeder Betriebsart aus den gespeicherten Lebensmitteln – ein Sprachmodell kennt den Katalog nicht vollständig
+    if (catalogInfo(text, stateRef.current)) { answerLocally(text); return }
     // Reine Plan-Fragen: sofort aus dem gespeicherten Plan, ohne Umweg über das Sprachmodell
     if (localFirst) { const st = stateRef.current; if (planInfo(text, st, buildContext(st.foods, st.recipes, st.prefs), todayISO())) { answerLocally(text); return } }
     // Absichtserkennung (Regeln, dann lokales Modell) – abbrechbar, mit Ladeanzeige, weil das lokale Modell einige Sekunden brauchen kann

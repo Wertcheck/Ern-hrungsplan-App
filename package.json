@@ -26,7 +26,7 @@
     "android:apk": "npm run android:web && cd android && ./gradlew assembleDebug",
     "android:lint": "cd android && ./gradlew lintDebug",
     "e2e:android": "node e2e/android.cjs http://localhost:4173 /tmp/e2e/android",
-    "android:release": "npm run android:web && cd android && ./gradlew assembleRelease && mkdir -p ../dist-android && cp app/build/outputs/apk/release/app-release.apk ../dist-android/James-Nutrition-0.13.20-test.apk"
+    "android:release": "npm run android:web && cd android && ./gradlew assembleRelease && mkdir -p ../dist-android && cp app/build/outputs/apk/release/app-release.apk ../dist-android/James-Nutrition-0.13.21-test.apk"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

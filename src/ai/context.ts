@@ -28,7 +28,7 @@ export function scopeFor(text: string): Scope {
     plan: planish,
     planDays: wk ? 7 : now ? 2 : 3,
     recipes: has(text, /tausch|ersetz|statt|alternativ|vorschlag|rezept|idee|anders|schlag.*vor|abwechslung|hinzufüg|ergänz/),
-    foods: has(text, /\d\s?(g|gramm|ml|milliliter)\b|(hundert|zig)\s*(gramm|milliliter)|\b(esse|nehme|trinke|gegessen)\b|rezept.*(erstell|entwirf|kreier|bau)|neues rezept|erstelle.*rezept|aus .*zutaten|zutaten|koch(e|en) mit|verfügbar|vorrat/),
+    foods: has(text, /\d\s?(g|gramm|ml|milliliter)\b|(hundert|zig)\s*(gramm|milliliter)|\b(esse|nehme|trinke|gegessen)\b|rezept.*(erstell|entwirf|kreier|bau)|neues rezept|erstelle.*rezept|aus .*zutaten|zutaten|koch(e|en) mit|verfügbar|vorrat|katalog|lebensmittel/),
     shopping: has(text, /einkauf|kaufen|liste/),
     pantry: has(text, /kühlschrank|kuehlschrank|vorrat|vorhanden|zuhause|reste|koch(e|en)|zutaten|rezept/),
     progress: has(text, /fortschritt|gewicht|verlauf|abnahme|zunahme|erfolg|einhaltung|plan.*(eingehalten|geschafft)/),

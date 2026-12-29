@@ -75,6 +75,11 @@ const sse = (text, tool) => {
   const c3 = await say('Erzähl mir etwas über Umami'); await p.waitForTimeout(500); const all = (await state()).ai.chat.slice(-2)
   check('Fehler verständlich, lokaler Berater springt ein', /Guthaben/.test(JSON.stringify(all)) && all.at(-1).provider === 'local', JSON.stringify(c3.map(x => x.error)))
 
+  // Katalogfrage (S23-Originalsatz): Antwort aus dem Katalog, keine Anfrage an den Anbieter
+  await settings(); const pre = calls.length; await openChat(); const c4 = (await say('Befinden sich Dinkelspaghetti im Lebensmittelkatalog'))[0]
+  check('Katalogfrage wird aus dem Katalog beantwortet, ohne Cloud', /^Ja, „Dinkelspaghetti \(roh\)“/.test(c4.content) && c4.provider === 'local' && calls.slice(pre).every(c => !c.body), c4.content)
+  await p.waitForTimeout(300); await p.screenshot({ path: OUT + '/direct-05-katalog.png' })
+
   // 4) Schlüssel bleibt privat und lässt sich löschen
   check('Schlüssel nicht im App-Zustand und nicht in der Konsole', !JSON.stringify(await state()).includes('sk-ant') && !logs.join().includes('sk-ant'))
   await settings(); await card.getByRole('button', { name: 'Schlüssel löschen' }).click(); await card.getByText('Schlüssel gelöscht.').waitFor()

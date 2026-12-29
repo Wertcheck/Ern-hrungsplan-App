@@ -12,6 +12,7 @@ import { macroTarget, recipeViolation } from '../domain/rules'
 import { matchRecipes } from '../domain/pantry'
 import type { Proposal } from './types'
 import { fastingNowText, fastingText } from '../domain/fasting'
+import { catalogInfo } from './catalogInfo'
 import { smallTalk } from './persona'
 import { fold as nfold, parseWhen } from './nlu'
 
@@ -114,7 +115,7 @@ export function localAnswer(text: string, state: AppState, ctx: PlanContext, ana
   // 0b) Plan-Auskunft (nur lesen): „Was esse ich morgen zum Frühstück?“, „Wie viel Eiweiß diese Woche?“, „Welche Zutaten fehlen?“
   {
     const f = nfold(text)
-    const info = planInfo(text, state, ctx, today); if (info) return { text: info, proposals: [] }
+    const info = catalogInfo(text, state) ?? planInfo(text, state, ctx, today); if (info) return { text: info, proposals: [] }
     if (/\beiweiss\b|\bprotein\b/.test(f) && /\b(diese woche|woche|insgesamt)\b/.test(f) && /\b(wie viel|wieviel|wie viele)\b/.test(f)) {
       if (!state.plan) return { text: 'Du hast noch keinen Plan, daher kann ich kein Eiweiß auswerten.', proposals: [] }
       const days = state.plan.days.filter(d => d.date >= today).slice(0, 7)
