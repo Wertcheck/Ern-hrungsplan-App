@@ -261,14 +261,21 @@ export function setSlotFoods(a: { type: 'set_slot_foods'; slot: MealSlot; items:
     const de = onlyDate.split('-').reverse().join('.')
     if (onlyDate < today) return ask(`Der ${de} liegt in der Vergangenheit – das ändere ich nicht. Für welchen kommenden Tag soll es gelten?`)
     if (!plan.days.some(d => d.date === onlyDate)) return ask(`Für den ${de} gibt es noch keinen Plan. Soll ich den Plan verlängern?`)
-    return { kind: 'clarify', question: `Soll ich das ${SLOT_LABEL[a.slot]} nur für diesen Tag so eintragen?`, options: [{ label: `Nur ${onlyDate === today ? 'heute' : de}`, commands: [{ ...cmd('plan'), dates: [onlyDate] } as Cmd] }], notes }
+    return { kind: 'clarify', question: `Soll ich ${a.slot === 'snack' ? 'den' : 'das'} ${SLOT_LABEL[a.slot]} nur für diesen Tag so eintragen?`, options: [{ label: `Nur ${onlyDate === today ? 'heute' : de}`, commands: [{ ...cmd('plan'), dates: [onlyDate] } as Cmd] }], notes }
   }
   if (a.scope) { const c = cmd(a.scope); return (c.dates as string[]).length ? cmds([c], notes) : ask('Im Plan gibt es keine kommenden Tage in diesem Zeitraum. Soll ich den Plan verlängern?') }
   const w = cmd('week'), p = cmd('plan')
   if (!(w.dates as string[]).length) return ask('Im Plan gibt es keine kommenden Tage. Soll ich den Plan verlängern?')
-  return { kind: 'clarify', question: `Für welchen Zeitraum soll das ${SLOT_LABEL[a.slot]} gelten?`, options: [{ label: `Nächste 7 Tage (${(w.dates as string[]).length} Tage)`, commands: [w] }, { label: `Ganzer Plan (${(p.dates as string[]).length} Tage)`, commands: [p] }], notes }
+  return { kind: 'clarify', question: `Für welchen Zeitraum soll ${a.slot === 'snack' ? 'der' : 'das'} ${SLOT_LABEL[a.slot]} gelten?`, options: [{ label: `Nächste 7 Tage (${(w.dates as string[]).length} Tage)`, commands: [w] }, { label: `Ganzer Plan (${(p.dates as string[]).length} Tage)`, commands: [p] }], notes }
 }
 /** Alltagswort → Lebensmittel nur bei ganzem Wort oder bekanntem Synonym (kein Suffix-Raten: „Milch“ ≠ „Kokosmilch“). */
+/** Übliche Namen und typische Verhörer der Spracheingabe („Maiscorn Flex“, „Wildheiden“) → Name in der Lebensmittelliste. */
+const SPOKEN: [RegExp, string][] = [
+  [/^(?:mais ?)?(?:corn|korn) ?fl(?:a|e|ae)(?:k|x|cks|ks)\w*$/, 'cornflakes'],
+  [/^(?:wild ?|wald ?|kultur ?)?heidelbeeren?$|^(?:wild|wald)(?:heiden|blaubeeren?)$|^blaubeere$/, 'blaubeeren'],
+  [/^mandel ?(?:milch|trink)$/, 'mandeldrink'], [/^hafer ?(?:milch|trink)$/, 'haferdrink'], [/^soja ?(?:milch|trink)$/, 'sojadrink'],
+]
+export const spokenFood = (name: string): string | undefined => SPOKEN.find(([rx]) => rx.test(fold(name)))?.[1]
 const SYN: Record<string, string> = { ei: 'hühnerei', eier: 'hühnerei', hack: 'hackfleisch', hähnchen: 'hähnchenbrust', hahnchen: 'hähnchenbrust' }
 const GENERIC = /^(ole?|oel|nuss|nusse|nuesse|fleisch|fisch|kase|kaese|obst|gemuse|gemuese|milch|brot|saft|safte|wurst|salat|suppe|getrank|getranke|getraenk|huhn|weizen|mehl|drink|sauce)$/
 /** Alltagsname → Lebensmittel, oder `undefined` für eine Rückfrage. Reihenfolge: exakter Name, ganzes Wort (auch Ein-/Mehrzahl), eindeutiger Wortanfang. */
@@ -278,7 +285,7 @@ export function foodFor(state: AppState, name: string): Food | undefined {
   const cut = (v: string) => ['n', 'en', 'e', 's', 'er'].filter(e => v.endsWith(e)).map(e => v.slice(0, -e.length)).filter(x => x.length >= 4)
   // Oberbegriffe nie einem einzelnen Produkt zuordnen („Öl“ ≠ „Sardinen in Öl“, „Nüsse“ ≠ „Macadamia-Nüsse“, „Gemüse“ ≠ „Gemüsebrühe“)
   if ([q, ...cut(q)].some(v => GENERIC.test(v)) || /^(rind|schwein)(er|e|efleisch|fleisch)?$/.test(q)) return undefined
-  const want = fold(SYN[q] ?? SYN[name.toLowerCase()] ?? q)
+  const want = fold(spokenFood(q) ?? SYN[q] ?? SYN[name.toLowerCase()] ?? q)
   // Nur der eigentliche Name zählt, nicht Zusätze in Klammern oder nach „in/mit“ („Thunfisch (Dose, im eigenen Saft)“)
   const words = (x: Food) => fold(x.name).split(/\(| in | mit /)[0].split(/[^a-z0-9]+/).filter(Boolean)
   const whole = (v: string[]) => state.foods.filter(x => words(x).some(w => v.includes(w)))

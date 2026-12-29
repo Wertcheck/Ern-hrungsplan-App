@@ -10,11 +10,11 @@ import { SLOT_LABEL, STYLE_LABEL } from '../domain/types'
 import { alternativesFor, buildContext, targetFor } from '../domain/planner'
 import { kcalTarget, mealMacros } from '../domain/nutrition'
 import { findFood } from './actions'
-import { ensureFoodInSlot, foodFamily, foodFor, setSlotFoods } from './local/llmAction'   // zirkulär, aber nur zur Laufzeit in Funktionen genutzt
+import { ensureFoodInSlot, foodFamily, foodFor, setSlotFoods, spokenFood } from './local/llmAction'   // zirkulär, aber nur zur Laufzeit in Funktionen genutzt
 
 export type Command = Record<string, unknown> & { type: string }
 export interface Option { label: string; commands: Command[] }
-export type Pending = { intent: 'calorie_value'; scope: 'today' | 'date' | 'permanent'; date?: string; relative?: -1 | 1 } | { intent: 'food_per100'; name: string; vals: { kcal: number; protein: number; carbs: number; fat: number } }
+export type Pending = { intent: 'calorie_value'; scope: 'today' | 'date' | 'permanent'; date?: string; relative?: -1 | 1 } | { intent: 'food_per100'; name: string; vals: { kcal: number; protein: number; carbs: number; fat: number } } | { intent: 'slot_amounts'; slot: MealSlot; date: string; names: string[] }
 export type NluResult =
   | { kind: 'commands'; commands: Command[]; notes: string[]; /** Persönliche Angabe: erst nach ausdrücklicher Bestätigung speichern */ confirm?: boolean }
   | { kind: 'clarify'; question: string; options: Option[]; pending?: Pending; notes: string[]; commands?: Command[] }
@@ -85,6 +85,8 @@ export function findNumbers(text: string): Num[] {
     if (nx && !/^\d/.test(nx.s)) {
       const n2 = wordToNumber(nx.s)
       if (n2 !== null && v % 1000 === 0 && v >= 1000 && n2 < 1000) { v += n2; end = nx.i + nx.s.length; used = 2 }
+      // Spracheingabe trennt „hundert fünfzig“ = 150
+      else if (n2 !== null && v % 100 === 0 && v >= 100 && v < 1000 && n2 >= 10 && n2 < 100) { v += n2; end = nx.i + nx.s.length; used = 2 }
       else if (n2 !== null && nx.s === 'tausend' && v < 100) { v *= 1000; end = nx.i + nx.s.length; used = 2 }
       else if (n2 !== null && nx.s === 'hundert' && v < 10) { v *= 100; end = nx.i + nx.s.length; used = 2 }
     }
@@ -243,6 +245,60 @@ export function parseCommands(input0: string, input: NluInput): NluResult {
   if (!commands.length) return { kind: 'none' }
   if (unparsed.length) notes.push(`Nicht verstanden und übersprungen: „${unparsed.join('“, „')}“`)
   return { kind: 'commands', commands, notes, ...(confirm ? { confirm: true } : {}) }
+}
+
+type SlotItem = { food_name: string; grams?: number; count?: number; ml?: number }
+const UNIT_G: Record<string, number> = { kg: 1000, kilo: 1000, g: 1, gramm: 1 }, UNIT_ML: Record<string, number> = { ml: 1, milliliter: 1, cl: 10, l: 1000, liter: 1000 }
+const amountOf = (n: number, u?: string): Omit<SlotItem, 'food_name'> => (!u ? { count: n } : UNIT_G[u] ? { grams: Math.round(n * UNIT_G[u]) } : { ml: Math.round(n * UNIT_ML[u]) })
+/** Zahlwörter → Ziffern („hundert fünfzig“ → 150); ein/eine/einen bleiben stehen. */
+const digits = (t: string): string => { let out = '', at = 0; for (const n of findNumbers(t)) { if (/^ein/.test(n.raw) && n.value === 1) continue; out += t.slice(at, n.start) + String(n.value).replace('.', ','); at = n.end } return out + t.slice(at) }
+const LEAD = /^(?:(?:noch|auch|dazu|etwa|circa|ca\.?|ungefahr|rund|so|bitte|heute|von|mit|etwas|ein paar|ein wenig|ein bisschen|frische?n?) )+/
+/** „100 g Cornflakes und 50 g Blaubeeren mit circa 150 ml Mandelmilch“ → Zutaten mit (oder ohne) Menge. */
+function slotItems(body: string): (SlotItem & { open?: boolean })[] {
+  return digits(body).split(/\s*(?:,(?!\d)|\bund\b|\bsowie\b|\bplus\b|\bmit\b|\bdazu\b)\s*/).map(x => x.replace(LEAD, '').trim()).filter(Boolean).map(seg => {
+    const U = '(kg|kilo|gramm|g|milliliter|ml|cl|liter|l)', a = seg.match(new RegExp(`^(\\d+(?:,\\d+)?|eine?n?) ?(?:${U}\\b)? ?(?:von )?([a-z][a-z -]*)$`)), b = seg.match(new RegExp(`^([a-z][a-z -]*?) (\\d+(?:,\\d+)?) ?${U}?$`))
+    const [name, n, u] = a ? [a[3], a[1], a[2]] : b ? [b[1], b[2], b[3]] : [seg, undefined, undefined]
+    const v = n === undefined ? undefined : /^ein/.test(n) ? 1 : Number(n.replace(',', '.'))
+    return v && v > 0 ? { food_name: name.trim(), ...amountOf(v, u) } : { food_name: name.trim(), open: true }
+  })
+}
+const heardAs = (state: AppState, items: { food_name: string }[]): string[] => { const x = items.filter(i => spokenFood(i.food_name) && fold(i.food_name) !== spokenFood(i.food_name)).map(i => `„${i.food_name}“ → ${foodFor(state, i.food_name)?.name ?? spokenFood(i.food_name)}`); return x.length ? [`Verstanden als: ${x.join(', ')}.`] : [] }
+/**
+ * Aussage über eine Mahlzeit ohne Befehlswort: „Als Snack nehme ich …“, „Mein heutiger Snack ist …“, „Heute zum Frühstück 2 Eier“.
+ * Gilt ohne Tagesangabe für heute und führt immer zu einer Vorschau. Fehlen Mengen, wird gezielt danach gefragt (nie geschätzt).
+ */
+function mealStatement(c: string, { state, today, asked }: NluInput): NluResult | null {
+  const t = c.replace(/[„“"]/g, '').trim()
+  if (asked || isQuestion(t) || STRONG_RECUR.test(t) || /\b(nicht|kein\w*|nie|niemals|ohne|statt|anstatt|aber|weil|wenn|gern\w*|liebsten|lieber|mag|bevorzug\w*|allerg\w*|vertrag\w*|kcal|kalorien|einkauf\w*|rezept\w*|trag\w*|eintragen|tausch\w*|ersetz\w*|loesch\w*|losch\w*|entfern\w*|streich\w*|plan\w*|setz\w*|halbier\w*|verdopp\w*|portion\w*|vorschlag\w*|idee\w*)\b/.test(t)) return null
+  const S = '(?:fruhstuck|mittagessen|abendessen|snack|zwischenmahlzeit)', D = '(?:heute|morgen|ubermorgen)', V = '(?:nehme|esse|trinke|hatte|habe|gibt es|gab es|mochte|will)'
+  const body = (t.match(new RegExp(`^(?:${D} )?(?:als|zum|zur|beim|fur den|fur das|fur mein\\w*) (?:heutig\\w* )?${S} (?:${D} )?${V}(?: ich)?(?: ${D})? (.+)$`))
+    ?? t.match(new RegExp(`^(?:mein\\w* |der |das )?(?:heutig\\w* )?${S} (?:${D} |fur ${D} )?(?:ist|sind|war|waren|besteht aus|lautet)(?: ${D})? (.+)$`))
+    ?? t.match(new RegExp(`^(?:${D} )?(?:ich )?${V}(?: ich)?(?: ${D})? (?:als|zum|zur|beim) ${S}(?: ${D})? (.+)$`))
+    ?? t.match(new RegExp(`^(?:${D} )?(?:ich )?${V}(?: ich)?(?: ${D})? (.+?) (?:als|zum|zur|beim) ${S}(?: ${D})?(?: gegessen| gehabt| essen| nehmen)?$`))
+    ?? t.match(new RegExp(`^(?:${D} )?(?:als|zum|zur|beim) ${S}(?: ${D})?:? ((?:\\d|ein|zwei|drei|vier|funf|[a-z]*hundert|[a-z]*zig).+)$`)))?.[1]
+    ?.replace(/ (?:gegessen|gehabt|getrunken|essen|trinken|nehmen|haben)$/, '')
+  const slot = body && entrySlotOf(t)
+  if (!body || !slot) return null
+  const scope = slotIntentScope(t, today)
+  if (scope.several) return { kind: 'clarify', question: SEVERAL_TEXT[scope.several], options: [], notes: [] }
+  const items = slotItems(body), date = scope.onlyDate ?? today
+  // Nur wenn der Satz wirklich Lebensmittel nennt („Mein Snack ist langweilig“ ist keine Mahlzeit)
+  if (!items.length || items.length > 6 || !items.some(i => foodFor(state, i.food_name))) return null
+  const open = items.filter(i => i.open)
+  if (!open.length) { const r = setSlotFoods({ type: 'set_slot_foods', slot, items }, state, today, date) as NluResult; return r.kind === 'clarify' ? { ...r, notes: [...r.notes, ...heardAs(state, items)] } : r }
+  const unknown = items.find(i => !foodFor(state, i.food_name))
+  if (unknown) return setSlotFoods({ type: 'set_slot_foods', slot, items: [{ food_name: unknown.food_name, grams: 1 }] }, state, today, date) as NluResult
+  const names = items.map(i => foodFor(state, i.food_name)!.name.replace(/ \(.*$/, ''))
+  return { kind: 'clarify', question: `Wie viel davon? Nenne mir die Mengen der Reihe nach für ${names.join(', ')} – z. B. „${names.map(n => (/drink|milch|saft|wasser|tee|kaffee/i.test(n) ? '150 ml' : '50 g')).join(', ')}“.`, options: [], pending: { intent: 'slot_amounts', slot, date, names: items.map(i => foodFor(state, i.food_name)!.name) }, notes: heardAs(state, items) }
+}
+/** Mengen auf die Rückfrage: „100 g, 50 g und 150 ml“ (Reihenfolge) oder „100 g Cornflakes, …“ (mit Namen). */
+function slotAmounts(p: Extract<Pending, { intent: 'slot_amounts' }>, text: string, state: AppState, today: string): NluResult | null {
+  const t = fold(normAmounts(text)).replace(/[.!]+$/, '')
+  const bare = digits(t).split(/\s*(?:,(?!\d)|\bund\b)\s*|(?<=\d ?(?:g|gramm|ml|milliliter)) (?=\d)/).map(x => x.replace(LEAD, '').trim()).filter(Boolean).map(x => x.match(/^(\d+(?:,\d+)?) ?(kg|kilo|gramm|g|milliliter|ml|cl|liter|l)?(?: stuck)?$/))
+  let items: SlotItem[] | null = null
+  if (bare.length === p.names.length && bare.every(Boolean)) items = bare.map((m, i) => ({ food_name: p.names[i], ...amountOf(Number(m![1].replace(',', '.')), m![2]) }))
+  else { const named = slotItems(t).map(i => ({ ...i, food_name: foodFor(state, i.food_name)?.name ?? '' })); if (named.length === p.names.length && named.every(i => !i.open && p.names.includes(i.food_name))) items = named }
+  return items ? setSlotFoods({ type: 'set_slot_foods', slot: p.slot, items }, state, today, p.date) as NluResult : null
 }
 
 /** „Füge Apfel hinzu … 52 kcal … pro 100 g“: Nährwerte eines Lebensmittels, kein Makroziel. */
@@ -450,6 +506,9 @@ function parseClause(c: string, { state, today, asked: endsAsked }: NluInput): N
     }
   }
 
+  // ---- „Als Snack nehme ich 100 g …“, „Mein heutiger Snack ist …“ (Aussage ohne Befehlswort)
+  { const st = mealStatement(c, { state, today, asked: endsAsked }); if (st) return st }
+
   // ---- „Jeden Tag zum Frühstück 2 Eier und 200 g Hackfleisch essen“ → wiederkehrende Mahlzeitenfestlegung (Rückfrage Zeitraum, Vorschau, Undo über die Engine)
   {
     // Kurzform ohne Verb („Zum Frühstück täglich 2 Eier und 200 g Hackfleisch“): nur wenn nach Mahlzeit und Wiederholung ausschließlich Mengen mit Lebensmitteln folgen
@@ -654,6 +713,11 @@ export function followUp(pending: Pending, text: string, input: NluInput): NluRe
     const when = parseWhen(t, input.today)
     const scope = when.kind === 'permanent' ? 'permanent' : when.kind === 'date' ? 'date' : pending.scope
     return { kind: 'commands', commands: [{ type: 'update_calorie_target', kcal: Math.round(kcal), scope, ...(scope === 'date' ? { date: when.date ?? pending.date } : {}) }], notes: [] }
+  }
+  if (pending.intent === 'slot_amounts') {
+    const r = slotAmounts(pending, text, input.state, input.today); if (r) return r
+    const other = parseCommands(text, input); if (other.kind !== 'none') return other
+    return /\d|\b(gramm|milliliter|ein\w*|zwei|drei|\w*hundert\w*|\w*zig)\b/.test(t) ? { kind: 'clarify', question: `Das passt noch nicht zu ${pending.names.length === 1 ? pending.names[0] : `den ${pending.names.length} Zutaten`}. Bitte nenne je eine Menge für: ${pending.names.join(', ')}.`, options: [], pending, notes: [] } : { kind: 'none' }
   }
   if (ackKind(text) === 'yes' || /^(ja|jap|genau|stimmt|richtig|pro 100)/.test(t)) return { kind: 'commands', commands: [{ type: 'add_food', name: pending.name, per100: pending.vals, user_stated: true }], notes: [] }
   return { kind: 'none' }

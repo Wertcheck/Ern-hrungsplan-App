@@ -139,7 +139,7 @@ def test_tool_schema_inlined():
     assert "$ref" not in s and "$defs" not in s and "oneOf" not in s and "discriminator" not in s
     assert t.parameters["required"] == ["proposals"]
     kinds = {x["properties"]["type"]["const"] for x in t.parameters["properties"]["proposals"]["items"]["anyOf"]}
-    assert kinds == ACTION_TYPES and len(kinds) == 18
+    assert kinds == ACTION_TYPES and len(kinds) == 19
     assert not any("allerg" in k for k in kinds)
     # Mindestrechte: KI darf keine Stammdaten, Lebensmittel/Naehrwerte, Rezepte bearbeiten oder den Kalorienmodus setzen
     assert not kinds & {"update_user_profile", "add_food", "remove_food", "update_recipe", "set_calorie_mode"}
@@ -241,3 +241,15 @@ def test_update_pantry_action_validated():
     assert len(ok) == 2 and all(o["op"] == "add" for o in ok)
     assert len(bad) == 1
     assert all("kcal" not in o for o in ok)  # unbekannte Felder (z. B. erfundene Nährwerte) werden nicht durchgereicht
+
+
+def test_set_slot_foods_needs_amounts_and_plan_dates():
+    from backend.services.action_validator import validate_proposals
+    from backend.services.nutrition_context import NutritionContext
+
+    ctx = NutritionContext.model_validate({"plan": {"kcal_target": 2000, "days": [{"date": "2026-12-29", "total_kcal": 0, "meals": []}]}})
+    base = {"type": "set_slot_foods", "slot": "snack", "items": [{"food_name": "Blaubeeren", "grams": 50}], "dates": ["2026-12-29"]}
+    ok, bad = validate_proposals([base, {**base, "dates": ["2027-01-01"]}, {**base, "items": [{"food_name": "Blaubeeren"}]}], ctx)
+    assert [a["type"] for a in ok] == ["set_slot_foods"]
+    assert len(bad) == 2
+    assert validate_proposals([base], None)[0] == []

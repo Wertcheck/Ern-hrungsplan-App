@@ -40,7 +40,7 @@ const results = []; const check = (name, ok, extra = '') => { results.push([name
   check('Profilangabe: Änderungsprotokoll-Eintrag vorhanden', s1.changeLog.some(e => /Lebensmittel-Einstellung|Präferenz|bevorzugt/i.test(JSON.stringify(e))))
   // 3) Cloud-Modus (Mock) über die Einstellungen aktivieren
   await p.goto(BASE + '/#/einstellungen/server')
-  await p.getByRole('heading', { name: 'KI-Ernährungsberater' }).waitFor()
+  await p.getByRole('heading', { name: 'KI über eigenen Server' }).waitFor()
   check('Backend erreichbar (Einstellungen zeigen Steuerelemente)', await p.getByLabel('KI aktivieren').isVisible())
   check('Anbieter OpenAI/Claude wählbar, Schlüssel-Hinweis ohne Werte', (await p.getByText(/Schlüssel fehlt/).count()) >= 2)
   await p.getByRole('button', { name: /Test-Anbieter/ }).click(); await p.getByLabel('KI aktivieren').check()

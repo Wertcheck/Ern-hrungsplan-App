@@ -2,7 +2,7 @@ import blsMapped from './bls/mapped.json'
 import type { Allergen, AnimalOrigin, Category, Food, FoodGroup, OilProps, Prep } from '../domain/types'
 
 /** Bei jeder Änderung der eingebauten Daten erhöhen – frischt gespeicherte Standarddaten auf. */
-export const BUILTIN_DATA_VERSION = 5
+export const BUILTIN_DATA_VERSION = 6
 
 export const SOURCE_NOTE =
   'Gerundeter Richtwert in Anlehnung an USDA FoodData Central (Public Domain / CC0). Nicht einzeln gegen die Quelle geprüft.'
@@ -77,6 +77,7 @@ const ROWS: Row[] = [
   ['hirse', 'Hirse (roh)', 'getreide', 378, 11, 73, 4, 8.5, A(), 'none', { basic: true }],
   ['buchweizen', 'Buchweizen (roh)', 'getreide', 343, 13, 72, 3.4, 10, A(), 'none', { basic: true }],
   ['vollkornnudeln', 'Vollkornnudeln (roh)', 'getreide', 350, 13, 66, 2.5, 8, A('gluten'), 'none'],
+  ['cornflakes', 'Cornflakes (ungesüßt)', 'getreide', 376, 7.2, 87, 0.8, 4.1, A('gluten'), 'none'],
   ['vollkornbrot', 'Vollkornbrot', 'getreide', 215, 8, 38, 2, 7, A('gluten'), 'none', { unit: { label: 'Scheibe', grams: 45 } }],
   ['linsen', 'Rote Linsen (roh)', 'getreide', 352, 24, 60, 1.1, 11, A('fruktose'), 'none', { basic: true }],
   ['kichererbsen', 'Kichererbsen (Dose, abgetropft)', 'getreide', 139, 7, 18, 2.6, 5, A(), 'none', { basic: true }],
@@ -140,10 +141,10 @@ const ROWS: Row[] = [
 
 
 const LEGUMES = new Set(['linsen', 'kichererbsen', 'kidneybohnen', 'tofu', 'sojadrink', 'erdnussmus', 'sojasauce'])
-const GRAINS = new Set(['haferflocken', 'quinoa', 'naturreis', 'hirse', 'buchweizen', 'vollkornnudeln', 'vollkornbrot', 'haferdrink'])
+const GRAINS = new Set(['haferflocken', 'quinoa', 'naturreis', 'hirse', 'buchweizen', 'vollkornnudeln', 'vollkornbrot', 'haferdrink', 'cornflakes'])
 const SUGARS = new Set(['honig', 'ahornsirup'])
 const NUT_DRINK = new Set(['mandeldrink'])
-const PROCESSED = new Set(['vollkornbrot', 'kochschinken', 'speck', 'tofu', 'haferdrink', 'sojadrink', 'mandeldrink', 'honig', 'ahornsirup', 'tomatenmark',
+const PROCESSED = new Set(['vollkornbrot', 'cornflakes', 'kochschinken', 'speck', 'tofu', 'haferdrink', 'sojadrink', 'mandeldrink', 'honig', 'ahornsirup', 'tomatenmark',
   'passata', 'gemuesebruehe', 'kokosmilch', 'sojasauce', 'balsamico', 'erdnussmus', 'butter', 'ghee', 'joghurt', 'skyr', 'quark', 'feta', 'parmesan',
   'sahne', 'gouda', 'frischkaese', 'oliven'])
 const DRIED = new Set(['rosinen', 'datteln', 'kurkuma', 'zimt', 'kreuzkuemmel', 'paprikapulver'])

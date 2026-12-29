@@ -15,15 +15,17 @@
     "bls:test": "python -m pytest scripts/bls/test_bls_import.py -q",
     "e2e:app": "node e2e/app.cjs http://localhost:4173 /tmp/e2e/app",
     "e2e:actions": "node e2e/actions.cjs http://localhost:4173 /tmp/e2e/act",
+    "e2e:direct": "node e2e/direct.cjs",
     "e2e:touch": "node e2e/touch.cjs http://localhost:4173",
     "e2e:ai": "node e2e/ai.cjs http://localhost:4173 /tmp/e2e/ai",
     "android:web": "npm run build && node scripts/prepare-android-web.mjs && cap sync android",
     "android:apk": "npm run android:web && cd android && ./gradlew assembleDebug",
     "android:lint": "cd android && ./gradlew lintDebug",
     "e2e:android": "node e2e/android.cjs http://localhost:4173 /tmp/e2e/android",
-    "android:release": "npm run android:web && cd android && ./gradlew assembleRelease && mkdir -p ../dist-android && cp app/build/outputs/apk/release/app-release.apk ../dist-android/James-Nutrition-0.13.15-test.apk"
+    "android:release": "npm run android:web && cd android && ./gradlew assembleRelease && mkdir -p ../dist-android && cp app/build/outputs/apk/release/app-release.apk ../dist-android/James-Nutrition-0.13.16-test.apk"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@capacitor/android": "^8.6.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",

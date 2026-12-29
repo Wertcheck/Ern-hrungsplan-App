@@ -19,7 +19,7 @@
   "joghurt": {"code": "M141300"}, "skyr": {"code": "M710100"}, "quark": {"code": "M713100"}, "feta": {"code": "M012200"},
   "parmesan": {"code": "M306400"}, "ei": {"code": "E111100"}, "sahne": {"code": "M173800", "rename": "Schlagsahne (mind. 30 % Fett)"},
   "gouda": {"code": "M402600", "rename": "Gouda (48 % Fett i. Tr.)"}, "frischkaese": {"code": "M710800", "rename": "Frischkäse (Doppelrahmstufe)"},
-  "haferflocken": {"code": "C133000"}, "quinoa": {"code": "C118000"}, "naturreis": {"code": "C351000", "rename": "Reis (unpoliert, roh)"},
+  "cornflakes": {"code": "C515400"}, "haferflocken": {"code": "C133000"}, "quinoa": {"code": "C118000"}, "naturreis": {"code": "C351000", "rename": "Reis (unpoliert, roh)"},
   "hirse": {"code": "C332000"}, "buchweizen": {"code": "C322000"}, "vollkornnudeln": {"code": "E510000"},
   "vollkornbrot": {"code": "B121000", "rename": "Roggenvollkornbrot"}, "linsen": {"code": "H730000", "rename": "Rote Linsen (trocken, roh)"},
   "kichererbsen": {"code": "H720902", "rename": "Kichererbsen (Konserve, abgetropft)"}, "kidneybohnen": {"code": "H742902", "rename": "Kidneybohnen (Konserve, abgetropft)"},

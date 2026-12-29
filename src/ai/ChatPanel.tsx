@@ -73,8 +73,8 @@ function Consent() {
   return (
     <div className="rounded-2xl bg-moss/50 border border-olive/40 p-3.5 text-[13px] leading-snug space-y-1.5">
       <p className="font-semibold">Bevor die Cloud-KI antwortet</p>
-      <p>Mit deiner Einwilligung gehen Fragen und ein <b>minimal nötiger Ernährungskontext</b> über dein Backend an OpenAI oder Claude.</p>
-      <details className="text-[13px]"><summary className="cursor-pointer font-semibold text-forest">Was wird gesendet?</summary><div className="mt-1.5"><p>Fragen und der <b>minimal nötige Ernährungskontext</b> (Ernährungsweisen, Allergien/Ausschlüsse, Kalorienziel – und nur bei Bedarf Plan-Ausschnitt, Rezeptnamen usw.) werden über deinen Server (Backend) an den gewählten Anbieter (OpenAI oder Claude) gesendet – bei aktivem Ersatzanbieter im Fehlerfall auch an diesen. Körperdaten, Einkaufsliste und Gewichtsverlauf nur, wenn du sie unter Einstellungen freigibst. <b>Zusätzlich</b> gehen die letzten bis zu 12 Chat-Nachrichten mit (auch frühere Antworten, die Plan- oder Gewichtsangaben enthalten können) sowie bei passenden Fragen Lebensmittelnamen und Nährstoffbilanz. Freitext (eigene Regeln, Ausschlüsse, deine Nachrichten) wird nicht gefiltert – schreibe keine Namen oder Kontaktdaten hinein. Löschen kannst du den Verlauf in den KI-Einstellungen.</p></div></details>
+      <p>Mit deiner Einwilligung gehen Fragen und ein <b>minimal nötiger Ernährungskontext</b> {ai.direct ? 'direkt an Claude (Anthropic)' : 'über dein Backend an OpenAI oder Claude'}.</p>
+      <details className="text-[13px]"><summary className="cursor-pointer font-semibold text-forest">Was wird gesendet?</summary><div className="mt-1.5"><p>Fragen und der <b>minimal nötige Ernährungskontext</b> (Ernährungsweisen, Allergien/Ausschlüsse, Kalorienziel – und nur bei Bedarf Plan-Ausschnitt, Rezeptnamen usw.) werden {ai.direct ? 'direkt an Claude (Anthropic) gesendet.' : 'über deinen Server (Backend) an den gewählten Anbieter (OpenAI oder Claude) gesendet – bei aktivem Ersatzanbieter im Fehlerfall auch an diesen.'} Körperdaten, Einkaufsliste und Gewichtsverlauf nur, wenn du sie unter Einstellungen freigibst. <b>Zusätzlich</b> gehen die letzten bis zu 12 Chat-Nachrichten mit (auch frühere Antworten, die Plan- oder Gewichtsangaben enthalten können) sowie bei passenden Fragen Lebensmittelnamen und Nährstoffbilanz. Freitext (eigene Regeln, Ausschlüsse, deine Nachrichten) wird nicht gefiltert – schreibe keine Namen oder Kontaktdaten hinein. Löschen kannst du den Verlauf in den KI-Einstellungen.</p></div></details>
       <p className="text-muted">Sonst antwortet der lokale Berater ohne Datenübertragung.</p>
       <div className="flex gap-2 pt-1"><Btn onClick={() => act([{ type: 'set_consent', key: 'ai', value: true }], 'user')}>Einverstanden</Btn><Btn variant="ghost" onClick={() => ai.setOpen(true)}>Lokal bleiben</Btn></div>
     </div>
@@ -108,10 +108,10 @@ export function ChatPanel() {
           <button onClick={() => setShowStatus(v => !v)} aria-expanded={showStatus} aria-controls="ai-status" data-testid="ai-mode"
             className={cx('flex items-center gap-1.5 text-[12px] leading-tight text-left max-w-full min-h-6 py-0.5 -ml-0.5 rounded-full', kind === 'error' ? 'text-danger font-medium' : 'text-muted')}>
             <span aria-hidden className={cx('h-2 w-2 rounded-full shrink-0', kind === 'cloud' ? 'bg-forest' : kind === 'error' ? 'bg-danger' : 'bg-olive')} />
-            <span>{cloud ? `Cloud · ${PROVIDER_LABEL[provider ?? ''] ?? provider}` : ai.aiMode.label}</span>
+            <span>{cloud ? `${ai.direct && ai.localFirst ? 'Lokal, Ersatz: ' : 'Cloud · '}${PROVIDER_LABEL[provider ?? ''] ?? provider}` : ai.aiMode.label}</span>
             <Icon name="chevronDown" size={14} className={showStatus ? 'rotate-180 transition shrink-0' : 'transition shrink-0'} />
           </button>
-          {!cloud && llm && <p data-testid="local-llm" data-kind={llm.kind} className={cx('text-[12px] leading-tight pl-3.5', llm.kind === 'active' ? 'text-forest font-medium' : 'text-muted')}>{llm.label}</p>}
+          {(!cloud || (ai.direct && ai.localFirst)) && llm && <p data-testid="local-llm" data-kind={llm.kind} className={cx('text-[12px] leading-tight pl-3.5', llm.kind === 'active' ? 'text-forest font-medium' : 'text-muted')}>{llm.label}</p>}
         </div>
         {ai.undoLabel && <button className="h-10 w-10 grid place-items-center rounded-full text-forest hover:bg-moss/60" data-testid="undo-btn" aria-label="Rückgängig" title={ai.undoLabel} onClick={() => ai.undoChange()}><Icon name="undo" size={20} /></button>}
         <button className="h-10 w-10 grid place-items-center rounded-full text-forest hover:bg-moss/60" aria-label="Daten" title="Welche Daten gesendet werden" onClick={() => setShowData(true)}><Icon name="info" size={20} /></button>
@@ -172,10 +172,10 @@ export function ChatPanel() {
       <VoiceConsentSheet v={voice} />
       {showData && preview && (
         <Sheet title="Gesendete Daten" onClose={() => setShowData(false)} wide>
-          <Notice level="info">{cloud ? `Bei der nächsten Anfrage gehen diese Angaben über dein lokales Backend an ${PROVIDER_LABEL[provider ?? ''] ?? provider}.` : 'Im lokalen Modus wird nichts übertragen. So würde der Kontext bei aktivierter KI aussehen.'} Je nach Frage wird weniger gesendet; Vorschau für den aktuellen Text im Eingabefeld.</Notice>
+          <Notice level="info">{cloud ? `Bei der nächsten Anfrage gehen diese Angaben ${ai.direct ? 'direkt' : 'über dein Backend'} an ${PROVIDER_LABEL[provider ?? ''] ?? provider}.` : 'Im lokalen Modus wird nichts übertragen. So würde der Kontext bei aktivierter KI aussehen.'} Je nach Frage wird weniger gesendet; Vorschau für den aktuellen Text im Eingabefeld.</Notice>
           <p className="text-sm mt-3"><b>Enthaltene Bereiche:</b> {preview.included.join(', ')}</p>
           <pre className="mt-2 text-xs bg-white/[.06] border border-sand rounded-2xl p-3 overflow-auto max-h-[50vh]">{preview.json}</pre>
-          <p className="text-xs text-muted mt-2">{preview.chars.toLocaleString('de-DE')} Zeichen. API-Schlüssel werden nie übertragen. Die Vorschau zeigt den Ernährungskontext; der Chatverlauf (bis 12 Nachrichten) kommt zusätzlich dazu. Freitext wird nicht gefiltert.</p>
+          <p className="text-xs text-muted mt-2">{preview.chars.toLocaleString('de-DE')} Zeichen. Die Vorschau zeigt den Ernährungskontext; der Chatverlauf (bis 12 Nachrichten) kommt zusätzlich dazu. Freitext wird nicht gefiltert.</p>
         </Sheet>
       )}
     </section>

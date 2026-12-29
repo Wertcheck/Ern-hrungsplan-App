@@ -9,6 +9,8 @@ import { saveConnection } from '../connection'
 import { recordChange } from '../domain/changelog'
 import { defaultState } from '../domain/defaults'
 import { AiSettingsCard } from '../ai/AiSettings'
+import { DirectAiCard } from '../ai/direct/DirectAiCard'
+import { clearDirect } from '../ai/direct/config'
 import { LocalModelCard } from '../ai/localModel/LocalModelCard'
 
 type Section = 'profil' | 'ernaehrung' | 'server' | 'daten'
@@ -35,10 +37,11 @@ export function SettingsPage({ section, go }: { section?: string; go?: (p: strin
     replace(r.state); setMsg({ level: 'info', text: 'Sicherung importiert.' })
   }
   const wipe = () => {
-    if (!confirm('Wirklich ALLE Daten auf diesem Gerät (Profil, Lebensmittel, Rezepte, Plan, Gewichtsverlauf, Server-Verbindung und Token) unwiderruflich löschen?\n\nEine Kopie auf deinem Server bleibt bestehen – lösche sie vorher unter „Geräteabgleich → Server-Daten löschen“, wenn du das willst.')) return
+    if (!confirm('Wirklich ALLE Daten auf diesem Gerät (Profil, Lebensmittel, Rezepte, Plan, Gewichtsverlauf, Server-Verbindung, Token und API-Schlüssel) unwiderruflich löschen?\n\nEine Kopie auf deinem Server bleibt bestehen – lösche sie vorher unter „Geräteabgleich → Server-Daten löschen“, wenn du das willst.')) return
     const removed = reset()
+    void clearDirect().catch(() => undefined)
     void saveConnection(null, null) // Zugangsdaten gehören zu „allen Daten“; verhindert außerdem, dass ein Auto-Abgleich den gelöschten Stand sofort zurückholt
-    setMsg({ level: 'info', text: `Alle Daten wurden gelöscht (${removed.length} Speichereinträge entfernt; Server-Verbindung und Token entfernt).` })
+    setMsg({ level: 'info', text: `Alle Daten wurden gelöscht (${removed.length} Speichereinträge entfernt; Server-Verbindung, Token und API-Schlüssel entfernt).` })
   }
   const restoreDb = () => {
     if (!confirm('Lebensmittel- und Rezeptdatenbank auf den Auslieferungszustand zurücksetzen? Eigene Einträge gehen verloren.')) return
@@ -63,15 +66,16 @@ export function SettingsPage({ section, go }: { section?: string; go?: (p: strin
       <Card><h2 className="text-2xl mb-3">Öle &amp; Fette</h2><OilForm /></Card>
       </>}
       {sec === 'server' && <>
+      <LocalModelCard />
+      <DirectAiCard />
       <ServerConnectionCard />
       <SyncCard />
       <AiSettingsCard />
-      <LocalModelCard />
       </>}
       {sec === 'daten' && <>
       <Card>
         <h2 className="text-2xl mb-1">Daten &amp; Datenschutz</h2>
-        <p className="text-sm text-muted mb-3">Alle Nutzerdaten liegen standardmäßig nur auf diesem Gerät (nur eine Statusabfrage beim Server ohne Nutzerdaten ist möglich). Nur wenn du oben einen eigenen Server einrichtest, gehen Chat-Anfragen (mit Minimal-Kontext), Sprachaufnahmen (nur mit deiner Einwilligung) und – falls du den Abgleich nutzt – dein Datenstand an diesen Server und die dort eingestellten KI-Anbieter. Keine Konten bei uns, kein Tracking.</p>
+        <p className="text-sm text-muted mb-3">Alle Nutzerdaten liegen standardmäßig nur auf diesem Gerät (nur eine Statusabfrage beim Server ohne Nutzerdaten ist möglich). Trägst du einen Claude-API-Schlüssel ein und stimmst zu, gehen Chat-Anfragen mit Minimal-Kontext direkt an Anthropic. Nur wenn du einen eigenen Server einrichtest, gehen Chat-Anfragen (mit Minimal-Kontext), Sprachaufnahmen (nur mit deiner Einwilligung) und – falls du den Abgleich nutzt – dein Datenstand an diesen Server und die dort eingestellten KI-Anbieter. Keine Konten bei uns, kein Tracking.</p>
         <div className="flex flex-wrap gap-2">
           <Btn variant="soft" onClick={exportData}>Daten exportieren (JSON)</Btn>
           <Btn variant="ghost" onClick={() => file.current?.click()}>Sicherung importieren</Btn>

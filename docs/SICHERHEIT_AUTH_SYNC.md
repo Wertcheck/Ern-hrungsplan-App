@@ -17,6 +17,11 @@ Persönliche App mit wenigen Nutzern: **gerätegebundene Tokens** statt Passwör
 ## 3. Datenschutz
 Rechtsgrundlage/Einwilligungen als eigene Stufen: (1) Text-KI (vorhanden), (2) Audio/Sprache (neu, getrennt), (3) Sync/Server-Speicherung (neu). Export (vorhanden, lokal) und Löschung (lokal vorhanden; **serverseitig** mit Sync nachzuziehen: Konto löschen = alle Server-Daten löschen, bestätigt, protokolliert). Keine Weitergabe an Dritte außer den gewählten KI-/STT-Anbietern; Anbieter-Hinweise (Region, Speicherung) vor Aktivierung anzeigen.
 
+### Eigener API-Schlüssel in der App (Versuchsbetrieb, 0.13.16)
+- Eingabe nur durch den Nutzer; gespeichert im Android-Schlüsselspeicher (`secureStore`), im Browser nur in localStorage (Hinweis in der Karte). Nie in APK, App-Zustand, Export, Abgleich oder Protokoll; die Oberfläche zeigt ihn nie wieder an. „Alle Daten löschen“ entfernt ihn.
+- Gesendet wird er nur an `api.anthropic.com`. Chat-Anfragen erst nach Einwilligung, mit demselben Minimal-Kontext wie über das Backend.
+- Restrisiko: Wer das entsperrte Gerät oder die laufende App kontrolliert, kann den Schlüssel benutzen. Deshalb Ausgabenlimit in der Claude Console setzen. Für eine Veröffentlichung bleibt der Weg über das Backend vorgesehen.
+
 ## 4. Synchronisierung (Entwurf: local-first)
 - **Prinzip:** Das Gerät bleibt führend und offline voll nutzbar. Der Server hält je Nutzer eine Kopie und verteilt Änderungen.
 - **Einheit der Synchronisierung:** Das vorhandene **Änderungsprotokoll** (`changeLog`, Patches je Aktion) ist bereits ein Operationslog. Vorschlag: Server speichert pro Nutzer einen Snapshot (`AppState`, `dataVersion`) + eine monoton wachsende Revision; Clients senden `baseRevision` + Änderungen.

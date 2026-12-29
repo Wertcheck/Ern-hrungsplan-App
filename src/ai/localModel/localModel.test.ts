@@ -5,7 +5,7 @@ import { evaluateBatch } from '../engine'
 import { __setPluginForTests, type LocalLlmPlugin, type NativeStatus } from './bridge'
 import { MODEL, MIN_MODEL_BYTES, loadSettings, modelHealth, saveSettings } from './config'
 import { getHost, releaseHost, resetHostForTests } from './nativeEngine'
-import { LocalModelIntentProvider, isPureQuestion, localModelUnavailableReason, chatLocal, guardChatText, numbersGrounded, parseWithAmount, systemPrompt } from './provider'
+import { LocalModelIntentProvider, alternateRoles, isPureQuestion, localModelUnavailableReason, chatLocal, guardChatText, numbersGrounded, parseWithAmount, systemPrompt } from './provider'
 
 const state = baseState()
 const st = (o: Partial<NativeStatus> = {}): NativeStatus => ({ supported: true, state: 'idle', loaded: false, modelPresent: true, modelBytes: 5e8, partialBytes: 0, freeDiskBytes: 1e10, availRamBytes: 4e9, totalRamBytes: 8e9, lowMemory: false, loadMs: null, lastError: null, ...o })
@@ -270,5 +270,24 @@ describe('Gerätebefund 0.13.6: zu langsam, zu viel Speicher', () => {
   it('abgeschnittener letzter Satz wird entfernt', async () => {
     __setPluginForTests(mock([`${'Quark mit Beeren schmeckt gut und ist schnell gemacht. '.repeat(8)}Dazu passt noch etwas`]))
     expect(await chatLocal([{ role: 'user', content: 'Hi' }])).toMatch(/gemacht\.$/)
+  })
+})
+
+describe('Rollenfolge für das Gemma-Template (S23-Befund „Conversation roles must alternate“)', () => {
+  const u = (c: string) => ({ role: 'user' as const, content: c }), a = (c: string) => ({ role: 'assistant' as const, content: c })
+  const strict = (msgs: { role: string }[]) => { const r = msgs.filter(m => m.role !== 'system').map(m => m.role); if (r.some((x, i) => x !== (i % 2 ? 'assistant' : 'user')) || r.at(-1) !== 'user') throw Object.assign(new Error('Failed to apply template: Conversation roles must alternate'), { code: 'inference_failed' }) }
+  it('jeder Verlauf beginnt und endet mit user und wechselt ab', () => {
+    for (let n = 1; n <= 12; n++) { const h = Array.from({ length: n }, (_, i) => (i % 2 ? a(`a${i}`) : u(`u${i}`))); if (n % 2 === 0) h.push(u('neu')); strict(alternateRoles(h)); strict(alternateRoles([a('Hallo'), ...h.slice(1), u('x')])) }
+    expect(alternateRoles([a('x')])).toEqual([])
+  })
+  it('langes Gespräch: chatLocal schickt dem Plugin nur gültige Verläufe', async () => {
+    const m = mock(Array(8).fill('Trink regelmäßig Wasser und iss abwechslungsreich.')), gen = m.generate; m.generate = async x => { strict(x.messages); return gen(x) }
+    __setPluginForTests(m)
+    const h: { role: 'user' | 'assistant'; content: string }[] = []
+    for (let i = 0; i < 6; i++) { h.push(u(`Frage ${i}`)); const r = await chatLocal(h.slice(-7)); expect(r).toMatch(/Wasser/); h.push(a(r)) }
+  })
+  it('nachgeplapperte Beispiel-Rückfrage „Was soll ich ändern?“ wird bei ausführlichen Sätzen verworfen', async () => {
+    __setPluginForTests(mock(['{"type":"clarify","question":"Was soll ich ändern?"}']))
+    expect((await new LocalModelIntentProvider().interpret(req('Als kleine Stärkung gibt es bei mir gleich etwas mit Beeren'))).kind).toBe('none')
   })
 })

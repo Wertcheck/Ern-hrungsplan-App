@@ -273,19 +273,10 @@ class LocalLlmPlugin : Plugin() {
             val watchdog = Handler(Looper.getMainLooper())
             val cancelTask = Runnable { try { conv?.cancelProcess() } catch (_: Throwable) {} }
             try {
-                var system = ""
-                val hist = ArrayList<Message>()
-                var lastUser: String? = null
-                for (i in 0 until arr.length()) {
-                    val o = arr.getJSONObject(i)
-                    val role = o.optString("role"); val text = o.optString("content")
-                    when (role) {
-                        "system" -> system = text
-                        "user" -> { lastUser?.let { hist.add(Message.user(it)) }; lastUser = text }
-                        "assistant" -> { lastUser?.let { hist.add(Message.user(it)); lastUser = null }; hist.add(Message.model(text)) }
-                    }
-                }
-                val prompt = lastUser ?: throw IllegalArgumentException("Letzte Nachricht muss vom Nutzer sein.")
+                val parts = PromptHistory.build((0 until arr.length()).map { i -> arr.getJSONObject(i).let { Turn(it.optString("role"), it.optString("content")) } })
+                val system = parts.system
+                val hist = parts.history.map { if (it.role == "user") Message.user(it.text) else Message.model(it.text) }
+                val prompt = parts.prompt
                 val cc = ConversationConfig(
                     systemInstruction = if (system.isNotBlank()) Contents.of(system) else null,
                     initialMessages = hist,
@@ -303,7 +294,7 @@ class LocalLlmPlugin : Plugin() {
                 call.resolve(JSObject().put("text", text).put("ms", System.currentTimeMillis() - t0))
             } catch (t: Throwable) {
                 val timedOut = !cancelRequested && System.currentTimeMillis() - t0 >= timeoutMs
-                if (t is IllegalArgumentException) {                                    // schlechte Eingabe: Modell bleibt geladen
+                if (t is IllegalArgumentException || PromptHistory.isTemplateError(t.message)) {                                    // schlechte Eingabe: Modell bleibt geladen
                     synchronized(lock) { if (engine != null) state = "loaded"; scheduleIdle() }
                     fail(call, "bad_args", t.message ?: "Ungültige Eingabe.")
                 } else if (cancelRequested || t is CancellationException) {              // Nutzerabbruch: kein Fehler, kein Entladen

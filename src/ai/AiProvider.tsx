@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useStore } from '../store'
 import { AiClient, AiError } from './client'
 import { buildAiContext, type BuiltContext } from './context'
@@ -20,6 +20,8 @@ import { LOCAL_PROVIDER_ID, LocalModelIntentProvider, chatLocal, localModelReady
 import { lastUndoable } from '../domain/changelog'
 import { APP_BACK_EVENT } from '../native'
 import { apiBase, subscribeConnection } from '../connection'
+import { DirectClaude } from './direct/claude'
+import { directKey, directSettings, subscribeDirect } from './direct/config'
 
 const MAX_CHAT = 60
 /** Grenzen des gespeicherten Chat-Schemas (`aiSchema`): Überschreitung würde beim Laden den gesamten KI-Abschnitt zurücksetzen. */
@@ -33,6 +35,10 @@ export interface AiApi {
   client: AiClient
   open: boolean; setOpen: (v: boolean) => void
   status: AiStatus | null; statusError: AiError | null; refreshStatus: () => Promise<void>
+  /** Eigener API-Schlüssel in der App ist hinterlegt */
+  direct: boolean
+  /** Erst Regeln und Gemma, die Cloud nur als Ersatz */
+  localFirst: boolean
   /** cloud = Anbieter-KI; local = lokaler Berater (ohne KI) */
   mode: 'cloud' | 'local'; modeReason: string
   /** Drei Zustände: local (bewusst), cloud, error (Cloud gewünscht, aber nicht nutzbar) */
@@ -52,6 +58,9 @@ export const useAi = () => { const c = useContext(Ctx); if (!c) throw new Error(
 export function AiProvider({ children, client }: { children: ReactNode; client?: AiClient }) {
   const { state, update, ctx, analysis, target } = useStore()
   const cl = useMemo(() => client ?? new AiClient(), [client])
+  // Eigener API-Schlüssel in der App: Claude direkt, ohne Server (hat Vorrang vor einem Server)
+  const directCfg = useSyncExternalStore(subscribeDirect, () => (directKey() ? `${directSettings().use}|${directSettings().model}` : ''))
+  const direct = useMemo(() => (directCfg ? new DirectClaude() : null), [directCfg]), cloud = direct ?? cl
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<AiStatus | null>(null)
   const [statusError, setStatusError] = useState<AiError | null>(null)
@@ -65,12 +74,13 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   /** Nachricht mit der offenen Rückfrage: nur ihre eigenen Karten schließen sie. */
   const pendingMsg = useRef<string | null>(null)
   // Absichtserkennung über austauschbare Provider (AP2): Tier 0 Regeln, danach optional das lokale Modell (nur wenn heruntergeladen und aktiviert, nie off-device). Cloud-Chat läuft weiter über AiClient + Engine-Prüfung.
-  const router = useMemo(() => new IntentRouter([new RulesIntentProvider(), new LocalModelIntentProvider()]), [])
+  const skipLocalModel = !!direct && state.ai.consent && directCfg.startsWith('always')
+  const router = useMemo(() => new IntentRouter(skipLocalModel ? [new RulesIntentProvider()] : [new RulesIntentProvider(), new LocalModelIntentProvider()]), [skipLocalModel])
   const stateRef = useRef(state); stateRef.current = state
 
   const refreshStatus = useCallback(async () => {
-    try { setStatus(await cl.status()); setStatusError(null) } catch (e) { setStatus(null); setStatusError(e as AiError) } finally { setStatusLoaded(true) }
-  }, [cl])
+    try { setStatus(await cloud.status()); setStatusError(null) } catch (e) { setStatus(null); setStatusError(e as AiError) } finally { setStatusLoaded(true) }
+  }, [cloud])
   useEffect(() => { void refreshStatus() }, [refreshStatus])
   useEffect(() => subscribeConnection(() => void refreshStatus()), [refreshStatus]) // Server-Adresse/Token geändert → Status neu laden
   // Android-Zurück-Taste: offener Berater schließt sich zuerst
@@ -78,11 +88,13 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   useEffect(() => { const on = () => void refreshStatus(); window.addEventListener('online', on); window.addEventListener('offline', on); return () => { window.removeEventListener('online', on); window.removeEventListener('offline', on) } }, [refreshStatus])
 
   const [lastFail, setLastFail] = useState<string | null>(null)
-  const serverConfigured = apiBase() !== null
+  const serverConfigured = !!direct || apiBase() !== null
   const baseMode = useMemo(() => deriveAiMode(state.ai.consent, status, statusError, !statusLoaded, serverConfigured), [state.ai.consent, status, statusError, statusLoaded, serverConfigured])
   // Backend erreichbar, aber die letzte Anfrage ist gescheitert (Anbieterfehler, Zeitüberschreitung …): sichtbar als Fehler, Senden bleibt möglich (Wiederholung)
   const aiMode = useMemo(() => (baseMode.kind === 'cloud' && lastFail ? deriveAiMode(true, status, null, false, true, lastFail) : baseMode), [baseMode, lastFail, status])
   const mode: 'cloud' | 'local' = baseMode.kind === 'cloud' ? 'cloud' : 'local', modeReason = aiMode.reason
+  /** Lokal zuerst: ohne Cloud immer; mit eigenem Schlüssel, solange „Nur als Ersatz“ gewählt ist. */
+  const localFirst = mode === 'local' || (!!direct && !skipLocalModel)
 
   const commit = useCallback((m: ChatMessage) => update(s => ({ ...s, ai: { ...s.ai, chat: [...s.ai.chat, m].slice(-MAX_CHAT) } })), [update])
   /**
@@ -158,7 +170,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
   }, [commit, update, router])
 
   /** Freies Gespräch mit dem lokalen Modell, nur wenn der regelbasierte Berater nichts Passendes hat und das Modell aktiviert/geladen werden kann. */
-  const tryLocalModelChat = useCallback(async (text: string, reply2model = false): Promise<boolean> => {
+  const tryLocalModelChat = useCallback(async (text: string, reply2model = false, cloudNext = false): Promise<boolean> => {
     const st = stateRef.current, c = buildContext(st.foods, st.recipes, st.prefs)
     if (!reply2model && !localAnswer(text, st, c, analysis, target, todayISO()).fallback) return false
     if (!(await localModelReady())) return false
@@ -177,6 +189,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
       return true
     } catch (e) {
       if (ctl.signal.aborted) return true
+      if (cloudNext) return false   // die Cloud-KI übernimmt die Antwort
       // Ehrlich und konkret: warum das Modell nicht geantwortet hat. `error` hält die Meldung aus dem Modellverlauf heraus.
       commit({ id: uid(), role: 'assistant', content: 'Diese Frage konnte mein lokales Sprachmodell gerade nicht beantworten. Deinen Plan anzeigen und ändern kann ich weiterhin – oder stell die Frage einfach noch einmal.', error: `Gemma: ${errorText(e).slice(0, 400)}`, ts: new Date().toISOString(), provider: 'local', model: 'Gemma 3 1B (Fehler)' })
       return true
@@ -208,13 +221,17 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     // Begrüßung/Dank/Hilfe: immer sofort, offline, ohne Sprachmodell und ohne Cloud
     if ((talkKind(text) && !(ack && (asked || toModel))) || /^\s*hilfe\s*[!?.]*\s*$/i.test(text)) { answerLocally(text); return }
     // Reine Plan-Fragen: sofort aus dem gespeicherten Plan, ohne Umweg über das Sprachmodell
-    if (mode === 'local') { const st = stateRef.current; if (planInfo(text, st, buildContext(st.foods, st.recipes, st.prefs), todayISO())) { answerLocally(text); return } }
+    if (localFirst) { const st = stateRef.current; if (planInfo(text, st, buildContext(st.foods, st.recipes, st.prefs), todayISO())) { answerLocally(text); return } }
     // Absichtserkennung (Regeln, dann lokales Modell) – abbrechbar, mit Ladeanzeige, weil das lokale Modell einige Sekunden brauchen kann
     const rctl = new AbortController(); abort.current = rctl; setBusy(true)
     let handled = false
     try { handled = await handleRules(text, rctl.signal) } catch { handled = false } finally { setBusy(false); abort.current = null }
     if (handled || rctl.signal.aborted) return
-    if (mode === 'local' && await tryLocalModelChat(text)) return
+    if (localFirst) {
+      const st = stateRef.current
+      if (mode === 'cloud' && !localAnswer(text, st, buildContext(st.foods, st.recipes, st.prefs), analysis, target, todayISO()).fallback) { answerLocally(text); return }
+      if (await tryLocalModelChat(text, false, mode === 'cloud')) return
+    }
     if (mode === 'local') {
       // Technischer Hinweis nur, wenn der Berater selbst keine Antwort hat
       const st = stateRef.current, answered = !localAnswer(text, st, buildContext(st.foods, st.recipes, st.prefs), analysis, target, todayISO()).fallback
@@ -230,7 +247,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     const ctl = new AbortController(); abort.current = ctl
     let acc = '', provider: string | undefined, model: string | undefined, fb = false, pending: { proposals: ProposalLike[]; rejected: { type: string; reason: string }[] } | null = null, errMsg: string | undefined
     try {
-      await cl.chat({ messages, context: built.payload }, {
+      await cloud.chat({ messages, context: built.payload }, {
         meta: m => { provider = m.provider; model = m.model; fb = m.fallback_used; setDraft(d => ({ ...(d ?? { content: acc }), provider, model, fallbackUsed: fb })) },
         delta: t => { acc += t; setDraft({ content: acc, provider, model, fallbackUsed: fb }) },
         actions: a => { pending = a },
@@ -251,7 +268,7 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
     // Ohne KI-Antwort (Offline/Backend aus/Fehler): lokaler Berater antwortet, damit die Unterhaltung nicht ins Leere läuft
     if (!hadText && errMsg && errMsg !== 'Abgebrochen.') answerLocally(text, 'Die KI war nicht verfügbar – hier die Antwort des lokalen Beraters:')
     } finally { sendLock.current = false }
-  }, [busy, mode, aiMode, ctx, analysis, target, cl, commit, handleRules, answerLocally, toActions, refreshStatus, tryLocalModelChat])
+  }, [busy, mode, localFirst, aiMode, ctx, analysis, target, cloud, commit, handleRules, answerLocally, toActions, refreshStatus, tryLocalModelChat])
 
   const stop = useCallback(() => abort.current?.abort(), [])
   const newConversation = useCallback(() => { pendingNlu.current = null; return update(s => ({ ...s, ai: { ...s.ai, chat: [] } })) }, [update])
@@ -285,6 +302,6 @@ export function AiProvider({ children, client }: { children: ReactNode; client?:
 
   const undoLabel = lastUndoable(state)?.label ?? null
   const undoChange = useCallback(() => update(s => engineUndo(s)?.state ?? s), [update])
-  const api: AiApi = { undoLabel, undoChange, client: cl, open, setOpen, status, statusError, refreshStatus, mode, modeReason, aiMode, busy, draft, send, stop, newConversation, clearAll, applyAction, dismissAction, previewContext, lastContext }
+  const api: AiApi = { undoLabel, undoChange, client: cl, direct: !!direct, localFirst, open, setOpen, status, statusError, refreshStatus, mode, modeReason, aiMode, busy, draft, send, stop, newConversation, clearAll, applyAction, dismissAction, previewContext, lastContext }
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>
 }

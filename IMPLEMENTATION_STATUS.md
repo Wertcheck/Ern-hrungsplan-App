@@ -11,7 +11,7 @@ Stufen: **I** implementiert · **A** automatisiert getestet (Vitest/pytest) · *
 | Profil, Kalorienziel (Mifflin-St Jeor, transparent) | ✓ | ✓ | ✓ | Untergrenze 1.200 kcal, max. ±10 % |
 | Lebensmittelverwaltung (suchen/anlegen/ändern/löschen/Favorit/Ausschluss) | ✓ | ✓ | ✓ | |
 | Lebensmittel-Datenmodell v2 (Gruppe, Zustand, Qualität, Spuren, Mikros, Quelle) | ✓ | ✓ | ✓ | |
-| **BLS 4.0**: Import (reproduzierbar), 99 Standard-Lebensmittel, Volltext-Suche über 7.140 Einträge, Übernahme | ✓ | ✓ | ✓ | siehe `BLS_INTEGRATION.md` |
+| **BLS 4.0**: Import (reproduzierbar), 100 Standard-Lebensmittel, Volltext-Suche über 7.140 Einträge, Übernahme | ✓ | ✓ | ✓ | siehe `BLS_INTEGRATION.md` |
 | Allergien/Unverträglichkeiten/Spuren, „Herkunft unbekannt“ | ✓ | ✓ | ✓ | keine Allergenfreiheits-Garantie |
 | **12 Ernährungsweisen** als Registry + eigene Regeln + Konflikterkennung | ✓ | ✓ | ✓ | Carnivore, Vegan, Vegetarisch, Pescetarisch, Flexitarisch, Keto, Low Carb, High Protein, Paleo, Mediterran, Basisch, Mischkost |
 | Öle/Fette (warm/kalt, Hauptöl, Ausschluss) | ✓ | ✓ | ✓ | |
@@ -155,6 +155,15 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Regel-NLU:** richtige Mahlzeit bei „gegessen und …“, „nicht … sondern …“, „nicht nur … sondern auch …“; Kurzform „Zum Frühstück täglich 2 Eier“; „Plane N Tage (ab Datum)“ über `create_plan` (Klasse B). Zusatzwünsche in diesem Satz („ohne Nüsse“, „vegan“) lösen die Regel bewusst nicht aus; ein neuer oder neu berechneter Plan wird nur angeboten, wenn die ganze Nachricht nichts anderes enthält (auch bei Gemma-Vorschlägen). Sonst werden erkannte Einstellungen ausgeführt und der Plan bleibt mit Hinweis offen. Vergangene und ungültige Startdaten werden abgelehnt; Daten ohne Jahr meinen das nächstliegende Jahr.
 - **Lokaler Berater ohne Gemma:** Fortschritt, „Was fehlt im Plan?“ und Rezepte aus dem Kühlschrank (Ausschlüsse/Allergien geprüft). Ein Test prüft alle Beispielsätze des Beraters und der Vorschlagsknöpfe.
 - **Offen:** physische S23-Abnahme (Antwortzeit, GPU, Speicherverhalten).
+
+## 0.13.16-test (2026-12-29): lokale KI repariert, Claude direkt per API-Schlüssel
+
+S23-Befund: „Failed to apply template: Conversation roles must alternate“ und nutzlose Rückfrage „Was soll ich ändern?“.
+- **Ursache Gemma-Fehler:** Der Verlauf wurde auf 6 Einträge gekürzt und begann ab der vierten Nachricht mit einer Antwort. Jetzt `alternateRoles` (TS) und `PromptHistory` (Kotlin): strikt abwechselnd, Start und Ende beim Nutzer. Ein Vorlagenfehler entlädt das Modell nicht mehr.
+- **Mahlzeit als Aussage** (`mealStatement` in `nlu.ts`): „Als Snack nehme ich …“, „Mein heutiger Snack ist …“ ohne KI, mit Vorschau. Fehlende Mengen werden gezielt erfragt. Übliche Namen und Hörfehler („Maiscorn Flex“, „Wildheiden“, „Mandelmilch“) werden zugeordnet und angezeigt. Neu: Cornflakes (BLS C515400).
+- **Claude direkt** (`src/ai/direct/*`): eigener API-Schlüssel in der App (Versuchsbetrieb), Reihenfolge „Nur als Ersatz“ (Voreinstellung) oder „Immer“. Vorschläge laufen unverändert durch die Action Engine. `set_slot_foods` ist für die Cloud freigegeben (Frontend und Backend).
+- **Nachweise:** Vitest 887/887, pytest 212/212, JVM-Tests bestanden, E2E app 89, actions 15, advisor 30, ai 26, direct 17 (Anbieter simuliert).
+- **Nicht geprüft:** Gemma auf dem echten S23, echte Antworten von Claude (kein Schlüssel in der Entwicklungsumgebung; geprüft ist nur, dass die API die Anfrageform bis zur Schlüsselprüfung annimmt und CORS den Aufruf aus der App erlaubt).
 
 ## 0.13.15-test (automatisiert getestet, nicht auf dem S23 geprüft)
 - **Statusleiste:** Beim Scrollen läuft der Seiteninhalt nicht mehr hinter Uhrzeit und Akku durch (feste Leiste in Hintergrundfarbe, `src/index.css`).

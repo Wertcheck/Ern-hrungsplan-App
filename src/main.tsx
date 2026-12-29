@@ -7,6 +7,7 @@ import { AiProvider } from './ai/AiProvider'
 import { SyncProvider } from './sync/SyncProvider'
 import { initNativeShell, isNative } from './native'
 import { initConnection } from './connection'
+import { initDirect } from './ai/direct/config'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode><ErrorBoundary><StoreProvider><AiProvider><SyncProvider><App /></SyncProvider></AiProvider></StoreProvider></ErrorBoundary></StrictMode>,
@@ -14,6 +15,7 @@ createRoot(document.getElementById('root')!).render(
 
 void initNativeShell()
 void initConnection()
+void initDirect()
 
 // In der Android-Hülle liegen die Assets lokal im App-Paket: kein Service Worker nötig (und er würde Updates des Pakets verdecken)
 if ('serviceWorker' in navigator && import.meta.env.PROD && !isNative()) {

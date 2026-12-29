@@ -57,7 +57,7 @@ export function ServerConnectionCard() {
           {(conn.baseUrl || conn.token) && <Btn variant="ghost" onClick={() => void clear()} disabled={busy}>Verbindung entfernen</Btn>}
         </div>
         <label className="flex items-start gap-2 text-sm min-h-11"><input type="checkbox" className="mt-1" checked={!!state.ai.voiceConsent} onChange={e => { const r = act([{ type: 'set_consent', key: 'voice', value: e.target.checked }], 'user'); if (!r.ok) setMsg({ level: 'error', text: r.reason }) }} /><span><b>Spracheingabe erlauben</b> – Aufnahmen (nur bei gedrückter Taste) gehen zur Texterkennung an den Server. Widerrufbar.</span></label>
-        <InfoTip label="Was wird übertragen?">Übertragen werden nur Chat-Anfragen mit dem von dir freigegebenen Minimal-Kontext (siehe KI-Einstellungen), Audio nur nach ausdrücklicher Einwilligung und – falls aktiviert – dein gesamter Datenstand (inkl. Allergien und Gewichtsverlauf) beim Geräteabgleich. Beim Start fragt die App den Server außerdem nach seinem Status (ohne Nutzerdaten). KI-Schlüssel liegen ausschließlich auf dem Server, nie in der App.</InfoTip>
+        <InfoTip label="Was wird übertragen?">Übertragen werden nur Chat-Anfragen mit dem von dir freigegebenen Minimal-Kontext (siehe KI-Einstellungen), Audio nur nach ausdrücklicher Einwilligung und – falls aktiviert – dein gesamter Datenstand (inkl. Allergien und Gewichtsverlauf) beim Geräteabgleich. Beim Start fragt die App den Server außerdem nach seinem Status (ohne Nutzerdaten). Die KI-Schlüssel des Servers bleiben auf dem Server.</InfoTip>
       </div>
     </Card>
   )

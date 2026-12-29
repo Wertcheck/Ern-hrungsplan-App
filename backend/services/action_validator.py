@@ -152,17 +152,32 @@ class UpdateTargetWeight(_A):
     kg: Annotated[float, Field(ge=30, le=300, allow_inf_nan=False)]
 
 
+class SlotFood(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    food_name: S200
+    grams: Annotated[float, Field(ge=1, le=3000, allow_inf_nan=False)] | None = None
+    count: Annotated[float, Field(ge=0.5, le=20, allow_inf_nan=False)] | None = None
+
+
+class SetSlotFoods(_A):
+    """Mahlzeit aus vom Nutzer genannten Lebensmitteln und Mengen; Naehrwerte und Regeln prueft die Engine im Frontend."""
+    type: Literal["set_slot_foods"]
+    slot: Slot
+    items: Annotated[list[SlotFood], Field(min_length=1, max_length=6)]
+    dates: Annotated[list[S32], Field(min_length=1, max_length=31)]
+
+
 Action = Annotated[
     Union[SwapMeal, AddMeal, RemoveMeal, SetPortion, CreateRecipe, ExcludeFood, AddShoppingItem,
           UpdateCalorieTarget, UpdateMacros, SetDiets, UpdateFoodPreferences, UpdateShoppingList, UpdatePantry, RegeneratePlan,
-          UpdateNutritionGoal, UpdateActivityLevel, UpdateWeight, UpdateTargetWeight],
+          UpdateNutritionGoal, UpdateActivityLevel, UpdateWeight, UpdateTargetWeight, SetSlotFoods],
     Field(discriminator="type"),
 ]
 _ADAPTER: TypeAdapter = TypeAdapter(Action)
 ACTION_TYPES = {
     "swap_meal", "add_meal", "remove_meal", "set_portion", "create_recipe", "exclude_food", "add_shopping_item",
     "update_calorie_target", "update_macros", "set_diets", "update_food_preferences", "update_shopping_list",
-    "update_pantry", "regenerate_plan", "update_nutrition_goal", "update_activity_level", "update_weight", "update_target_weight",
+    "update_pantry", "regenerate_plan", "update_nutrition_goal", "update_activity_level", "update_weight", "update_target_weight", "set_slot_foods",
 }
 
 
@@ -258,6 +273,13 @@ def _check(act: Any, ids, ctx: NutritionContext | None) -> str | None:
             if d not in ids.dates:
                 return f"Datum nicht im Plan: {d[:32]}"
         return None
+    if t == "set_slot_foods":
+        if any(i.grams is None and i.count is None for i in act.items):
+            return "Zu mindestens einem Lebensmittel fehlt die Menge"
+        if ctx is None or ctx.plan is None:
+            return "Kein Plan im Kontext uebermittelt"
+        bad = next((d for d in act.dates if d not in ids.dates), None)
+        return f"Datum nicht im Plan: {bad[:32]}" if bad else None
     if t == "create_recipe":
         if not ids.foods:
             return "Kein Lebensmittelkatalog uebermittelt"

@@ -118,3 +118,8 @@ Befunde, behoben und getestet bzw. kompiliert: „Entladen“ machte die lokale 
 - **Status im Berater** (`localLlmState()`): *Lokales LLM aktiv* (aktiviert, Datei ok, kein Startfehler), *Modell nicht verfügbar* (Datei fehlt/unvollständig/aus/Startfehler, mit Begründung), *Regelbasierter Fallback* (kein LLM-Betrieb möglich, z. B. Web). Die Regel-Erkennung wird nie als KI bezeichnet.
 - **Neue Aktion `ensure_food_in_slot`:** „Ich möchte zum Frühstück jeden Tag mindestens zwei Eier essen“ → Gemma liefert Lebensmittel+Slot(+Zeitraum); die App wählt vorhandene Rezepte mit dem Lebensmittel, fragt nach Zeitraum (7 Tage/ganzer Plan) und erzeugt `add_meal`-Befehle je Plan-Tag über die Engine (Vorschau, Bestätigung, Änderungsprotokoll, Undo). Mengen („zwei“) ergeben sich aus dem Rezept; das Modell legt keine Zahlen fest.
 - **Tests (Cloud, ausgeführt):** `src/ai/localModel/advisorGoal.test.ts` (Eier-Beispiel inkl. Undo, Tausch proteinreich, vegetarisch, Fragen ohne Zustandsänderung, Dateinamen-Logik). **Offen:** echter Modellstart und Treffsicherheit auf dem S23.
+
+## Gerätebefund 4 (S23 Ultra, 0.13.15-test): „Conversation roles must alternate“ (0.13.16-test)
+- Ursache: `chatLocal` kürzte einen Verlauf aus 7 Einträgen auf 6; der Rest begann mit „assistant“. Das Chat-Template von Gemma verlangt user/assistant im Wechsel ab user. Danach wurde das Modell unnötig entladen („Modell nicht verfügbar“).
+- Behebung: `alternateRoles` in `provider.ts`, zusätzlich `PromptHistory.kt` im Plugin; Vorlagenfehler entladen das Modell nicht mehr. Tests: `localModel.test.ts`, `PromptHistoryTest.kt`. Auf dem Gerät noch nicht bestätigt.
+- Kommt Gemma nicht weiter, übernimmt Claude, falls ein eigener API-Schlüssel eingetragen und die Nutzung freigegeben ist (`src/ai/direct/*`).

@@ -82,6 +82,8 @@ export async function interpretLocal(text: string, state: AppState, today: strin
     if (!p.ok) { messages.push({ role: 'assistant', content: out.text.slice(0, 300) }, { role: 'user', content: `Ungültig: ${p.error} Antworte NUR mit einem JSON-Objekt für den Satz: ${text}` }); continue }
     if (!numbersGrounded(p.value, text)) { messages.push({ role: 'assistant', content: out.text.slice(0, 300) }, { role: 'user', content: `Ungültig: Zahlen müssen aus dem Satz stammen. Antworte NUR mit JSON für: ${text}` }); continue }
     // Der Vorschlag darf nie weiter reichen als der Satz: Frage/Verneinung → nichts, einzelner Tag → nur dieser Tag, mehrere Tage → Rückfrage
+    // Nachgeplapperte Beispiel-Rückfrage aus dem Prompt („Was soll ich ändern?“) auf einen ausführlichen Satz hilft niemandem
+    if (p.value.type === 'clarify' && /^was soll ich (genau )?(ändern|tun|machen)\s*\??$/i.test(p.value.question.trim()) && text.trim().split(/\s+/).length > 4) return { kind: 'none' }
     const v = p.value, scope = slotIntentScope(text, today), steps = v.type === 'multi' ? v.actions : [v]
     const series = steps.some(x => SERIES.has(x.type)), t = fold(text)
     if (steps.some(x => x.type === 'create_plan' || x.type === 'regenerate_plan') && hasPlanWish(text)) return { kind: 'clarify', question: PLAN_WISH_TEXT, options: [], notes: [] }
@@ -194,9 +196,21 @@ export function trimCut(raw: string): string {
   const ends = [...last.matchAll(/[a-zäöüß]{3,}[)"“]?[.!?](?=\s)/gi)], end = ends.at(-1)
   return end ? t.slice(0, at + end.index + end[0].length) : `${t} …`
 }
+/**
+ * Gesprächsverlauf für das Chat-Template von Gemma: strikt abwechselnd user/assistant, beginnend und endend mit user.
+ * Kürzen MUSS vor dem Verwerfen führender Antworten passieren – sonst beginnt der gekürzte Verlauf mit „assistant“ und
+ * LiteRT-LM bricht ab („Conversation roles must alternate …“, S23-Befund ab der vierten Nachricht).
+ */
+export function alternateRoles(history: { role: 'user' | 'assistant'; content: string }[], max = 5): { role: 'user' | 'assistant'; content: string }[] {
+  const merged: { role: 'user' | 'assistant'; content: string }[] = []
+  for (const m of history) { if (!m.content.trim()) continue; if (merged.at(-1)?.role === m.role) merged[merged.length - 1] = { ...m }; else merged.push({ ...m }) }
+  while (merged.at(-1)?.role === 'assistant') merged.pop()
+  const cut = merged.slice(-max)
+  return cut[0]?.role === 'assistant' ? cut.slice(1) : cut
+}
 export async function chatLocal(history: { role: 'user' | 'assistant'; content: string }[], signal?: AbortSignal, facts = ''): Promise<string> {
   try { await ensureLoaded() } catch (e) { noteLocalRuntimeError(e); throw e }
-  const msgs: ChatMessage[] = [{ role: 'system', content: facts ? `${CHAT_SYSTEM}\nÜber den Nutzer (nur bei Bedarf nutzen): ${facts}` : CHAT_SYSTEM }, ...history.slice(-6).map((m, i, a) => ({ role: m.role, content: m.content.slice(0, i === a.length - 1 ? 600 : 400) }))]
+  const msgs: ChatMessage[] = [{ role: 'system', content: facts ? `${CHAT_SYSTEM}\nÜber den Nutzer (nur bei Bedarf nutzen): ${facts}` : CHAT_SYSTEM }, ...alternateRoles(history).map((m, i, a) => ({ role: m.role, content: m.content.slice(0, i === a.length - 1 ? 600 : 400) }))]
   try { const r = guardChatText(trimCut((await getHost().run(msgs, { maxTokens: MAX_CHAT_TOKENS, signal })).text)).text; clearLocalRuntimeError(); return r }
   catch (e) { if (!(e instanceof HostError && e.code === 'aborted')) noteLocalRuntimeError(e); throw new Error(e instanceof HostError ? (e.causeText && !e.message.includes(e.causeText) ? `${e.message} (${e.causeText})` : e.message) : errorText(e)) }
 }

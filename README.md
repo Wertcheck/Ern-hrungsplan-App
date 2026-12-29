@@ -9,7 +9,7 @@ Lokale, responsive PWA (React + TypeScript + Vite + Tailwind). Daten bleiben im 
 npm install
 npm run dev                 # http://localhost:5173
 npm run build && npm run preview   # http://localhost:4173 (PWA/Offline nur im Build)
-npm test                    # Vitest (Lauf 2026-12-28: 865 Tests, alle bestanden)
+npm test                    # Vitest (Lauf 2026-12-29: 887 Tests, alle bestanden)
 ```
 **KI-Backend (optional):**
 ```bash
@@ -26,7 +26,7 @@ Schlüssel stehen **nur** in deiner `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY
 `CLAUDE.md` (Arbeitsregeln) · `docs/AGENTIC.md` · `docs/ARCHITEKTUR_PLATTFORM_ANDROID.md` · `docs/SICHERHEIT_AUTH_SYNC.md` · `docs/BETRIEB.md` · `docs/ENTSCHEIDUNG_LOKALE_KI.md` · `IMPLEMENTATION_STATUS.md` (was ist wie geprüft) · `QA_REPORT.md` · `SECURITY_REPORT.md` · `PROJECT_AUDIT.md` · `SKILL_AUDIT.md` · `ARCHITECTURE.md` · `BLS_INTEGRATION.md` · `AI_ARCHITECTURE.md` · `AI_PROVIDER_GUIDE.md` · `AI_PRIVACY.md` · `AI_COST_CONTROL.md`.
 
 ## Datenquellen und Lizenz
-Nährwerte (99 Standard-Lebensmittel): **Bundeslebensmittelschlüssel 4.0**, Max Rubner-Institut, CC BY 4.0 – *Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 — Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0.* Übrige Lebensmittel sind als „Richtwert (nicht verifiziert)“ gekennzeichnet. Allergen-/Spurenangaben sind Näherungen ohne Gewähr.
+Nährwerte (100 Standard-Lebensmittel): **Bundeslebensmittelschlüssel 4.0**, Max Rubner-Institut, CC BY 4.0 – *Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 — Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0.* Übrige Lebensmittel sind als „Richtwert (nicht verifiziert)“ gekennzeichnet. Allergen-/Spurenangaben sind Näherungen ohne Gewähr.
 
 ## Hinweis
 Informations- und Planungshilfe, keine ärztliche oder ernährungsmedizinische Beratung; bei Allergien immer Etiketten prüfen. Keine Ernährungsweise wird als medizinisch überlegen dargestellt.
