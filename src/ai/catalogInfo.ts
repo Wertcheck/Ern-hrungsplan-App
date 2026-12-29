@@ -1,6 +1,6 @@
 /** „Sind Dinkelspaghetti im Katalog?“ – Auskunft direkt aus den gespeicherten Lebensmitteln (liest nur, ohne Sprachmodell, ohne Netz). */
-import type { AppState, Food } from '../domain/types'
-import { foodViolation } from '../domain/rules'
+import { ALLERGEN_LABEL, type AppState, type Food } from '../domain/types'
+import { foodViolation, isTolerated } from '../domain/rules'
 import { foodFamily, foodFor } from './local/llmAction'
 import { fold } from './nlu'
 
@@ -28,8 +28,21 @@ function lookup(state: AppState, name: string): Food[] {
   return []
 }
 
+/** „Dinkelspaghetti vertrage ich gut“: Unverträglichkeiten ändert nur der Nutzer selbst – die Antwort zeigt den Weg. */
+const TOLERATE = [/^(.+?) (?:vertrage|vertrag) ich\b/i, /^ich (?:vertrage|vertrag|kann) (.+?)(?: (?:aber|gut|trotzdem|problemlos|ohne probleme|doch|essen)\b.*)?$/i, /^mach\w* (?:bitte )?(?:bei|für|mit) (.+?) (?:bitte )?eine ausnahme\b/i, /^(.+?) (?:vertragen gut|gut vertragen|(?:sind|ist) (?:für mich )?(?:ok|okay|verträglich))\b/i, /^(?:erlaube?|entsperre?) (?:mir )?(?:bitte )?(.+?)(?: trotzdem)?$/i]
+function tolerateInfo(t: string, state: AppState): string | null {
+  if (/\b(?:nicht|kein\w*|nie|schlecht|kaum)\b/i.test(t)) return null
+  const name = TOLERATE.map(rx => rx.exec(t)?.[1]).find(Boolean)?.replace(FILLER, '').trim(); if (!name) return null
+  const p = state.prefs, hits = lookup(state, name.replace(/spaghettie$/i, 'spaghetti')).filter(f => p.restrictions.some(r => f.allergens.includes(r.allergen))); if (!hits.length) return null
+  const f = hits[0], rs = p.restrictions.filter(r => f.allergens.includes(r.allergen)), what = rs.map(r => ALLERGEN_LABEL[r.allergen]).join(', ')
+  if (rs.some(r => r.severity === 'allergy')) return `„${f.name}“ enthält ${what}. Weil du dort eine Allergie eingetragen hast, sind keine Ausnahmen möglich.`
+  if (rs.every(r => isTolerated(f.id, r.allergen, p))) return `Die Ausnahme für „${f.name}“ ist schon gesetzt. Ich verwende es trotz ${what}.`
+  return `Gut zu wissen. Ausnahmen bei Unverträglichkeiten setzt zu deiner Sicherheit nur du selbst: Öffne „Meine Lebensmittel“, suche „${f.name}“ und tippe auf „Vertrage ich“. Danach verwende ich genau dieses Lebensmittel trotz ${what}, alles andere damit bleibt gesperrt.`
+}
+
 export function catalogInfo(text: string, state: AppState): string | null {
   const t = text.replace(/[„“”"?!.,;:]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:hallo|hey|hi|ok|okay|und|sag mal|kannst du (?:mal )?(?:schauen|nachschauen|prüfen|nachsehen)|schau(?: mal)?(?: nach)?|prüfe?(?: mal)?(?: bitte)?|bitte)(?= ) /i, '')
+  if (t.length <= 160) { const tol = tolerateInfo(t, state); if (tol) return tol }
   if (t.length > 160 || /hinzu|anleg|lösch|entfern|ergänz|aufnehm|\b(?:nicht|kein\w*|weil|damit|wenn)\b/i.test(t)) return null
   const raw = ASK.map(rx => rx.exec(t)?.[1]).find(Boolean)?.replace(FILLER, '').trim()
   if (!raw || /^(?:was|wie|wo|wann|warum|es|sie|er|alles|etwas|lebensmittel|viele)\b/i.test(raw)) return null
@@ -46,5 +59,5 @@ export function catalogInfo(text: string, state: AppState): string | null {
     return `Ja, zu „${name}“ gibt es in deinem Katalog ${hits.length} Einträge:\n${hits.slice(0, 8).map(f => `• ${f.name}${why.has(f.id) ? ` – für dich gesperrt: ${why.get(f.id)}` : ''}`).join('\n')}${hits.length > 8 ? `\n… und ${hits.length - 8} weitere.` : ''}`
   }
   const out = names.map(one).join('\n\n')
-  return /gesperrt: [^\n]*\((?:Allergie|Unverträglichkeit)/.test(out) ? `${out}\n\nStimmt die Angabe nicht mehr, kannst du sie in den Einstellungen unter „Allergien & Unverträglichkeiten“ ändern.` : out
+  return /gesperrt: [^\n]*\((?:Allergie|Unverträglichkeit)/.test(out) ? `${out}\n\nVerträgst du es trotz Unverträglichkeit, tippe unter „Meine Lebensmittel“ bei diesem Lebensmittel auf „Vertrage ich“. Die Angabe selbst änderst du in den Einstellungen unter „Allergien & Unverträglichkeiten“.` : out
 }

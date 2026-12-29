@@ -67,6 +67,7 @@ export const prefsSchema = z.object({
   styles: z.array(z.string()).min(1), customRules: z.array(customRuleSchema), strictTraces: z.boolean(),
   restrictions: z.array(z.object({ allergen: allergenEnum, severity: z.enum(['allergy', 'intolerance']) })),
   customExclusions: z.array(str(60)), excludedFoods: z.array(str(80)), preferredFoods: z.array(str(80)), favoriteFoods: z.array(str(80)),
+  tolerated: z.array(z.object({ foodId: str(80), allergen: allergenEnum })).max(300).optional(),
   oils: z.object({ preferred: z.array(z.string()), excluded: z.array(z.string()), main: z.string().nullable(), warm: z.string().nullable(), cold: z.string().nullable() }),
 })
 

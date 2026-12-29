@@ -9,7 +9,7 @@ import type { AppState } from '../domain/types'
 import { ALLERGEN_LABEL, STYLE_LABEL, type Style } from '../domain/types'
 import { dayTotals, type PlanContext } from '../domain/planner'
 import { mealMacros } from '../domain/nutrition'
-import { foodViolation } from '../domain/rules'
+import { foodViolation, isTolerated } from '../domain/rules'
 import { macroTargetFor } from '../domain/diets'
 import { analyzeGaps } from '../domain/nutrients'
 import { GOAL_LABEL } from '../pages/forms'
@@ -58,6 +58,8 @@ export function buildAiContext(state: AppState, ctx: PlanContext, text: string, 
   payload.custom_rules = [...p.customRules.filter(r => r.enabled).map(r => `${r.name}: ${String(r.value)}`)]
   if (p.restrictions.some(r => r.severity === 'allergy') && p.strictTraces) payload.custom_rules = [...(payload.custom_rules as string[]), 'Bei Allergien auch mögliche Spuren ausschließen']
   payload.restrictions = p.restrictions.map(r => ({ allergen: ALLERGEN_LABEL[r.allergen], severity: r.severity }))
+  const tol = p.tolerated?.filter(t => isTolerated(t.foodId, t.allergen, p)) ?? []
+  if (tol.length) payload.custom_rules = [...(payload.custom_rules as string[]).slice(0, 18), `Ausnahme des Nutzers, trotz Unverträglichkeit erlaubt: ${[...new Set(tol.map(t => nm(state, t.foodId)))].join(', ')}`.slice(0, 200)]
   payload.excluded_terms = [...p.customExclusions]
   payload.excluded_foods = p.excludedFoods.map(id => nm(state, id)).slice(0, 100)
   included.push('Ernährungsweisen', 'Allergien & Unverträglichkeiten', 'Ausschlüsse')

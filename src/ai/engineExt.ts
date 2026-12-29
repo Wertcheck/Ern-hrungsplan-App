@@ -15,6 +15,7 @@ import { addMeal, swapMeal } from '../domain/planops'
 import { ingredientsMacros } from '../domain/nutrition'
 import { MEAL_CAP_G } from '../domain/plausibility'
 import { foodViolation } from '../domain/rules'
+import { ALLERGEN_LABEL } from '../domain/types'
 import { analyzePrefs, recipeViolation } from '../domain/rules'
 import { buildContext } from '../domain/planner'
 import { foodInputSchema, foodSchema, recipeSchema, customRuleSchema } from '../domain/schemas'
@@ -38,6 +39,7 @@ export const extSchemas = [
   z.object({ type: z.literal('update_oil_preferences'), preferred: z.array(z.string().max(60)).max(30).optional(), excluded: z.array(z.string().max(60)).max(30).optional(), main: z.string().max(60).nullable().optional(), warm: z.string().max(60).nullable().optional(), cold: z.string().max(60).nullable().optional(), reason }),
   z.object({ type: z.literal('set_custom_rule'), op: z.enum(['add', 'remove', 'toggle']), rule: z.record(z.string(), z.unknown()).optional(), id: z.string().max(80).optional(), reason }),
   z.object({ type: z.literal('set_restriction'), allergen: z.enum(ALLERGENS), severity: z.enum(['allergy', 'intolerance']).nullable(), reason }),
+  z.object({ type: z.literal('set_tolerated'), food_id: z.string().min(1).max(80), value: z.boolean(), reason }),
   z.object({ type: z.literal('set_strict_traces'), value: z.boolean(), reason }),
   z.object({ type: z.literal('custom_exclusion'), op: z.enum(['add', 'remove']), term: z.string().min(1).max(60), reason }),
   z.object({ type: z.literal('set_consent'), key: z.enum(['ai', 'voice', 'share_body', 'share_plan', 'share_shopping', 'share_progress', 'share_foodPrefs']), value: z.boolean(), reason }),
@@ -47,7 +49,7 @@ export const extSchemas = [
 
 /** Nur der Nutzer selbst darf diese Aktionen auslösen – nie KI/Gemma (sensible Profildaten, Allergien, Einwilligungen, Nährwerte, Löschen). */
 export const USER_ONLY: ReadonlySet<string> = new Set([
-  'save_food', 'save_recipe', 'set_recipe_photo', 'set_restriction', 'set_strict_traces', 'custom_exclusion', 'set_consent', 'finish_onboarding',
+  'save_food', 'save_recipe', 'set_recipe_photo', 'set_restriction', 'set_tolerated', 'set_strict_traces', 'custom_exclusion', 'set_consent', 'finish_onboarding',
   'add_food', 'remove_food', 'update_user_profile', 'set_calorie_mode',
 ])
 export const aiAllowed = (type: string): boolean => !USER_ONLY.has(type)
@@ -168,7 +170,18 @@ export function evaluateExt(p: Ext, state: AppState, today: string): Evaluation 
     case 'set_restriction': {
       const rest = state.prefs.restrictions.filter(r => r.allergen !== p.allergen)
       const next = p.severity ? [...rest, { allergen: p.allergen, severity: p.severity }] : rest
-      return ok('B', { ...state, prefs: { ...state.prefs, restrictions: next as never } }, 'Allergie/Unverträglichkeit', [`${p.allergen}: ${p.severity ?? 'entfernt'}`], ['Allergie-Angaben sind Näherungen und keine medizinische Beratung'])
+      // Ausnahmen gelten nur für die Unverträglichkeit, für die sie gesetzt wurden – bei Allergie oder Entfernen verfallen sie
+      const tolerated = p.severity === 'intolerance' ? state.prefs.tolerated : state.prefs.tolerated?.filter(t => t.allergen !== p.allergen)
+      return ok('B', { ...state, prefs: { ...state.prefs, restrictions: next as never, ...(tolerated ? { tolerated } : {}) } }, 'Allergie/Unverträglichkeit', [`${p.allergen}: ${p.severity ?? 'entfernt'}`], ['Allergie-Angaben sind Näherungen und keine medizinische Beratung'])
+    }
+    case 'set_tolerated': {
+      const food = state.foods.find(f => f.id === p.food_id), cur = state.prefs.tolerated ?? []
+      if (!p.value) return cur.some(t => t.foodId === p.food_id) ? ok('B', { ...state, prefs: { ...state.prefs, tolerated: cur.filter(t => t.foodId !== p.food_id) } }, 'Ausnahme entfernen', [food?.name ?? p.food_id]) : no('Keine Ausnahme vorhanden')
+      if (!food) return no('Lebensmittel nicht gefunden')
+      const hit = state.prefs.restrictions.filter(r => food.allergens.includes(r.allergen))
+      if (hit.some(r => r.severity === 'allergy')) return no(`${food.name}: Bei einer Allergie sind keine Ausnahmen möglich`)
+      if (!hit.length) return no(`${food.name} ist nicht wegen einer Unverträglichkeit gesperrt`)
+      return ok('B', { ...state, prefs: { ...state.prefs, tolerated: [...cur.filter(t => t.foodId !== food.id), ...hit.map(r => ({ foodId: food.id, allergen: r.allergen }))] } }, 'Ausnahme: vertrage ich', [`${food.name} trotz ${hit.map(r => ALLERGEN_LABEL[r.allergen]).join(', ')}`], ['Gilt nur für dieses Lebensmittel'])
     }
     case 'set_strict_traces': return ok('B', { ...state, prefs: { ...state.prefs, strictTraces: p.value } }, 'Spuren-Strenge', [p.value ? 'Spuren werden wie Allergene behandelt' : 'Spuren werden nicht berücksichtigt'])
     case 'custom_exclusion': {

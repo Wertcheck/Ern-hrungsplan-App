@@ -368,6 +368,15 @@ export function RestrictionForm() {
         })}
       </div>
       <Notice level="info"><b>Allergie</b> = strikter Ausschluss, auch bei unbekannter Zusammensetzung (z. B. eigene Lebensmittel ohne Allergenangabe). <b>Unverträglichkeit</b> = Lebensmittel mit diesem Inhaltsstoff werden ebenfalls nicht verwendet. Allergenangaben sind Richtwerte; Spuren und Kreuzkontaminationen werden nicht erfasst. Bei medizinisch relevanten Allergien immer Etiketten prüfen.</Notice>
+      {rs.some(r => r.severity === 'intolerance') && (
+        <div>
+          <p className="font-medium text-sm mb-1">Ausnahmen: vertrage ich trotzdem</p>
+          <div className="flex flex-wrap gap-2">
+            {[...new Set((state.prefs.tolerated ?? []).map(t => t.foodId))].map(id => { const name = state.foods.find(f => f.id === id)?.name ?? id; return <Chip key={id} active onClick={() => { run({ type: 'set_tolerated', food_id: id, value: false }) }}>{name} ×</Chip> })}
+          </div>
+          <p className="text-xs text-muted mt-1">Hinzufügen unter „Meine Lebensmittel“: beim Lebensmittel auf „Vertrage ich“ tippen. Bei Allergien gibt es keine Ausnahmen.</p>
+        </div>
+      )}
       <label className="flex items-start gap-2 text-sm rounded-2xl bg-white/[.06] border border-sand/70 px-3 py-2">
         <input type="checkbox" className="h-5 w-5 mt-0.5 accent-[#35e07a]" checked={state.prefs.strictTraces} onChange={e => { run({ type: 'set_strict_traces', value: e.target.checked }) }} />
         <span><b>Strenge Spurenregel bei Allergien</b> – auch Lebensmittel mit möglichen Spuren (Kreuzkontamination, z. B. Nuss-Spuren in Haferflocken) werden bei Allergien nicht verwendet. Empfohlen für echte Allergien; für Unverträglichkeiten ohne Wirkung.</span>

@@ -3,7 +3,7 @@ import { useStore } from '../store'
 import { Btn, Card, Chip, Notice, PageTitle, fmt, inputCls, cx, CatIcon } from '../ui/kit'
 import { BlsBrowser } from './BlsBrowser'
 import { AddFoodHelp, FoodEditor, blankFood } from './FoodEditor'
-import { foodViolation } from '../domain/rules'
+import { foodViolation, isTolerated } from '../domain/rules'
 import { ALLERGEN_LABEL, CATEGORIES, CATEGORY_LABEL, PREP_LABEL, QUALITY_LABEL, type Category, type Food } from '../domain/types'
 
 type Filter = 'alle' | 'favoriten' | 'bevorzugt' | 'ausgeschlossen' | 'eigene'
@@ -62,6 +62,8 @@ export function FoodsPage() {
         {list.map(f => {
           const viol = foodViolation(f, { ...prefs, excludedFoods: [] })
           const ex = prefs.excludedFoods.includes(f.id)
+          const hit = prefs.restrictions.filter(r => f.allergens.includes(r.allergen)), tol = hit.some(r => isTolerated(f.id, r.allergen, prefs)), canTol = hit.length > 0 && hit.every(r => r.severity === 'intolerance')
+          const allTol = hit.every(r => isTolerated(f.id, r.allergen, prefs))
           return (
             <Card key={f.id} className={cx('!p-3', ex && 'opacity-70')}>
               <div className="flex gap-3">
@@ -77,6 +79,7 @@ export function FoodsPage() {
                     {f.micros && Object.keys(f.micros).length > 0 && <span className="rounded-full bg-moss px-2 py-0.5">Mikronährstoffe</span>}
                     {(f.missingFields ?? []).length > 0 && <span className="rounded-full bg-warn/15 text-warn px-2 py-0.5" title="Für diese Werte liefert die Quelle keine Daten">keine Daten: {(f.missingFields ?? []).map(k => ({ kcal: 'Energie', protein: 'Eiweiß', fat: 'Fett', carbs: 'Kohlenhydrate', fiber: 'Ballaststoffe' } as Record<string, string>)[k] ?? k).join(', ')}</span>}
                     {viol && <span className="rounded-full bg-danger/10 text-danger px-2 py-0.5">wird wegen Einstellungen nicht verwendet</span>}
+                    {tol && canTol && <span className="rounded-full bg-moss px-2 py-0.5">Ausnahme trotz {hit.filter(r => isTolerated(f.id, r.allergen, prefs)).map(r => ALLERGEN_LABEL[r.allergen]).join(', ')}</span>}
                   </div>
                 </div>
               </div>
@@ -84,6 +87,7 @@ export function FoodsPage() {
                 <Chip active={prefs.favoriteFoods.includes(f.id)} onClick={() => toggle('favoriteFoods', f)}>Favorit</Chip>
                 <Chip active={prefs.preferredFoods.includes(f.id)} onClick={() => toggle('preferredFoods', f)}>Bevorzugen</Chip>
                 <Chip active={ex} tone="danger" onClick={() => toggle('excludedFoods', f)}>Ausschließen</Chip>
+                {canTol && <Chip active={allTol} onClick={() => run({ type: 'set_tolerated', food_id: f.id, value: !allTol })}>Vertrage ich</Chip>}
                 <button className="ml-auto text-sm text-muted hover:text-danger px-3 min-h-11" onClick={() => remove(f)} aria-label={`${f.name} löschen`}>Löschen</button>
               </div>
             </Card>

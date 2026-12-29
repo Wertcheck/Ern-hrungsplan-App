@@ -11,7 +11,7 @@ describe('Katalogfragen', () => {
   it.each(['Befinden sich Dinkelspaghetti im Lebensmittelkatalog', 'Sind Dinkelspaghetti im Katalog', 'Hast du Dinkelspaghetti im Katalog?', 'Gibt es Dinkel Spaghetti in deiner Lebensmittelliste?', 'Sind im Katalog Dinkelspaghetti enthalten?', 'Enthält der Katalog Dinkelspaghetti?', 'Stehen Dinkelspaghetti in meinen Lebensmitteln?', 'Schau mal nach ob Dinkelspaghetti im Katalog sind'])('%s', t => {
     expect(q(t)).toMatch(/^Ja, „Dinkelspaghetti \(roh\)“ ist in deinem Katalog: 358 kcal/); expect(q(t)).not.toMatch(/gesperrt/)
   })
-  it('gesperrtes Lebensmittel: vorhanden, mit Grund und Hinweis zur Änderung', () => expect(q('Sind Dinkelspaghetti im Katalog', gluten)).toMatch(/^Ja, .*gesperrt: enthält Gluten \(Unverträglichkeit\)\. Deshalb plane ich es nicht ein\.\n\nStimmt die Angabe nicht mehr/s))
+  it('gesperrtes Lebensmittel: vorhanden, mit Grund und Hinweis zur Änderung', () => expect(q('Sind Dinkelspaghetti im Katalog', gluten)).toMatch(/^Ja, .*gesperrt: enthält Gluten \(Unverträglichkeit\)\. Deshalb plane ich es nicht ein\.\n\nVerträgst du es trotz Unverträglichkeit/s))
   it('Oberbegriff listet Einträge, Unbekanntes wird ehrlich verneint', () => {
     expect(q('Gibt es Spaghetti im Katalog?')).toMatch(/Dinkelspaghetti/); expect(q('Welche'.replace('Welche', 'Sind') + ' Nudeln im Katalog?')).toMatch(/Vollkornnudeln/)
     expect(q('Ist Reis im Katalog?')).not.toMatch(/Preisel/); expect(q('Sind Drachenfrüchte im Katalog?')).toMatch(/^Nein, „Drachenfrüchte“/)

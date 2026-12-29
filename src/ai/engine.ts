@@ -235,7 +235,7 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       if (inPlan) return no(`${food.name} wird in Mahlzeiten deines Plans verwendet – tausche diese zuerst aus oder berechne den Plan neu`)
       const used = state.recipes.filter(r => r.ingredients.some(i => i.foodId === food.id))
       const rm = (a: string[]) => a.filter(x => x !== food.id)
-      const next: AppState = { ...state, foods: state.foods.filter(f => f.id !== food.id), prefs: { ...state.prefs, favoriteFoods: rm(state.prefs.favoriteFoods), preferredFoods: rm(state.prefs.preferredFoods), excludedFoods: rm(state.prefs.excludedFoods) }, pantry: rm(state.pantry ?? []) }
+      const next: AppState = { ...state, foods: state.foods.filter(f => f.id !== food.id), prefs: { ...state.prefs, ...(state.prefs.tolerated ? { tolerated: state.prefs.tolerated.filter(t => t.foodId !== food.id) } : {}), favoriteFoods: rm(state.prefs.favoriteFoods), preferredFoods: rm(state.prefs.preferredFoods), excludedFoods: rm(state.prefs.excludedFoods) }, pantry: rm(state.pantry ?? []) }
       return { ok: true, cls: 'B', next, preview: { title: 'Lebensmittel entfernen', lines: [`${food.name} wird entfernt`], warnings: used.length ? [`${used.length} Rezept(e) verwenden dieses Lebensmittel und werden unbenutzbar: ${used.slice(0, 3).map(r => r.name).join(', ')}`] : [] } }
     }
     case 'update_food_preferences': {

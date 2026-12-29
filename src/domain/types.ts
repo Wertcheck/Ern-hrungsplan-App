@@ -197,6 +197,8 @@ export interface Preferences {
   excludedFoods: string[]
   preferredFoods: string[]
   favoriteFoods: string[]
+  /** Vom Nutzer selbst gesetzt: verträgt dieses Lebensmittel trotz Unverträglichkeit (gilt nie bei Allergie und nur für diesen Inhaltsstoff) */
+  tolerated?: { foodId: string; allergen: Allergen }[]
   oils: OilPrefs
 }
 

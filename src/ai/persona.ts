@@ -2,6 +2,7 @@
  * Zentrale Persona des Beraters – gilt für den regelbasierten Fallback UND für Gemma (Chat-Systemprompt).
  * Nur Sprache/Verhalten; fachliche Zahlen kommen ausschließlich aus der Ernährungs-Engine.
  */
+import { isTolerated } from '../domain/rules'
 import type { Allergen, AppState } from '../domain/types'
 import { ALLERGEN_LABEL, SLOT_LABEL, STYLE_LABEL } from '../domain/types'
 import { dayTotals, type PlanContext } from '../domain/planner'
@@ -22,7 +23,7 @@ export function modelFacts(state: AppState, ctx: PlanContext, today: string): st
   if (p.styles.length) out.push(`Ernährungsweise: ${p.styles.map(x => STYLE_LABEL[x]).join(', ')}.`)
   const goal = { reduzieren: 'abnehmen', halten: 'Gewicht halten', aufbauen: 'Muskeln aufbauen', ausgewogen: 'ausgewogen essen' }[state.profile.goal]; if (goal) out.push(`Ziel: ${goal}.`)
   const fav = foods([...p.favoriteFoods, ...p.preferredFoods], 5); if (fav) out.push(`Mag: ${fav}.`)
-  const no = [...p.restrictions.map(r => ALLERGEN_LABEL[r.allergen]), ...p.customExclusions.slice(0, 5), foods(p.excludedFoods, 5)].filter(Boolean).join(', '); if (no) out.unshift(`NIE vorschlagen: ${no}.`)
+  const no = [...p.restrictions.map(r => ALLERGEN_LABEL[r.allergen]), ...p.customExclusions.slice(0, 5), foods(p.excludedFoods, 5)].filter(Boolean).join(', '); const tol = foods([...new Set((p.tolerated ?? []).filter(t => isTolerated(t.foodId, t.allergen, p)).map(t => t.foodId))], 5); if (no) out.unshift(`NIE vorschlagen: ${no}.${tol ? ` Erlaubte Ausnahme: ${tol}.` : ''}`)
   return out.join(' ').slice(0, 600)
 }
 const DAIRY = /milch|joghurt|jogurt|quark|käse|sahne|skyr|kefir|mozzarella|feta|parmesan|ricotta|schmand|cheddar|camembert|gouda|mascarpone|(?<!nuss|mandel|kokos|sonnen)creme|(?<!kakao|erdnuss|mandel|nuss|kokos|shea)butter(?!nu[sß])|molke|whey|pudding|tzatziki|zaziki|burrata|emmentaler/
@@ -51,9 +52,11 @@ export function forbiddenMentions(reply: string, state: AppState): string[] {
   const VEG = /(?:vegane?[nrs]?|pflanzliche?[nrs]?)\s+[a-zäöüß]+/g
   for (const { allergen: a } of p.restrictions) {
     const free = a === 'laktose' ? /(?:vegane?[nrs]?|pflanzliche?[nrs]?|laktosefreie?[nrs]?)\s+[a-zäöüß]+|laktosefrei[a-zäöüß]*/g : a === 'gluten' ? /glutenfreie?[nrs]?\s+[a-zäöüß]+|reisnudel[a-zäöüß]*/g : a === 'milch' || a === 'eier' ? VEG : null
-    if (COMMON[a]) add(words(free), COMMON[a]!, a === 'laktose' || a === 'milch' ? PLANT_MILK : undefined)
+    const okWords = new Set(state.foods.filter(f => isTolerated(f.id, a, p)).map(f => f.name.split(/[\s,(/]+/)[0].toLowerCase()))
+    const own = (r: RegExp | null) => words(r).filter(w => !okWords.has(w))
+    if (COMMON[a]) add(own(free), COMMON[a]!, a === 'laktose' || a === 'milch' ? PLANT_MILK : undefined)
     // Lebensmittel der Datenbank mit diesem Allergen (z. B. „Hühnerei“, „Apfel“ bei Fruktose) – ergänzt die Wortliste
-    const said = new Set(words(free).filter(w => w.length >= 4 && !PLANT_MILK.test(w)))
+    const said = new Set(own(free).filter(w => w.length >= 4 && !PLANT_MILK.test(w)))
     for (const f of state.foods) { const w = f.name.split(/[\s,(/]+/)[0].toLowerCase(); if (said.has(w) && f.allergens.includes(a)) hit.set(w, w[0].toUpperCase() + w.slice(1)) }
     add(words(free), new RegExp(`^${ALLERGEN_LABEL[a].toLowerCase()}$`))
   }

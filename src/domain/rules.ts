@@ -26,6 +26,10 @@ export function nameViolation(name: string, foods: Food[], prefs: Preferences): 
 }
 
 /** Gibt den Grund zurück, warum ein Lebensmittel nicht erlaubt ist, sonst null. Allergien haben stets Vorrang. */
+/** Ausnahme des Nutzers für genau dieses Lebensmittel und diesen Inhaltsstoff – nur bei Unverträglichkeit, nie bei Allergie. */
+export const isTolerated = (foodId: string, allergen: Allergen, prefs: Preferences): boolean =>
+  !!prefs.tolerated?.some(t => t.foodId === foodId && t.allergen === allergen) && prefs.restrictions.some(r => r.allergen === allergen && r.severity === 'intolerance')
+
 export function foodViolation(food: Food, prefs: Preferences): string | null {
   for (const r of prefs.restrictions) {
     const label = ALLERGEN_LABEL[r.allergen]
@@ -33,7 +37,7 @@ export function foodViolation(food: Food, prefs: Preferences): string | null {
       if (!food.allergenInfoKnown) return `${food.name}: Allergeninformation unbekannt (Sicherheitsausschluss wegen Allergie „${label}“)`
       if (food.allergens.includes(r.allergen)) return `${food.name} enthält ${label} (Allergie)`
       if (prefs.strictTraces && (food.traces ?? []).includes(r.allergen)) return `${food.name}: mögliche Spuren (${label}) – Allergie, strenge Spurenregel`
-    } else if (food.allergens.includes(r.allergen)) return `${food.name} enthält ${label} (Unverträglichkeit)`
+    } else if (food.allergens.includes(r.allergen) && !isTolerated(food.id, r.allergen, prefs)) return `${food.name} enthält ${label} (Unverträglichkeit)`
   }
   if (prefs.excludedFoods.includes(food.id)) return `${food.name} ist ausgeschlossen`
   if (prefs.oils?.excluded?.includes(food.id)) return `${food.name} ist in den Öl-/Fett-Einstellungen ausgeschlossen`
@@ -132,7 +136,7 @@ export function safetyFor(ings: Ingredient[], foods: Map<string, Food>, prefs: P
   const reasons: string[] = []
   let status: SafetyStatus = 'ok'
   for (const r of prefs.restrictions) {
-    if (st.allergens.includes(r.allergen)) { status = 'contains'; reasons.push(`Enthält ${ALLERGEN_LABEL[r.allergen]}`) }
+    if (ings.some(i => foods.get(i.foodId)?.allergens.includes(r.allergen) && !isTolerated(i.foodId, r.allergen, prefs))) { status = 'contains'; reasons.push(`Enthält ${ALLERGEN_LABEL[r.allergen]}`) }
   }
   if (status !== 'contains' && st.unknown && prefs.restrictions.length) { status = 'unknown'; reasons.push(`Keine Allergeninformation: ${st.unknownFoods.join(', ')}`) }
   if (status === 'ok') {

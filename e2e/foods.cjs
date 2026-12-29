@@ -23,6 +23,12 @@ const results = []; const check = (n, ok, x = '') => { results.push(!!ok); conso
   check('Rezept: neue Zutat steht in der Liste', await rd.locator('li', { hasText: 'Xyzgemüse' }).count() === 1)
   await rd.getByPlaceholder(/Zutat suchen/).fill('Dinkelsp'); await rd.getByRole('button', { name: /^\+ Dinkelspaghetti/ }).click(); await rd.getByRole('button', { name: 'Speichern' }).click(); await rd.waitFor({ state: 'detached' })
   { const s = await state(), r = s.recipes.find(x => x.name === 'Testpfanne'); check('Rezept mit eigener Zutat und Dinkelspaghetti gespeichert', r && r.ingredients.length === 2 && r.ingredients.some(i => i.foodId === 'dinkelspaghetti')) }
+  // Ausnahme bei Unverträglichkeit
+  await p.goto(BASE + '/#/einstellungen/ernaehrung'); await p.getByText('Gluten', { exact: true }).first().locator('..').getByRole('button', { name: 'Unverträglich' }).click()
+  await p.goto(BASE + '/#/lebensmittel'); await q.fill('Dinkel'); check('Gluten unverträglich: Dinkelnudeln gesperrt', await p.getByText('wird wegen Einstellungen nicht verwendet').count() === 2)
+  await p.getByRole('button', { name: 'Vertrage ich' }).first().click(); await p.getByText('Ausnahme trotz Gluten').waitFor(); await shot('05-ausnahme')
+  { const s = await state(); check('Ausnahme gilt nur für dieses eine Lebensmittel', s.prefs.tolerated.length === 1 && await p.getByText('wird wegen Einstellungen nicht verwendet').count() === 1, JSON.stringify(s.prefs.tolerated)) }
+  await p.goto(BASE + '/#/einstellungen/ernaehrung'); const ex = p.getByRole('button', { name: /^Dinkel.*×$/ }); await ex.scrollIntoViewIfNeeded(); await shot('06-einstellungen'); await ex.click(); await ex.waitFor({ state: 'detached' }); check('Ausnahme in den Einstellungen entfernbar', (await state()).prefs.tolerated.length === 0)
   check('keine Seitenfehler', errors.length === 0, errors.join(' | ')); await b.close()
   console.log(`${results.filter(Boolean).length}/${results.length} bestanden`); process.exit(results.every(Boolean) ? 0 : 1)
 })().catch(e => { console.error(e); process.exit(1) })
