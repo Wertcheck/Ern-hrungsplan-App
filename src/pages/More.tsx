@@ -64,7 +64,7 @@ export function MorePage({ go }: { go: (p: string) => void }) {
           </Card>
         </section>
       )}
-      <p className="text-xs text-muted text-center pb-2">Version 0.13.17-test · Informations- und Planungshilfe, keine medizinische Beratung.</p>
+      <p className="text-xs text-muted text-center pb-2">Version 0.13.18-test · Informations- und Planungshilfe, keine medizinische Beratung.</p>
     </div>
   )
 }

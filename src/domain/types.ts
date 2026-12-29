@@ -99,6 +99,9 @@ export interface Food {
 }
 
 export type MealSlot = 'fruehstueck' | 'mittag' | 'abend' | 'snack'
+export const MAIN_SLOTS = ['fruehstueck', 'mittag', 'abend'] as const
+export type MainSlot = (typeof MAIN_SLOTS)[number]
+export const MAX_SNACKS = 5
 export const SLOT_LABEL: Record<MealSlot, string> = {
   fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen', snack: 'Snack',
 }
@@ -155,7 +158,10 @@ export interface Profile {
   goal: Goal
   kcalMode: 'auto' | 'manual'
   kcalManual: number
-  mealCount: 3 | 4 | 5
+  /** Mahlzeiten pro Tag insgesamt (Hauptmahlzeiten + Snacks) */
+  mealCount: number
+  /** Hauptmahlzeiten, die nicht geplant werden (nicht gesetzt = alle drei). Snacks = mealCount − geplante Hauptmahlzeiten. */
+  skipMeals?: MainSlot[]
   /** Zwischenmahlzeiten bei hohem Kalorienziel automatisch ergänzen (nicht gesetzt = ja). */
   extraMeals?: boolean
   persons: number

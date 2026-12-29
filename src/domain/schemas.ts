@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ALLERGENS, CATEGORIES, MICRO_KEYS } from './types'
+import { ALLERGENS, CATEGORIES, MAIN_SLOTS, MAX_SNACKS, MICRO_KEYS } from './types'
 
 const num = (min: number, max: number) => z.number().finite().min(min).max(max)
 const str = (max = 200) => z.string().max(max)
@@ -14,10 +14,14 @@ export const profileSchema = z.object({
   goal: z.enum(['halten', 'reduzieren', 'aufbauen', 'ausgewogen']),
   kcalMode: z.enum(['auto', 'manual']),
   kcalManual: num(1200, 4500),
-  mealCount: z.union([z.literal(3), z.literal(4), z.literal(5)]),
+  mealCount: z.number().int().min(1).max(MAIN_SLOTS.length + MAX_SNACKS),
+  skipMeals: z.array(z.enum(MAIN_SLOTS)).max(2, 'Mindestens eine Hauptmahlzeit wird gebraucht').optional(),
   extraMeals: z.boolean().optional(),
   persons: z.number().int().min(1).max(10),
   macroGoals: z.object({ proteinG: num(0, 1000).optional(), carbsG: num(0, 2000).optional(), fatG: num(0, 1000).optional() }).optional(),
+}).superRefine((p, c) => {
+  const snacks = p.mealCount - (MAIN_SLOTS.length - new Set(p.skipMeals ?? []).size)
+  if (snacks < 0 || snacks > MAX_SNACKS) c.addIssue({ code: 'custom', path: ['mealCount'], message: `Mahlzeitenzahl passt nicht zur Auswahl (0 bis ${MAX_SNACKS} Snacks)` })
 })
 
 export const foodInputSchema = z.object({

@@ -5,11 +5,12 @@ import { macroCommands, macroEnergy, profileCommands, type EngineCommand, type M
 import { lastUndoable } from '../domain/changelog'
 import { ActionPreviewSheet } from './ActionPreview'
 import { ACTIVITY_LABEL, estimateKcal } from '../domain/nutrition'
+import { mealSetup } from '../domain/planner'
 import { profileSchema } from '../domain/schemas'
 import { analyzePrefs } from '../domain/rules'
 import { allDiets, getDiet } from '../domain/diets'
 import { customRuleSchema } from '../domain/schemas'
-import { ALLERGENS, ALLERGEN_LABEL, CATEGORIES, CATEGORY_LABEL, GROUP_LABEL, STYLE_LABEL, type Activity, type Allergen, type CustomRule, type FoodGroup, type Goal, type Profile, type RuleKind, type Style, type Severity } from '../domain/types'
+import { ALLERGENS, ALLERGEN_LABEL, CATEGORIES, CATEGORY_LABEL, GROUP_LABEL, MAIN_SLOTS, MAX_SNACKS, SLOT_LABEL, STYLE_LABEL, type MainSlot, type Activity, type Allergen, type CustomRule, type FoodGroup, type Goal, type Profile, type RuleKind, type Style, type Severity } from '../domain/types'
 
 export const GOAL_LABEL: Record<Goal, string> = { halten: 'Gewicht halten', reduzieren: 'Gewicht reduzieren', aufbauen: 'Gewicht aufbauen', ausgewogen: 'Allgemein ausgewogen ernähren' }
 
@@ -18,6 +19,29 @@ export function profileErrors(p: Profile): Record<string, string> {
   const out: Record<string, string> = {}
   if (!r.success) for (const i of r.error.issues) out[String(i.path[0])] = i.message.includes('expected') || i.message.includes('Invalid') ? 'Ungültiger Wert' : i.message
   return out
+}
+
+/** Hauptmahlzeiten einzeln an-/abwählen und Snacks zählen. */
+function MealsField({ p, set, error }: { p: Profile; set: (patch: Partial<Profile>) => void; error?: string }) {
+  const { mains, snacks, count } = mealSetup(p)
+  const save = (m: MainSlot[], n: number) => set({ mealCount: m.length + n, skipMeals: MAIN_SLOTS.filter(x => !m.includes(x)) })
+  const step = 'h-11 w-11 rounded-full bg-moss text-xl disabled:opacity-40'
+  return (
+    <fieldset className="col-span-full" data-testid="meals-field">
+      <legend className="text-sm font-medium mb-1.5">Mahlzeiten pro Tag: {count}</legend>
+      <div className="flex flex-wrap gap-2">
+        {MAIN_SLOTS.map(s => <Chip key={s} active={mains.includes(s)} onClick={() => { const m = MAIN_SLOTS.filter(x => (x === s ? !mains.includes(x) : mains.includes(x))); if (m.length) save(m, snacks) }}>{SLOT_LABEL[s]}</Chip>)}
+      </div>
+      <div className="flex items-center gap-3 mt-3">
+        <span className="text-sm">Snacks</span>
+        <button type="button" aria-label="Weniger Snacks" className={step} disabled={snacks <= 0} onClick={() => save(mains, snacks - 1)}>−</button>
+        <span className="font-semibold w-6 text-center tnum" aria-live="polite" data-testid="snack-count">{snacks}</span>
+        <button type="button" aria-label="Mehr Snacks" className={step} disabled={snacks >= MAX_SNACKS} onClick={() => save(mains, snacks + 1)}>+</button>
+      </div>
+      <p className="text-xs text-muted mt-1.5">{count < 3 ? 'Mit so wenigen Mahlzeiten ist ein hohes Kalorienziel oft nicht erreichbar.' : 'Tippe eine Hauptmahlzeit an, um sie wegzulassen. Mindestens eine bleibt.'}</p>
+      {error && <p className="text-xs text-danger mt-1">{error}</p>}
+    </fieldset>
+  )
 }
 
 /** Eingabefelder des Profils (rein darstellend). Wer sie speichert, entscheidet der Aufrufer: direkt (Ersteinrichtung) oder über die Action Engine. */
@@ -49,11 +73,7 @@ function ProfileFields({ p, set }: { p: Profile; set: (patch: Partial<Profile>) 
             {Object.entries(GOAL_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
-        <Field label="Mahlzeiten pro Tag">
-          <select className={inputCls} value={p.mealCount} onChange={e => set({ mealCount: Number(e.target.value) as 3 | 4 | 5 })}>
-            <option value={3}>3 (ohne Snack)</option><option value={4}>4 (1 Snack)</option><option value={5}>5 (2 Snacks)</option>
-          </select>
-        </Field>
+        <MealsField p={p} set={set} error={err.mealCount ?? err.skipMeals} />
         <label className="col-span-full flex items-start gap-3 min-h-11 py-1 text-sm text-ink">
           <input type="checkbox" className="mt-0.5 h-5 w-5 accent-forest shrink-0" checked={p.extraMeals !== false} onChange={e => set({ extraMeals: e.target.checked })} />
           <span>Zwischenmahlzeiten bei hohem Kalorienziel ergänzen<span className="block text-xs text-muted">Nur wenn das Ziel sonst sehr große Portionen bräuchte.</span></span>

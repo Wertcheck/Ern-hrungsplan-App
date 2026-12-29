@@ -46,7 +46,7 @@ export function PlanPage() {
         <Card className="max-w-xl space-y-4">
           <div><p className="font-medium mb-2">Planzeitraum</p><div className="flex flex-wrap gap-2">{PERIODS.map(p => <Chip key={p.days} active={days === p.days} onClick={() => setDays(p.days)}>{p.label}</Chip>)}</div></div>
           <label className="block"><span className="text-sm font-medium">Startdatum</span><input type="date" value={start} onChange={e => e.target.value && setStart(e.target.value)} className="block mt-1 rounded-2xl border border-sand bg-field px-3.5 py-2.5 min-h-11" /></label>
-          <p className="text-sm text-muted">Kalorienziel: <b>{fmt(target)} kcal</b> · {state.profile.mealCount} Mahlzeiten · {state.profile.persons} Person(en) · {ctx.eligible.length} passende Rezepte</p>
+          <p className="text-sm text-muted">Kalorienziel: <b>{fmt(target)} kcal</b> · {state.profile.mealCount} {state.profile.mealCount === 1 ? 'Mahlzeit' : 'Mahlzeiten'} · {state.profile.persons} Person(en) · {ctx.eligible.length} passende Rezepte</p>
           {conflicts.map(c => <Notice key={c} level="error">Widerspruch in den Ernährungsweisen: {c}</Notice>)}
           {ctx.eligible.length === 0 && <Notice level="error">Mit deinen Einstellungen bleibt kein Rezept übrig. Lockere Ausschlüsse oder lege eigene Rezepte an.</Notice>}
           {errBox}

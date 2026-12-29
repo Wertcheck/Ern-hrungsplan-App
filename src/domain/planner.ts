@@ -1,5 +1,5 @@
 import type { Food, MealSlot, Plan, PlanDay, PlannedMeal, Preferences, Profile, Recipe } from './types'
-import { SLOT_LABEL } from './types'
+import { MAIN_SLOTS, MAX_SNACKS, SLOT_LABEL, type MainSlot } from './types'
 import { addMacros, kcalTarget, macroShares, mealMacros, recipeMacros, ZERO, type Macros, type OilChoice } from './nutrition'
 import { chooseOils, fitWeight, macroTarget, recipeViolation, softStyles, styleFit } from './rules'
 import { FACTOR_MAX, FACTOR_MIN, PREF_MAX, PREF_MIN, maxPlausibleFactor } from './plausibility'
@@ -58,10 +58,27 @@ export function buildContext(foodList: Food[], recipeList: Recipe[], prefs: Pref
   return { foods, recipes, oils, oilNotes: notes, prefs, eligible, rejected, maxFactor, base }
 }
 
-export function slotsFor(mealCount: 3 | 4 | 5): { slot: MealSlot; share: number }[] {
-  if (mealCount === 3) return [{ slot: 'fruehstueck', share: 0.25 }, { slot: 'mittag', share: 0.4 }, { slot: 'abend', share: 0.35 }]
-  if (mealCount === 4) return [{ slot: 'fruehstueck', share: 0.25 }, { slot: 'mittag', share: 0.35 }, { slot: 'snack', share: 0.1 }, { slot: 'abend', share: 0.3 }]
-  return [{ slot: 'fruehstueck', share: 0.22 }, { slot: 'snack', share: 0.08 }, { slot: 'mittag', share: 0.32 }, { slot: 'snack', share: 0.08 }, { slot: 'abend', share: 0.3 }]
+/** Mahlzeiten eines Tages laut Profil; eine Zahl steht für alle drei Hauptmahlzeiten plus Snacks. */
+export type MealSetup = number | Pick<Profile, 'mealCount' | 'skipMeals'>
+export function mealSetup(x: MealSetup): { mains: MainSlot[]; snacks: number; count: number } {
+  const { mealCount, skipMeals = [] } = typeof x === 'number' ? { mealCount: x } : x
+  const mains = MAIN_SLOTS.filter(s => !skipMeals.includes(s)), snacks = Math.min(MAX_SNACKS, Math.max(0, mealCount - mains.length))
+  return { mains, snacks, count: mains.length + snacks }
+}
+/** Bis zu dieser Snackzahl darf der Planer bei hohem Kalorienziel selbst ergänzen. */
+const AUTO_SNACKS = 2
+/** Energieanteile der Hauptmahlzeiten ohne/mit einem/mit mehreren Snacks und Anteil je Snack */
+const SHARES: Record<MainSlot, number>[] = [{ fruehstueck: 0.25, mittag: 0.4, abend: 0.35 }, { fruehstueck: 0.25, mittag: 0.35, abend: 0.3 }, { fruehstueck: 0.22, mittag: 0.32, abend: 0.3 }]
+/** Reihenfolge, in der Snacks auf die Lücken nach Mittag-, Frühstück und Abendessen verteilt werden */
+const SNACK_AFTER: MainSlot[] = ['mittag', 'fruehstueck', 'abend', 'mittag', 'fruehstueck']
+
+export function slotsFor(x: MealSetup): { slot: MealSlot; share: number }[] {
+  const { mains, snacks } = mealSetup(x), w = SHARES[Math.min(snacks, 2)], snack = snacks === 1 ? 0.1 : 0.08
+  const sum = mains.reduce((a, s) => a + w[s], 0), k = mains.length === 3 && snacks <= 2 ? 1 : (1 - snacks * snack) / sum
+  return MAIN_SLOTS.flatMap(s => [
+    ...(mains.includes(s) ? [{ slot: s as MealSlot, share: w[s] * k }] : []),
+    ...SNACK_AFTER.slice(0, snacks).filter(x => x === s).map(() => ({ slot: 'snack' as MealSlot, share: snack })),
+  ])
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -205,7 +222,13 @@ function pickCandidates(slot: MealSlot, slotTarget: number, ctx: PlanContext, en
 }
 
 /** Wählt für einen Tag die beste Kombination aus Kandidaten und berechnet die Portionen. */
-function solveDay(slots: { slot: MealSlot; share: number }[], T: number, ctx: PlanContext, env: ScoreEnv, rand: () => number, tgt: MacroShare, custom = false): PlannedMeal[] {
+function solveDay(setup: MealSetup, T: number, ctx: PlanContext, env: ScoreEnv, rand: () => number, tgt: MacroShare, custom = false): PlannedMeal[] {
+  const { mains, count } = mealSetup(setup), skipMeals = MAIN_SLOTS.filter(s => !mains.includes(s))
+  // Reichen die passenden Rezepte nicht für alle Snacks (kein Gericht doppelt am Tag), wird mit einem Snack weniger geplant statt gar nicht
+  for (let n = count; n >= mains.length; n--) { const m = trySolveDay(slotsFor({ mealCount: n, skipMeals }), T, ctx, env, rand, tgt, custom); if (m.length) return m }
+  return []
+}
+function trySolveDay(slots: { slot: MealSlot; share: number }[], T: number, ctx: PlanContext, env: ScoreEnv, rand: () => number, tgt: MacroShare, custom: boolean): PlannedMeal[] {
   const used = new Set<string>()
   const pools = slots.map(({ slot, share }) => pickCandidates(slot, T * share, ctx, env, used, rand, custom ? tgt : undefined))
   if (pools.some(p => p.length === 0)) {
@@ -223,6 +246,9 @@ function solveSubset(slots: { slot: MealSlot; share: number }[], pools: Cand[][]
   const holder: { best: { obj: number; pick: Cand[]; f: number[] } | null } = { best: null }
   const lo = new Array<number>(n), hi = new Array<number>(n), b = new Array<number>(n)
   const flexi = ctx.prefs.styles.includes('flexitarisch')
+  // Ab drei Snacks: gemeinsame Kandidatenliste und nur aufsteigende Auswahl – gleiche Kombinationen in anderer Reihenfolge würden die Suche vervielfachen
+  const snackAt = slots.flatMap((s, i) => (s.slot === 'snack' ? [i] : [])), many = snackAt.length > AUTO_SNACKS, prevSnack = new Map<number, number>()
+  if (many) { pools = [...pools]; snackAt.forEach((i, k) => { pools[i] = pools[snackAt[0]]; if (k) prevSnack.set(i, snackAt[k - 1]) }) }
   const rec = (k: number) => {
     if (k === n) {
       const pick = idx.map((j, i) => pools[i][j])
@@ -242,7 +268,8 @@ function solveSubset(slots: { slot: MealSlot; share: number }[], pools: Cand[][]
       if (!holder.best || obj > holder.best.obj) holder.best = { obj, pick: [...pick], f }
       return
     }
-    for (let j = 0; j < pools[k].length; j++) { idx[k] = j; rec(k + 1) }
+    const p = prevSnack.get(k)
+    for (let j = p === undefined ? 0 : idx[p] + 1; j < pools[k].length; j++) { idx[k] = j; rec(k + 1) }
   }
   rec(0)
   const best = holder.best
@@ -312,21 +339,22 @@ function dayCost(meals: PlannedMeal[], T: number, ctx: PlanContext, tgt: MacroSh
 const MIN_GAIN = 1.0
 
 /**
- * Löst einen Tag. Mit `escalate` werden Zwischenmahlzeiten (bis 5 Mahlzeiten) ergänzt, wenn dadurch das Kalorienziel
+ * Löst einen Tag. Mit `escalate` werden Zwischenmahlzeiten (bis 2 Snacks) ergänzt, wenn dadurch das Kalorienziel
  * genauer erreicht wird oder die Portionen näher an den empfohlenen Bereich (0,75–1,5×) rücken – z. B. bei 4.000 kcal.
  * Es wird nur gewechselt, wenn sich die Kosten (Kalorienabweichung, Portionsbereich, Makros) um mindestens MIN_GAIN verbessern;
  * Ziele im Normalbereich bleiben daher unverändert bei der gewählten Mahlzeitenzahl.
  */
-function solveWithEscalation(T: number, mealCount: 3 | 4 | 5, ctx: PlanContext, env: ScoreEnv, rand: () => number, tgt: MacroShare, escalate: boolean, custom = false): { meals: PlannedMeal[]; mealCount: 3 | 4 | 5 } {
-  let best = solveDay(slotsFor(mealCount), T, ctx, env, rand, tgt, custom), used = mealCount
-  if (!escalate || mealCount >= 5 || !ctx.eligible.some(r => r.slots.includes('snack'))) return { meals: best, mealCount: used }
+function solveWithEscalation(T: number, setup: MealSetup, ctx: PlanContext, env: ScoreEnv, rand: () => number, tgt: MacroShare, escalate: boolean, custom = false): { meals: PlannedMeal[]; mealCount: number } {
+  const { mains, snacks, count } = mealSetup(setup), skipMeals = MAIN_SLOTS.filter(s => !mains.includes(s))
+  let best = solveDay(setup, T, ctx, env, rand, tgt, custom), used = count
+  if (!escalate || snacks >= AUTO_SNACKS || !ctx.eligible.some(r => r.slots.includes('snack'))) return { meals: best, mealCount: used }
   const first = dayCost(best, T, ctx, tgt)
   if (!first.needy) return { meals: best, mealCount: used }
   let bestCost = first.cost
-  for (let mc = mealCount + 1; mc <= 5; mc++) {
-    const cand = solveDay(slotsFor(mc as 4 | 5), T, ctx, env, rand, tgt, custom)
+  for (let mc = count + 1; mc <= mains.length + AUTO_SNACKS; mc++) {
+    const cand = solveDay({ mealCount: mc, skipMeals }, T, ctx, env, rand, tgt, custom)
     const c = dayCost(cand, T, ctx, tgt).cost
-    if (c < bestCost - MIN_GAIN) { best = cand; bestCost = c; used = mc as 4 | 5 }
+    if (c < bestCost - MIN_GAIN) { best = cand; bestCost = c; used = mc }
   }
   return { meals: best, mealCount: used }
 }
@@ -343,7 +371,7 @@ export function generatePlan(input: GenerateInput & { dayTargets?: Record<string
   for (let d = 0; d < input.days; d++) {
     const date = addDays(input.startDate, d), T = input.dayTargets?.[date] ?? target
     beginDay(h)
-    const { meals } = solveWithEscalation(T, profile.mealCount, ctx, envOf(h), rand, tgt, profile.extraMeals !== false || input.dayTargets?.[date] !== undefined, !!macroShare)
+    const { meals } = solveWithEscalation(T, profile, ctx, envOf(h), rand, tgt, profile.extraMeals !== false || input.dayTargets?.[date] !== undefined, !!macroShare)
     endDay(h, meals, ctx)
     days.push({ date, meals })
   }
@@ -359,8 +387,8 @@ export interface RegenResult { plan: Plan; notes: string[]; mealCounts: Record<s
  * Berechnet einzelne Tage neu (mit Historie der Nachbartage für Vielfalt/Reste). Neue Tagesziele in `overrideTargets`
  * werden als einmalige Tagesziele im Plan gespeichert; das dauerhafte Planziel bleibt unverändert.
  */
-export function regenerateDays(plan: Plan, ctx: PlanContext, mealCount: 3 | 4 | 5, dates: string[], opts: { seed?: number; overrideTargets?: Record<string, number>; extraMeals?: boolean } = {}): RegenResult {
-  const want = new Set(dates)
+export function regenerateDays(plan: Plan, ctx: PlanContext, setup: MealSetup, dates: string[], opts: { seed?: number; overrideTargets?: Record<string, number>; extraMeals?: boolean } = {}): RegenResult {
+  const want = new Set(dates), mealCount = mealSetup(setup).count
   const dayTargets = { ...(plan.dayTargets ?? {}), ...(opts.overrideTargets ?? {}) }
   const rand = rng(opts.seed ?? 7)
   const tgt = plan.macroShare ?? macroTarget(ctx.prefs.styles)
@@ -372,7 +400,7 @@ export function regenerateDays(plan: Plan, ctx: PlanContext, mealCount: 3 | 4 | 
     beginDay(h)
     if (!want.has(d.date)) { endDay(h, d.meals, ctx); days.push(d); return }
     const T = dayTargets[d.date] ?? plan.kcalTarget
-    const r = solveWithEscalation(T, mealCount, ctx, envOf(h), rand, tgt, opts.extraMeals !== false || dayTargets[d.date] !== undefined, !!plan.macroShare)
+    const r = solveWithEscalation(T, setup, ctx, envOf(h), rand, tgt, opts.extraMeals !== false || dayTargets[d.date] !== undefined, !!plan.macroShare)
     endDay(h, r.meals, ctx); mealCounts[d.date] = r.mealCount
     if (r.mealCount > mealCount) notes.push(`${d.date}: Für ${Math.round(T)} kcal wurden ${r.mealCount - mealCount} zusätzliche Zwischenmahlzeit(en) eingeplant (${r.mealCount} Mahlzeiten).`)
     const dev = r.meals.length ? ((dayKcal(r.meals, ctx) - T) / T) * 100 : 100
@@ -427,7 +455,8 @@ function portionCause(plan: Plan, ctx: PlanContext, days: DayTotals[]): string {
   return `Dein Ziel liegt bei Ø ${nf(avgTarget)} kcal pro Tag. Die gewählten Rezepte liefern bei normaler Portion (1×) zusammen ${avgBase < avgTarget ? 'nur ' : ''}≈ ${nf(avgBase)} kcal pro Tag${avgBase < avgTarget ? '' : ' – mehr als dein Ziel'}. ${reach} Größte geplante Portion: ${nf(maxF, 2)}×. Über alle Tage gemessen: max. Abweichung ${nf(Math.max(...days.map(d => Math.abs(d.devPct))), 0)} %.`
 }
 
-export function analyzePlan(plan: Plan, ctx: PlanContext, mealCount: 3 | 4 | 5 = 3): PlanAnalysis {
+export function analyzePlan(plan: Plan, ctx: PlanContext, setup: MealSetup = 3): PlanAnalysis {
+  const { mains, snacks, count: mealCount } = mealSetup(setup)
   const issues: PlanIssue[] = []
   const days: DayTotals[] = plan.days.map(d => {
     const macros = dayTotals(d, ctx), target = targetFor(plan, d.date)
@@ -480,11 +509,13 @@ export function analyzePlan(plan: Plan, ctx: PlanContext, mealCount: 3 | 4 | 5 =
   const total = 0.3 * calScore + 0.15 * macScore + 0.2 * prefScore + 0.15 * varScore + 0.1 * repScore + 0.1 * availScore
 
   const slotsNeeded = new Set(plan.days.flatMap(d => d.meals.map(m => m.slot)))
-  for (const s of ['fruehstueck', 'mittag', 'abend'] as MealSlot[]) {
+  for (const s of mains) {
     if (!ctx.eligible.some(r => r.slots.includes(s)))
       issues.push({ level: 'error', text: `Für „${SLOT_LABEL[s]}“ gibt es mit deinen Einstellungen kein passendes Rezept. Der Plan ist unvollständig.`, code: 'slot-missing' })
   }
-  if (mealCount >= 4 && !slotsNeeded.has('snack') && !ctx.eligible.some(r => r.slots.includes('snack')))
+  const snackPool = ctx.eligible.filter(r => r.slots.includes('snack')).length
+  if (snackPool && snackPool < snacks) issues.push({ level: 'warn', text: `Für ${snacks} Snacks am Tag gibt es mit deinen Einstellungen nur ${snackPool} passende${snackPool === 1 ? 's Rezept' : ' Rezepte'}. Es werden weniger Snacks geplant.`, code: 'slot-missing' })
+  if (snacks > 0 && !slotsNeeded.has('snack') && !ctx.eligible.some(r => r.slots.includes('snack')))
     issues.push({ level: 'error', text: 'Für Zwischenmahlzeiten gibt es mit deinen Einstellungen kein passendes Rezept.', code: 'slot-missing' })
   const off = days.filter(d => Math.abs(d.devPct) > TOL_WARN)
   if (off.length) {

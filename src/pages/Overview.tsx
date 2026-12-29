@@ -36,7 +36,7 @@ export function OverviewPage({ go }: { go: (p: string) => void }) {
         <Card className="bg-gradient-to-br from-moss/70 to-paper text-center py-8">
           <span className="mx-auto h-14 w-14 rounded-full bg-forest text-[#04210f] grid place-items-center mb-3"><Icon name="calendar" size={28} /></span>
           <h2 className="text-2xl mb-1">Bereit für deinen Plan?</h2>
-          <p className="text-muted mb-4">Ziel: {fmt(target)} kcal pro Tag · {state.profile.mealCount} Mahlzeiten</p>
+          <p className="text-muted mb-4">Ziel: {fmt(target)} kcal pro Tag · {state.profile.mealCount} {state.profile.mealCount === 1 ? 'Mahlzeit' : 'Mahlzeiten'}</p>
           <Btn onClick={() => go('plan')}>Plan erstellen</Btn>
         </Card>
       )}

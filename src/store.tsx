@@ -64,7 +64,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Nicht mehr benutzte Rezeptfotos beim Start entfernen – nur wenn die Daten einwandfrei geladen wurden
   useEffect(() => { if (!initial.warnings.length && typeof indexedDB !== 'undefined') void cleanupPhotos(ref.current).catch(() => undefined) }, [initial])
   const ctx = useMemo(() => buildContext(state.foods, state.recipes, state.prefs), [state.foods, state.recipes, state.prefs])
-  const analysis = useMemo(() => (state.plan ? analyzePlan(state.plan, ctx, state.profile.mealCount) : null), [state.plan, ctx, state.profile.mealCount])
+  const analysis = useMemo(() => (state.plan ? analyzePlan(state.plan, ctx, state.profile) : null), [state.plan, ctx, state.profile])
   const target = useMemo(() => kcalTarget(state.profile), [state.profile])
   const dismissWarnings = useCallback(() => setWarnings([]), [])
   return <Ctx.Provider value={{ state, update, act, undoLast, replace, reset, ctx, analysis, target, saveError, warnings, dismissWarnings }}>{children}</Ctx.Provider>

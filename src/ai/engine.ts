@@ -6,8 +6,8 @@
  */
 import { z } from 'zod'
 import type { AppState, Food, MealSlot, Profile, Recipe, Style } from '../domain/types'
-import { SLOT_LABEL, STYLE_LABEL } from '../domain/types'
-import { buildContext, dayTotals, effectiveMacroShare, regenerateDays, targetFor } from '../domain/planner'
+import { MAIN_SLOTS, SLOT_LABEL, STYLE_LABEL } from '../domain/types'
+import { buildContext, dayTotals, effectiveMacroShare, mealSetup, regenerateDays, targetFor } from '../domain/planner'
 import { kcalTarget, ingredientsMacros } from '../domain/nutrition'
 import { profileSchema, foodInputSchema } from '../domain/schemas'
 import { analyzePrefs, foodViolation, nameViolation, recipeViolation } from '../domain/rules'
@@ -33,7 +33,7 @@ export const newSchemas = [
   z.object({ type: z.literal('update_macros'), protein_g: z.number().min(0).max(600).optional(), carbs_g: z.number().min(0).max(1000).optional(), fat_g: z.number().min(0).max(500).optional(), reset: z.boolean().optional(), reason }),
   z.object({ type: z.literal('update_nutrition_goal'), goal: z.enum(['halten', 'reduzieren', 'aufbauen', 'ausgewogen']), reason }),
   z.object({ type: z.literal('update_activity_level'), activity: z.enum(['sitzend', 'leicht', 'moderat', 'hoch']), reason }),
-  z.object({ type: z.literal('update_user_profile'), age: z.number().optional(), height_cm: z.number().optional(), weight_kg: z.number().optional(), sex: z.enum(['f', 'm', 'd']).optional(), persons: z.number().optional(), meal_count: z.number().optional(), extra_meals: z.boolean().optional(), reason }),
+  z.object({ type: z.literal('update_user_profile'), age: z.number().optional(), height_cm: z.number().optional(), weight_kg: z.number().optional(), sex: z.enum(['f', 'm', 'd']).optional(), persons: z.number().optional(), meal_count: z.number().optional(), skip_meals: z.array(z.enum(MAIN_SLOTS)).max(2).optional(), extra_meals: z.boolean().optional(), reason }),
   z.object({ type: z.literal('update_weight'), kg: z.number().min(30).max(300), date: date.optional(), reason }),
   z.object({ type: z.literal('update_target_weight'), kg: z.number().min(30).max(300), reason }),
   z.object({ type: z.literal('add_food'), name: z.string().min(1).max(80), category: z.string().max(30).optional(), per100: z.object({ kcal: z.number(), protein: z.number(), carbs: z.number(), fat: z.number(), fiber: z.number().optional() }), user_stated: z.literal(true), reason }),
@@ -91,14 +91,14 @@ const shoppingDiff = (before: AppState, after: AppState): string | null => {
 }
 
 /** Berechnet den Plan ab `from` neu (z. B. nach neuem dauerhaftem Ziel, Ernährungsweise oder Profiländerung). */
-function regenFrom(state: AppState, from: string, mealCount: 3 | 4 | 5, planPatch: Partial<NonNullable<AppState['plan']>> = {}): { state: AppState; notes: string[]; days: number } {
+function regenFrom(state: AppState, from: string, planPatch: Partial<NonNullable<AppState['plan']>> = {}): { state: AppState; notes: string[]; days: number } {
   if (!state.plan) return { state, notes: [], days: 0 }
   const plan = { ...state.plan, ...planPatch }
   if ('macroShare' in planPatch && planPatch.macroShare === undefined) delete plan.macroShare
   const ctx = buildContext(state.foods, state.recipes, state.prefs)
   const dates = plan.days.filter(d => d.date >= from).map(d => d.date)
   if (!dates.length) return { state: { ...state, plan }, notes: [], days: 0 }
-  const r = regenerateDays(plan, ctx, mealCount, dates, { extraMeals: state.profile.extraMeals !== false })
+  const r = regenerateDays(plan, ctx, state.profile, dates, { extraMeals: state.profile.extraMeals !== false })
   return { state: { ...state, plan: r.plan }, notes: r.notes, days: dates.length }
 }
 
@@ -110,13 +110,16 @@ function applyProfile(state: AppState, newProfile: Profile, today: string): { st
   const next: AppState = { ...state, profile: newProfile }
   if (!state.plan) return { state: next, notes: [], lines }
   const share = effectiveMacroShare(newProfile.macroGoals, state.prefs.styles, newT)
-  const need = newT !== state.plan.kcalTarget || newProfile.mealCount !== state.profile.mealCount || (newProfile.mealCount < 5 && (newProfile.extraMeals !== false) !== (state.profile.extraMeals !== false)) || JSON.stringify(share) !== JSON.stringify(state.plan.macroShare)
+  const need = newT !== state.plan.kcalTarget || JSON.stringify(mealSetup(newProfile)) !== JSON.stringify(mealSetup(state.profile)) || (mealSetup(newProfile).snacks < 2 && (newProfile.extraMeals !== false) !== (state.profile.extraMeals !== false)) || JSON.stringify(share) !== JSON.stringify(state.plan.macroShare)
   if (!need) return { state: { ...next, plan: { ...state.plan, persons: newProfile.persons } }, notes: [], lines }
-  const r = regenFrom(next, today, newProfile.mealCount, { kcalTarget: newT, persons: newProfile.persons, macroShare: share })
+  const r = regenFrom(next, today, { kcalTarget: newT, persons: newProfile.persons, macroShare: share })
   if (newT !== oldT) lines.push(`Dauerhaftes Kalorienziel: ${kcal(oldT)} → ${kcal(newT)}`)
   lines.push(`${r.days} Tag(e) ab heute werden neu berechnet (vergangene Tage bleiben unverändert)`)
   return { state: r.state, notes: r.notes, lines }
 }
+
+/** „3 (Frühstück, Mittagessen, Abendessen)“, „4 (Mittagessen, Abendessen, 2 Snacks)“ */
+const mealsText = (p: Profile): string => { const m = mealSetup(p); return `${m.count} (${[...m.mains.map(x => SLOT_LABEL[x]), ...(m.snacks ? [`${m.snacks} Snack${m.snacks === 1 ? '' : 's'}`] : [])].join(', ')})` }
 
 const validateName = (s: string, max = 80) => s.replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 
@@ -160,7 +163,7 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       if (!plan.days.some(x => x.date === d)) return no(`${d} liegt nicht im Plan (${plan.days[0].date} – ${plan.days.at(-1)!.date})`)
       if (p.kcal < 1000 || p.kcal > 6000) return no('Ein einmaliges Tagesziel muss zwischen 1.000 und 6.000 kcal liegen')
       const cur = targetFor(plan, d), before = dayLine(state, ctx, d)
-      const r = regenerateDays(plan, ctx, state.profile.mealCount, [d], { overrideTargets: { [d]: Math.round(p.kcal) }, extraMeals: state.profile.extraMeals !== false })
+      const r = regenerateDays(plan, ctx, state.profile, [d], { overrideTargets: { [d]: Math.round(p.kcal) }, extraMeals: state.profile.extraMeals !== false })
       const next: AppState = { ...state, plan: r.plan }
       const after = dayLine(next, ctx, d), dev = ((p.kcal - plan.kcalTarget) / plan.kcalTarget) * 100
       const warnings = [...r.notes.map(x => x.replace(/^\d{4}-\d{2}-\d{2}: /, ''))]
@@ -186,13 +189,14 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
     }
     case 'update_nutrition_goal': case 'update_activity_level': case 'update_user_profile': {
       const patch: Partial<Profile> = p.type === 'update_nutrition_goal' ? { goal: p.goal } : p.type === 'update_activity_level' ? { activity: p.activity }
-        : { ...(p.age !== undefined ? { age: p.age } : {}), ...(p.height_cm !== undefined ? { heightCm: p.height_cm } : {}), ...(p.weight_kg !== undefined ? { weightKg: p.weight_kg } : {}), ...(p.sex ? { sex: p.sex } : {}), ...(p.persons !== undefined ? { persons: p.persons } : {}), ...(p.meal_count !== undefined ? { mealCount: p.meal_count as 3 | 4 | 5 } : {}), ...(p.extra_meals !== undefined ? { extraMeals: p.extra_meals } : {}) }
+        : { ...(p.age !== undefined ? { age: p.age } : {}), ...(p.height_cm !== undefined ? { heightCm: p.height_cm } : {}), ...(p.weight_kg !== undefined ? { weightKg: p.weight_kg } : {}), ...(p.sex ? { sex: p.sex } : {}), ...(p.persons !== undefined ? { persons: p.persons } : {}), ...(p.meal_count !== undefined ? { mealCount: p.meal_count } : {}), ...(p.skip_meals ? { skipMeals: MAIN_SLOTS.filter(x => p.skip_meals!.includes(x)) } : {}), ...(p.extra_meals !== undefined ? { extraMeals: p.extra_meals } : {}) }
       if (!Object.keys(patch).length) return no('Keine Änderung angegeben')
-      const np = { ...state.profile, ...patch }
+      const np: Profile = { ...state.profile, ...patch }; if (!np.skipMeals?.length) delete np.skipMeals
       const v = profileSchema.safeParse(np)
       if (!v.success) return no(`Ungültiger Wert: ${v.error.issues[0]?.message ?? 'außerhalb des zulässigen Bereichs'}`)
       const oldT = kcalTarget(state.profile), r = applyProfile(state, np, today)
-      const lines = Object.entries(patch).map(([k, val]) => `${k}: ${String((state.profile as unknown as Record<string, unknown>)[k])} → ${String(val)}`)
+      const lines = Object.entries(patch).filter(([k]) => k !== 'mealCount' && k !== 'skipMeals').map(([k, val]) => `${k}: ${String((state.profile as unknown as Record<string, unknown>)[k])} → ${String(val)}`)
+      if (mealsText(np) !== mealsText(state.profile)) lines.push(`Mahlzeiten pro Tag: ${mealsText(state.profile)} → ${mealsText(np)}`)
       const warnings = [...r.notes]
       if (state.profile.kcalMode === 'auto' && kcalTarget(np) !== oldT) warnings.push(`Das automatisch geschätzte Kalorienziel ändert sich von ${kcal(oldT)} auf ${kcal(kcalTarget(np))}`)
       if (state.profile.kcalMode === 'manual') lines.push('Dein manuell gesetztes Kalorienziel bleibt unverändert')
@@ -265,9 +269,9 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       const a = analyzePrefs(prefs)
       if (a.conflicts.length) return no(`Unvereinbar: ${a.conflicts[0]}`)
       const c2 = buildContext(state.foods, state.recipes, prefs)
-      for (const sl of ['fruehstueck', 'mittag', 'abend'] as const) if (!c2.eligible.some(r => r.slots.includes(sl))) return no(`Mit dieser Kombination bleibt kein Rezept für ${SLOT_LABEL[sl]} übrig`)
+      for (const sl of mealSetup(state.profile).mains) if (!c2.eligible.some(r => r.slots.includes(sl))) return no(`Mit dieser Kombination bleibt kein Rezept für ${SLOT_LABEL[sl]} übrig`)
       const base = { ...state, prefs }
-      const r = regenFrom(base, today, state.profile.mealCount)
+      const r = regenFrom(base, today)
       const sd = shoppingDiff(state, r.state)
       return { ok: true, cls: 'B', next: r.state, preview: { title: 'Ernährungsweise ändern', lines: [`Bisher: ${state.prefs.styles.map(s => STYLE_LABEL[s]).join(' + ')}`, `Neu: ${styles.map(s => STYLE_LABEL[s]).join(' + ')}`, ...styles.map(s => `${STYLE_LABEL[s]}: ${getDiet(s)?.summary ?? ''}`), ...(plan ? [`${r.days} Tag(e) ab heute werden nach den neuen Regeln neu berechnet`] : []), ...(sd ? [sd] : [])], warnings: [...a.tensions, ...a.infos, ...a.other, ...r.notes] } }
     }
@@ -279,7 +283,7 @@ export function evaluate(raw: unknown, state: AppState, today: string = localTod
       const n = p.days ?? (p.scope === 'day' ? 1 : p.scope === 'week' ? 7 : 30)
       const dates = plan.days.slice(from, from + n).map(d => d.date).filter(d => !p.days || Date.parse(d) < Date.parse(start) + n * 86_400_000)
       if ((n === 1 || p.days) && dates[0] !== start) return no(`${start} liegt nicht im Plan`)
-      const r = regenerateDays(plan, ctx, state.profile.mealCount, dates, { seed: Date.now() % 100000, extraMeals: state.profile.extraMeals !== false })
+      const r = regenerateDays(plan, ctx, state.profile, dates, { seed: Date.now() % 100000, extraMeals: state.profile.extraMeals !== false })
       const next = { ...state, plan: r.plan }, sd = shoppingDiff(state, next)
       return { ok: true, cls: 'B', next, preview: { title: p.days && p.days > 1 ? `Plan für ${dates.length} ${dates.length === 1 ? 'Tag' : 'Tage'} neu berechnen` : p.scope === 'day' ? 'Tagesplan neu berechnen' : p.scope === 'week' ? 'Wochenplan neu berechnen' : 'Monatsplan neu berechnen', lines: [`${dates.length} Tag(e): ${dates[0]}${dates.length > 1 ? ` – ${dates.at(-1)}` : ''}`, 'Manuelle Änderungen an diesen Tagen werden ersetzt (rückgängig machbar)', ...(sd ? [sd] : [])], warnings: [...(p.days && dates.length < p.days ? [`Gewünscht waren ${p.days} Tage, dein Plan hat ab ${start} aber nur ${dates.length}.`] : []), ...r.notes] } }
     }

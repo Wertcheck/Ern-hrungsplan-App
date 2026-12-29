@@ -156,6 +156,12 @@ Unabhängiger QA-Review (Agent) fand u. a.: verworfene Zutaten ohne Menge, Negat
 - **Lokaler Berater ohne Gemma:** Fortschritt, „Was fehlt im Plan?“ und Rezepte aus dem Kühlschrank (Ausschlüsse/Allergien geprüft). Ein Test prüft alle Beispielsätze des Beraters und der Vorschlagsknöpfe.
 - **Offen:** physische S23-Abnahme (Antwortzeit, GPU, Speicherverhalten).
 
+## 0.13.18-test (2026-12-29): Mahlzeiten pro Tag frei zusammenstellen
+
+- Statt „3/4/5“: Frühstück, Mittag- und Abendessen einzeln an-/abwählbar (mindestens eine), dazu 0–5 Snacks (1–8 Mahlzeiten). Profilfeld `skipMeals`; `mealCount` bleibt die Gesamtzahl, alte Profile brauchen keine Migration.
+- Planer: Aufteilung für 3/4/5 Mahlzeiten unverändert; ab drei Snacks eine gemeinsame Kandidatenliste (begrenzte Rechenzeit). Fehlen passende Snack-Rezepte, wird mit weniger Snacks geplant und das gemeldet. Automatische Ergänzung bei hohem Kalorienziel weiterhin bis 2 Snacks, nie mit einer abgewählten Hauptmahlzeit.
+- **Nachweise:** Vitest 900/900, pytest 212/212, JVM-Tests bestanden, E2E app 89, actions 15, advisor 30, ai 26, direct 17, photos 17, meals 7. Auf dem echten S23 nicht geprüft.
+
 ## 0.13.17-test (2026-12-29): eigene Rezeptfotos
 
 - Foto per Kamera oder Galerie für neue und bestehende Rezepte (auch Standardrezepte), austauschbar, entfernbar („Originalbild“) und rückgängig machbar. Aktion `set_recipe_photo` (Klasse A, nur Nutzer).
